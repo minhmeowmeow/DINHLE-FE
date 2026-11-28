@@ -7,27 +7,11 @@ import Link from "next/link"
 import Image from "next/image"
 import { formatVND } from "@/lib/utils"
 import { courtApi, productApi, type ApiCourt, type ApiProduct } from "@/lib/api"
-import { useState, useEffect, useCallback, useRef } from "react"
+import { useState, useEffect, useRef } from "react"
 import { cn } from "@/lib/utils"
-import heroOne from "@/public/ANH1.webp"
-import heroTwo from "@/public/ANH2.webp"
-import heroThree from "@/public/ANH3.webp"
-import heroFour from "@/public/ANH4.webp"
-import heroFive from "@/public/ANH5.webp"
 import featuredBackdrop from "@/public/ANHBIA1.webp"
-import heroOneMobile from "@/assets/home/court-1-mobile.webp"
-import heroTwoMobile from "@/assets/home/court-2-mobile.webp"
-import heroThreeMobile from "@/assets/home/court-3-mobile.webp"
-import heroFourMobile from "@/assets/home/court-4-mobile.webp"
-import heroFiveMobile from "@/assets/home/court-5-mobile.webp"
 import court8717 from "@/assets/home/court-8717.webp"
 import court8717Mobile from "@/assets/home/court-8717-mobile.webp"
-import courtGreen from "@/assets/home/court-green.webp"
-import courtGreenMobile from "@/assets/home/court-green-mobile.webp"
-import courtBlueOverview from "@/assets/home/court-blue-overview.webp"
-import courtBlueOverviewMobile from "@/assets/home/court-blue-overview-mobile.webp"
-import courtBlueFront from "@/assets/home/court-blue-front.webp"
-import courtBlueFrontMobile from "@/assets/home/court-blue-front-mobile.webp"
 
 // ─── Scroll reveal hook ───────────────────────────────────────────────────────
 function useReveal(threshold = 0.15) {
@@ -47,107 +31,25 @@ function useReveal(threshold = 0.15) {
 }
 
 // ─── Hero ─────────────────────────────────────────────────────────────────────
-const heroImages = [
-  { desktop: court8717, mobile: court8717Mobile },
-  { desktop: courtGreen, mobile: courtGreenMobile },
-  { desktop: courtBlueOverview, mobile: courtBlueOverviewMobile },
-  { desktop: courtBlueFront, mobile: courtBlueFrontMobile },
-  { desktop: heroOne, mobile: heroOneMobile },
-  { desktop: heroTwo, mobile: heroTwoMobile },
-  { desktop: heroThree, mobile: heroThreeMobile },
-  { desktop: heroFour, mobile: heroFourMobile },
-  { desktop: heroFive, mobile: heroFiveMobile },
-]
-
 function HeroSection() {
-  const sectionRef = useRef<HTMLElement>(null)
-  const [inView, setInView] = useState(false)
-  const [slides, setSlides] = useState<{ current: number; pending: number | null; previous: number | null }>({
-    current: 0, pending: null, previous: null,
-  })
-  const { current, pending, previous } = slides
-  const selectSlide = useCallback((index?: number) => {
-    setSlides((state) => {
-      const target = index ?? (state.current + 1) % heroImages.length
-      if (target === state.previous) {
-        return { current: target, pending: null, previous: state.current }
-      }
-      return { ...state, pending: target === state.current ? null : target }
-    })
-  }, [])
-
-  useEffect(() => {
-    const section = sectionRef.current
-    if (!section) return
-    const observer = new IntersectionObserver(
-      ([entry]) => setInView(entry.intersectionRatio >= 0.15),
-      { threshold: 0.15 },
-    )
-    observer.observe(section)
-    return () => observer.disconnect()
-  }, [])
-
-  useEffect(() => {
-    if (!inView || pending !== null) return
-    let timer: number | undefined
-    const schedule = () => {
-      window.clearTimeout(timer)
-      if (!document.hidden) {
-        timer = window.setTimeout(selectSlide, 4500)
-      }
-    }
-    schedule()
-    document.addEventListener("visibilitychange", schedule)
-    return () => {
-      window.clearTimeout(timer)
-      document.removeEventListener("visibilitychange", schedule)
-    }
-  }, [current, inView, pending, selectSlide])
-
   return (
-    <section ref={sectionRef} className="relative w-full min-h-[600px] sm:min-h-[660px] lg:min-h-[760px] bg-brand-surface overflow-hidden">
+    <section className="relative w-full min-h-[600px] sm:min-h-[660px] lg:min-h-[760px] bg-brand-surface overflow-hidden">
       <h1 className="sr-only">Trung tâm cầu lông Đĩnh Lê — Sân Cầu Lông Đẳng Cấp Hà Nội</h1>
 
-      {/* Slideshow */}
-      {heroImages.map(({ desktop, mobile }, idx) => (idx === current || idx === pending || idx === previous) && (
-        <picture
-          key={desktop.src}
-          className="absolute inset-0 transition-opacity duration-1000 ease-in-out"
-          style={{ opacity: idx === current ? 1 : 0 }}
-          aria-hidden={idx !== current}
-        >
-          <source media="(max-width: 639px)" srcSet={mobile.src} />
-          <Image
-            src={desktop} alt={`Sân ${idx + 1}`} fill unoptimized loading="eager"
-            className="object-cover"
-            style={{ transform: idx === current ? "scale(1)" : "scale(1.05)", transition: "transform 8000ms" }}
-            fetchPriority={idx === 0 ? "high" : "auto"}
-            onLoad={() => setSlides((state) => state.pending === idx
-              ? { current: idx, pending: null, previous: state.current }
-              : state)}
-            onError={() => setSlides((state) => state.pending === idx ? { ...state, pending: null } : state)}
-          />
-        </picture>
-      ))}
+      <picture className="absolute inset-0">
+        <source media="(max-width: 639px)" srcSet={court8717Mobile.src} />
+        <Image
+          src={court8717}
+          alt="Sân cầu lông trong nhà tại Trung tâm Đĩnh Lê"
+          fill
+          unoptimized
+          loading="eager"
+          fetchPriority="high"
+          className="object-cover"
+        />
+      </picture>
 
-      {/* Subtle bottom gradient for slide indicators */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
-
-      {/* Indicators */}
-      <div className="absolute bottom-8 left-1/2 z-10 flex -translate-x-1/2 gap-0 min-[380px]:gap-1 sm:gap-2">
-        {heroImages.map((_, idx) => (
-          <button key={idx} type="button" onClick={() => selectSlide(idx)}
-            aria-label={`Xem ảnh sân ${idx + 1}`}
-            aria-pressed={idx === current}
-            className="flex h-11 w-8 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white min-[380px]:w-9 sm:w-11"
-          >
-            <span className={cn(
-              "h-2 rounded-full transition-all duration-500",
-              idx === current ? "w-6 bg-primary sm:w-10" : "w-2 bg-white/60"
-            )} />
-          </button>
-        ))}
-      </div>
     </section>
   )
 }
