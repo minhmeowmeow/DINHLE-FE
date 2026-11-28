@@ -180,7 +180,7 @@ export default function TrainingRegistrationPage() {
     <div className="flex min-h-screen flex-col bg-background">
       <Navbar />
       <main className="flex-1">
-        <div className="mx-auto grid max-w-[1440px] items-start gap-5 px-4 pt-5 sm:gap-7 sm:px-8 sm:pt-8 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:gap-8">
+        <div className="mx-auto grid max-w-[1440px] items-start gap-5 px-4 pt-5 sm:gap-7 sm:px-8 sm:pt-8 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-8">
           <section
             id="training-contact"
             aria-labelledby="training-contact-title"
@@ -393,7 +393,60 @@ export default function TrainingRegistrationPage() {
             )}
           </section>
 
-          <aside aria-labelledby="training-overview-title" className="min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-brand-surface-dark to-brand-surface text-white">
+          <section aria-labelledby="training-trials" className="min-w-0 space-y-4">
+            <h2 id="training-trials" className="flex items-center gap-2.5 font-serif text-xl font-bold sm:text-2xl">
+              <CalendarDays aria-hidden="true" className="size-6 shrink-0 text-primary" />
+              Lịch học thử sắp tới
+            </h2>
+            {upcomingTrials.length > 0 ? (
+              <div className="grid gap-4">
+                {upcomingTrials.map((lesson) => (
+                  <article
+                    key={lesson.id}
+                    className={`grid overflow-hidden rounded-3xl border-2 sm:grid-cols-[minmax(0,0.75fr)_minmax(0,1fr)] ${
+                      trialLessonId === String(lesson.id)
+                        ? "border-primary bg-accent"
+                        : "border-border bg-card"
+                    }`}
+                  >
+                    <figure className="relative isolate aspect-[16/9] bg-muted sm:aspect-auto">
+                      <Image src={lesson.audience === "kid" ? kidsPhoto : lesson.audience === "adult" ? adultsPhoto : trainingHero} alt="" fill sizes="(max-width: 639px) 100vw, 275px" placeholder="blur" className="object-cover" />
+                      <figcaption className="absolute bottom-2 left-2 rounded bg-black/70 px-2 py-1 text-[11px] font-medium text-white">Ảnh minh họa AI</figcaption>
+                    </figure>
+                    <div className="min-w-0 p-4 sm:p-5">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-primary">
+                        <span>{lesson.package.name}</span>
+                        <span>{lesson.fee ? formatCurrencyVND(lesson.fee) : "Miễn phí"}</span>
+                      </div>
+                      <h3 className="mt-2 break-words text-lg font-bold">{lesson.title}</h3>
+                      <p className="mt-2 text-sm font-semibold">{formatTrialDate(lesson.startsAt)}</p>
+                      <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground">
+                        <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+                        {lesson.location}
+                      </p>
+                      <a
+                        href="#training-contact"
+                        onClick={() => {
+                          setTrialLessonId(String(lesson.id))
+                          setClassId("")
+                          setReceiptId("")
+                        }}
+                        className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary-hover"
+                      >
+                        Đăng ký buổi học thử này
+                      </a>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p role="status" className="rounded-2xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+                {loading ? "Đang tải lịch học thử…" : catalogError ? "Chưa tải được lịch học thử." : "Hiện chưa có lịch học thử sắp tới."}
+              </p>
+            )}
+          </section>
+
+          <aside aria-labelledby="training-overview-title" className="min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-brand-surface-dark to-brand-surface text-white lg:col-start-2 lg:row-span-2 lg:row-start-1">
             <div className="p-5 sm:p-7">
               <h2 id="training-overview-title" className="font-serif text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl xl:text-4xl">
                 Lớp học cầu lông Đĩnh Lê
@@ -458,59 +511,6 @@ export default function TrainingRegistrationPage() {
               </p>
             </div>
           </section>
-
-          {/* Lịch học thử */}
-          {upcomingTrials.length > 0 && (
-            <section aria-labelledby="training-trials">
-              <h2
-                id="training-trials"
-                className="flex items-center gap-3 font-serif text-2xl font-bold"
-              >
-                <CalendarDays className="h-7 w-7 text-primary" />
-                Lịch học thử sắp tới
-              </h2>
-              <div className="mt-5 grid gap-5">
-                {upcomingTrials.map((lesson) => (
-                  <article
-                    key={lesson.id}
-                    className={`grid overflow-hidden rounded-3xl border-2 sm:grid-cols-[minmax(0,0.75fr)_minmax(0,1fr)] ${
-                      trialLessonId === String(lesson.id)
-                        ? "border-primary bg-accent"
-                        : "border-border bg-card"
-                    }`}
-                  >
-                    <figure className="relative isolate aspect-[16/9] bg-muted sm:aspect-auto">
-                      <Image src={lesson.audience === "kid" ? kidsPhoto : lesson.audience === "adult" ? adultsPhoto : trainingHero} alt="" fill sizes="(max-width: 639px) 100vw, 275px" placeholder="blur" className="object-cover" />
-                      <figcaption className="absolute bottom-2 left-2 rounded bg-black/70 px-2 py-1 text-[11px] font-medium text-white">Ảnh minh họa AI</figcaption>
-                    </figure>
-                    <div className="min-w-0 p-4 sm:p-5">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-primary">
-                        <span>{lesson.package.name}</span>
-                        <span>{lesson.fee ? formatCurrencyVND(lesson.fee) : "Miễn phí"}</span>
-                      </div>
-                      <h3 className="mt-2 break-words text-lg font-bold">{lesson.title}</h3>
-                      <p className="mt-2 text-sm font-semibold">{formatTrialDate(lesson.startsAt)}</p>
-                      <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground">
-                        <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
-                        {lesson.location}
-                      </p>
-                      <a
-                        href="#training-contact"
-                        onClick={() => {
-                          setTrialLessonId(String(lesson.id))
-                          setClassId("")
-                          setReceiptId("")
-                        }}
-                        className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary-hover"
-                      >
-                        Đăng ký buổi học thử này
-                      </a>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </section>
-          )}
         </div>
       </main>
       <Footer />
