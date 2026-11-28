@@ -1,6 +1,8 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
+import { CourtPhoto } from "@/components/court-photo"
+import { BrandLogo } from "@/components/brand"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -201,7 +203,12 @@ function CourtCard({ court }: { court: ApiCourt }) {
     return (
       <Card className="px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold">{court.name}</h3>
+          <div className="flex min-w-0 items-center gap-3">
+            <span aria-hidden>
+              <BrandLogo className="h-8 w-8" sizes="32px" />
+            </span>
+            <h3 className="font-semibold">{court.name}</h3>
+          </div>
           <span className="text-xs text-muted-foreground">Chưa mở đặt sân</span>
         </div>
       </Card>
@@ -212,21 +219,7 @@ function CourtCard({ court }: { court: ApiCourt }) {
     <Link href={`/courts/${court.id}`} prefetch={false} className="block">
       <Card className="group overflow-hidden hover:-translate-y-1.5 transition-all duration-300 hover:shadow-xl cursor-pointer">
         <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-brand-surface via-brand-surface to-primary">
-          {/* Court lines decoration */}
-          <div className="absolute inset-0 flex items-center justify-center opacity-20">
-            <div className="w-4/5 h-4/5 border-2 border-white/60 relative">
-              <div className="absolute inset-x-0 top-1/2 h-px bg-white/60" />
-              <div className="absolute inset-y-0 left-1/2 w-px bg-white/30" />
-              <div className="absolute top-1/4 left-0 right-0 h-px bg-white/30" />
-              <div className="absolute bottom-1/4 left-0 right-0 h-px bg-white/30" />
-            </div>
-          </div>
-          {/* Court name */}
-          <div className="absolute inset-0 flex items-center justify-center">
-            <p className="text-white/70 font-serif font-bold text-xl text-center px-4 drop-shadow-lg group-hover:scale-110 transition-transform duration-500">
-              {court.name.split(' - ')[0]}
-            </p>
-          </div>
+          <CourtPhoto court={court} />
           {/* Hover overlay */}
           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors duration-300 flex items-center justify-center">
             <span className="flex items-center gap-2 text-white font-semibold opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-2 group-hover:translate-y-0 bg-primary/80 px-4 py-2 rounded-full text-sm">

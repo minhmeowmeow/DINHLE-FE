@@ -1,6 +1,7 @@
 "use client"
 
 import { Navbar } from "@/components/navbar"
+import { CourtPhoto } from "@/components/court-photo"
 import { Footer } from "@/components/footer"
 import { Star, MapPin, ChevronRight, Award, ArrowRight } from "lucide-react"
 import Link from "next/link"
@@ -100,22 +101,8 @@ function FeaturedCourts() {
                   style={{ opacity: visible ? 1 : 0, transform: visible ? "translateY(0)" : "translateY(30px)", transitionDelay: `${i * 120}ms` }}
                 >
                   <div className="group h-full overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm hover:-translate-y-2 hover:shadow-xl transition-all duration-300 cursor-pointer">
-                    {/* Court art */}
                     <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-brand-surface via-brand-surface to-primary">
-                      <div className="absolute inset-0 flex items-center justify-center opacity-20">
-                        <div className="w-4/5 h-4/5 border-2 border-white/60 relative">
-                          <div className="absolute inset-x-0 top-1/2 h-px bg-white/60" />
-                          <div className="absolute inset-y-0 left-1/2 w-px bg-white/30" />
-                          <div className="absolute top-1/4 left-0 right-0 h-px bg-white/30" />
-                          <div className="absolute bottom-1/4 left-0 right-0 h-px bg-white/30" />
-                          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-full border border-white/40" />
-                        </div>
-                      </div>
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <p className="text-white/80 font-serif font-bold text-2xl text-center px-4 drop-shadow-lg group-hover:scale-110 transition-transform duration-500">
-                          {court.name.split(' - ')[0]}
-                        </p>
-                      </div>
+                      <CourtPhoto court={court} />
                       <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors duration-300 flex items-center justify-center">
                         <span className="inline-flex items-center gap-1.5 text-white text-base font-bold opacity-0 group-hover:opacity-100 transition-all duration-300 bg-primary/90 px-4 py-2 rounded-full">
                           Xem lịch &amp; đặt <ArrowRight className="h-3.5 w-3.5" />

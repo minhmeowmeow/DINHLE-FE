@@ -3,6 +3,7 @@
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
 import { GoogleMapLink } from "@/components/google-map-link"
+import { CourtPhoto } from "@/components/court-photo"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -774,24 +775,8 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
 
           {/* Image Gallery */}
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-2 rounded-xl overflow-hidden">
-            {/* Main "photo" */}
-            <div className="lg:col-span-3 aspect-video bg-gradient-to-br from-brand-surface via-brand-surface to-primary relative overflow-hidden flex items-center justify-center">
-              {/* Court line art */}
-              <div className="absolute inset-0 flex items-center justify-center opacity-15">
-                <div className="w-3/4 h-3/4 border-2 border-white/70 relative">
-                  <div className="absolute inset-x-0 top-1/2 h-0.5 bg-white/70" />
-                  <div className="absolute inset-y-0 left-1/2 w-0.5 bg-white/40" />
-                  <div className="absolute top-1/4 left-0 right-0 h-0.5 bg-white/40" />
-                  <div className="absolute bottom-1/4 left-0 right-0 h-0.5 bg-white/40" />
-                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-16 w-16 border-2 border-white/50 rounded-full" />
-                </div>
-              </div>
-              {/* Court name overlay */}
-              <div className="relative z-10 text-center">
-                <p className="text-white/60 text-sm font-medium tracking-widest uppercase mb-2">Sân cầu lông</p>
-                <p className="text-white font-serif font-extrabold text-3xl drop-shadow-lg">{court.name}</p>
-                <p className="text-white/50 text-sm mt-1">{court.branch}</p>
-              </div>
+            <div className="relative aspect-video overflow-hidden bg-brand-surface lg:col-span-3">
+              <CourtPhoto court={court} eager />
             </div>
             {/* Side thumbnails */}
             <div className="hidden lg:grid grid-rows-4 gap-2">
