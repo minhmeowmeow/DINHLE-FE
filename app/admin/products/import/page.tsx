@@ -1,5 +1,6 @@
 "use client"
 
+import Image from "next/image"
 import { useEffect, useMemo, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -12,6 +13,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Label } from "@/components/ui/label"
 import { formatVND } from "@/lib/utils"
 import { inventoryApi, productApi, purchaseOrderApi, type ApiProduct } from "@/lib/api"
+import { getCatalogProductImage } from "@/lib/catalog-product-images"
 import { AlertTriangle, CheckCircle2, ImagePlus, Package, Pencil, Plus, Search, Trash2, Upload } from "lucide-react"
 
 interface SupplierOption {
@@ -483,45 +485,49 @@ export default function AdminProductImportPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredProducts.map((p) => (
-                <TableRow key={p.id}>
-                  <TableCell>
-                    {p.image ? (
-                      <img src={p.image} alt={p.name} className="h-12 w-12 rounded-md object-cover border" />
-                    ) : (
-                      <div className="h-12 w-12 rounded-md border bg-muted flex items-center justify-center text-muted-foreground">
-                        <ImagePlus className="h-4 w-4" />
+              {filteredProducts.map((p) => {
+                const { src, isIllustration } = getCatalogProductImage(p)
+
+                return (
+                  <TableRow key={p.id}>
+                    <TableCell>
+                      {src ? (
+                        <Image src={src} alt={p.name} width={48} height={48} className="h-12 w-12 rounded-md border object-contain" />
+                      ) : (
+                        <div className="h-12 w-12 rounded-md border bg-muted flex items-center justify-center text-muted-foreground">
+                          <ImagePlus className="h-4 w-4" />
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">{p.sku}</TableCell>
+                    <TableCell>
+                      <p className="text-sm font-medium">{p.name}</p>
+                      <p className="text-xs text-muted-foreground">{p.brand}{isIllustration && " · Ảnh minh họa AI"}</p>
+                    </TableCell>
+                    <TableCell className="text-sm">{p.supplierName || "Chưa gán"}</TableCell>
+                    <TableCell className="text-sm">{p.category}</TableCell>
+                    <TableCell className="text-right text-sm font-medium">{formatVND(p.price)}</TableCell>
+                    <TableCell>
+                      <Badge
+                        variant="outline"
+                        className={p.inStock ? "bg-red-50 text-red-700 border-red-200" : "bg-red-50 text-red-700 border-red-200"}
+                      >
+                        {p.inStock ? "Đang bán" : "Ẩn"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1">
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(p)}>
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-red-600" onClick={() => handleDelete(p)}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
                       </div>
-                    )}
-                  </TableCell>
-                  <TableCell className="font-mono text-xs">{p.sku}</TableCell>
-                  <TableCell>
-                    <p className="text-sm font-medium">{p.name}</p>
-                    <p className="text-xs text-muted-foreground">{p.brand}</p>
-                  </TableCell>
-                  <TableCell className="text-sm">{p.supplierName || "Chưa gán"}</TableCell>
-                  <TableCell className="text-sm">{p.category}</TableCell>
-                  <TableCell className="text-right text-sm font-medium">{formatVND(p.price)}</TableCell>
-                  <TableCell>
-                    <Badge
-                      variant="outline"
-                      className={p.inStock ? "bg-red-50 text-red-700 border-red-200" : "bg-red-50 text-red-700 border-red-200"}
-                    >
-                      {p.inStock ? "Đang bán" : "Ẩn"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1">
-                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(p)}>
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-red-600" onClick={() => handleDelete(p)}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
               {filteredProducts.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center text-muted-foreground py-8">

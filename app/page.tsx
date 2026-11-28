@@ -1,6 +1,7 @@
 "use client"
 
 import { Navbar } from "@/components/navbar"
+import { CatalogProductImage } from "@/components/catalog-product-image"
 import { CourtPhoto } from "@/components/court-photo"
 import { Footer } from "@/components/footer"
 import { Star, MapPin, ChevronRight, Award, ArrowRight } from "lucide-react"
@@ -201,6 +202,11 @@ function ShopPreview() {
                       <span className="text-6xl text-gray-200 font-serif font-bold group-hover:scale-125 transition-transform duration-500 select-none">
                         {p.brand[0]}
                       </span>
+                      <CatalogProductImage
+                        product={p}
+                        sizes="(max-width: 640px) 288px, 320px"
+                        className="object-contain p-5 transition-transform duration-500 group-hover:scale-105"
+                      />
                       {p.badges[0] && (
                         <span className={cn(
                           "absolute top-2.5 left-2.5 text-sm font-bold px-2.5 py-1 rounded-full",

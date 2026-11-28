@@ -2,6 +2,7 @@
 
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
+import { CatalogProductImage } from "@/components/catalog-product-image"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -14,6 +15,7 @@ import { useState, useEffect, useRef } from "react"
 import { toast } from "sonner"
 import { formatVND } from "@/lib/utils"
 import { productApi, type ApiProduct } from "@/lib/api"
+import { getCatalogProductImage } from "@/lib/catalog-product-images"
 import { cn } from "@/lib/utils"
 import { useCart } from "@/lib/cart-context"
 import { Racket3DViewer } from "@/components/racket-3d-viewer"
@@ -56,16 +58,12 @@ function RelatedProductCard({ product, index = 0 }: { product: ApiProduct; index
         onClick={() => router.push(`/shop/${product.id}`)}
       >
         <div className="relative aspect-square bg-gradient-to-br from-muted to-background flex items-center justify-center overflow-hidden">
-          {product.image && (
-            <Image
-              src={product.image}
-              alt={product.name}
-              fill
-              className="object-contain p-4 group-hover:scale-110 transition-transform duration-500"
-              onError={(e) => { (e.target as HTMLImageElement).style.display = "none" }}
-            />
-          )}
           <span className="text-5xl text-muted-foreground/10 font-serif font-bold absolute group-hover:scale-125 transition-transform duration-500">{product.brand[0]}</span>
+          <CatalogProductImage
+            product={product}
+            sizes="(max-width: 640px) 50vw, 25vw"
+            className="object-contain p-4 transition-transform duration-500 group-hover:scale-105"
+          />
           <div className="absolute top-2 left-2 flex flex-col gap-1">
             {product.badges.map((b, badgeIndex) => (
               <Badge key={`${product.id}-${b}-${badgeIndex}`} className={cn(
@@ -99,8 +97,9 @@ function RelatedProductCard({ product, index = 0 }: { product: ApiProduct; index
 }
 
 /* ─── Image Gallery ─── */
-function ImageGallery({ images, name, brand, badges, category, maxTensionLimit = 28 }: {
+function ImageGallery({ images, isIllustration, name, brand, badges, category, maxTensionLimit = 28 }: {
   images: string[]
+  isIllustration: boolean
   name: string
   brand: string
   badges: string[]
@@ -146,7 +145,11 @@ function ImageGallery({ images, name, brand, badges, category, maxTensionLimit =
             src={images[activeIdx]}
             alt={`${name} - ${activeIdx + 1}`}
             fill
-            className="object-contain p-6 transition-transform duration-300 group-hover:scale-105"
+            sizes="(max-width: 1023px) 100vw, 50vw"
+            className={cn(
+              "object-contain p-6 transition-transform duration-300 group-hover:scale-105",
+              images[activeIdx].startsWith("/products/") && "bg-white"
+            )}
             priority
             onError={() => setImgError(prev => new Set(prev).add(activeIdx))}
           />
@@ -209,6 +212,10 @@ function ImageGallery({ images, name, brand, badges, category, maxTensionLimit =
           </div>
         )}
       </div>
+
+      {isIllustration && !imgError.has(activeIdx) && (
+        <p className="text-sm text-muted-foreground">Ảnh minh họa AI</p>
+      )}
 
       {/* Thumbnails */}
       {images.length > 1 && (
@@ -397,7 +404,8 @@ export default function ProductDetailPage() {
   const maxTensionLimit = maxTensionMatch ? parseInt(maxTensionMatch[maxTensionMatch.length - 1]) : 28;
   const features = product.features as string[] | undefined
   const description = product.description as string | undefined
-  const images = product.image ? [product.image] : []
+  const { src: productImage, isIllustration } = getCatalogProductImage(product)
+  const images = productImage ? [productImage] : []
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -429,7 +437,9 @@ export default function ProductDetailPage() {
               style={{ opacity: pageVisible ? 1 : 0, transform: pageVisible ? "translateX(0)" : "translateX(-20px)", transitionDelay: "100ms" }}
             >
               <ImageGallery
+                key={product.id}
                 images={images}
+                isIllustration={isIllustration}
                 name={product.name}
                 brand={product.brand}
                 badges={product.badges}
