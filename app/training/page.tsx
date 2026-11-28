@@ -1,11 +1,12 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
+import Image from "next/image"
 import Link from "next/link"
 import {
+  ArrowDown,
   CalendarDays,
   CheckCircle2,
-  GraduationCap,
   Loader2,
   MapPin,
   MessageCircle,
@@ -26,7 +27,11 @@ import {
 import { formatCurrencyVND, formatWeekdays, PRIVATE_QUOTA_OPTIONS, trainingApi, trainingCategoryLabel } from "@/lib/training-api"
 import { useAuth } from "@/lib/auth-context"
 import { TrainingCatalogManager } from "@/components/training/catalog-manager"
+import { OpenClassCatalog } from "@/components/training/open-class-catalog"
 import { useCurrentTime, useLiveRefresh } from "@/hooks/use-live-refresh"
+import trainingHero from "@/assets/training/training-hero.webp"
+import kidsPhoto from "@/assets/training/kids-class.webp"
+import adultsPhoto from "@/assets/training/adults-class.webp"
 
 const selectClass =
   "h-12 w-full min-w-0 rounded-xl border border-input bg-white px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -41,7 +46,6 @@ export default function TrainingRegistrationPage() {
   const [loading, setLoading] = useState(true)
   const [catalogError, setCatalogError] = useState("")
   const [classId, setClassId] = useState("")
-  const [branchId, setBranchId] = useState("")
   const [trialLessonId, setTrialLessonId] = useState("")
   const [fullName, setFullName] = useState("")
   const [studentName, setStudentName] = useState("")
@@ -111,10 +115,6 @@ export default function TrainingRegistrationPage() {
     }
   }, [user?.id])
 
-  const classBranches = [...new Map(catalog.classes.map((cls) => [cls.branch.id, cls.branch])).values()]
-  const visibleClasses = catalog.classes.filter((cls) => !branchId || cls.branch.id === Number(branchId))
-  const monthlyClasses = visibleClasses.filter((c) => c.classType !== "private")
-  const privateClasses = visibleClasses.filter((c) => c.classType === "private")
   const upcomingTrials = catalog.trialLessons.filter((lesson) => Date.parse(lesson.startsAt) > now)
   const selectedTrialUnavailable = Boolean(trialLessonId && !upcomingTrials.some((lesson) => String(lesson.id) === trialLessonId))
   const isTrialRegistration = Boolean(trialLessonId)
@@ -173,18 +173,30 @@ export default function TrainingRegistrationPage() {
     <div className="flex min-h-screen flex-col bg-background">
       <Navbar />
       <main className="flex-1">
-        <section className="bg-brand-surface px-5 py-14 text-white sm:px-8">
-          <div className="mx-auto max-w-[1440px]">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold">
-              <GraduationCap className="h-5 w-5" />
-              Đào tạo cầu lông · Trung tâm Cầu lông Đĩnh Lê
-            </span>
-            <h1 className="mt-5 max-w-3xl font-serif text-3xl font-extrabold leading-tight sm:text-5xl">
-              Lớp học theo lịch tuần &amp; Kèm riêng chuyên sâu.
-            </h1>
-            <p className="mt-4 max-w-2xl text-lg leading-relaxed text-white/90">
-              Đăng ký học theo các thứ phù hợp trong tuần (Lớp Nhí &amp; Lớp Lớn thu theo tháng thực tế, hỗ trợ học bù &amp; bảo lưu) hoặc Lớp kèm riêng theo gói 5 · 10 · 15 · 20 buổi.
-            </p>
+        <section className="bg-gradient-to-br from-brand-surface-dark to-brand-surface px-4 py-8 text-white sm:px-8 sm:py-12">
+          <div className="mx-auto grid max-w-[1376px] items-center gap-6 md:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] md:gap-10 lg:gap-16">
+            <div>
+              <h1 className="max-w-[13ch] font-serif text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl xl:text-6xl">
+                Lớp học cầu lông Đĩnh Lê
+              </h1>
+              <p className="mt-3 max-w-lg text-base leading-relaxed text-white/90 sm:mt-4 sm:text-lg">
+                Lớp Nhí và Lớp Lớn học theo lịch tuần. Lớp kèm riêng đăng ký theo gói 5, 10, 15 hoặc 20 buổi.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2.5 sm:mt-7">
+                <a href="#training-classes" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-bold text-brand-surface-dark hover:bg-rose-50">
+                  Xem lớp đang mở <ArrowDown aria-hidden="true" className="size-4" />
+                </a>
+                <a href="#training-contact" className="inline-flex min-h-11 items-center rounded-xl border border-white/40 px-4 py-2 text-sm font-bold hover:bg-white/10">
+                  Nhận tư vấn
+                </a>
+              </div>
+            </div>
+            <figure className="relative isolate aspect-[16/10] overflow-hidden rounded-2xl bg-brand-surface-dark sm:rounded-3xl">
+              <Image src={trainingHero} alt="Huấn luyện viên Đĩnh Lê mặc polo đen hướng dẫn học viên mặc áo trắng phối đỏ tập di chuyển trên sân" fill priority sizes="(max-width: 767px) 100vw, (max-width: 1439px) 52vw, 690px" placeholder="blur" className="object-cover" />
+              <figcaption className="absolute bottom-2.5 left-2.5 rounded bg-black/70 px-2.5 py-1 text-xs font-medium text-white sm:bottom-4 sm:left-4">
+                Ảnh minh họa AI
+              </figcaption>
+            </figure>
           </div>
         </section>
 
@@ -193,6 +205,18 @@ export default function TrainingRegistrationPage() {
             <TrainingCatalogManager onChanged={load} />
           </div>
         )}
+
+        <OpenClassCatalog
+          classes={catalog.classes}
+          loading={loading}
+          error={catalogError}
+          selectedClassId={classId}
+          onSelectClass={(id) => {
+            setClassId(String(id))
+            setTrialLessonId("")
+            setReceiptId("")
+          }}
+        />
 
         <div className="mx-auto grid max-w-[1440px] items-start gap-10 px-5 py-12 sm:px-8 lg:grid-cols-[1.15fr_1fr]">
           <div className="space-y-10">
@@ -236,158 +260,44 @@ export default function TrainingRegistrationPage() {
                   {upcomingTrials.map((lesson) => (
                     <article
                       key={lesson.id}
-                      className={`rounded-3xl border-2 p-6 ${
+                      className={`grid overflow-hidden rounded-3xl border-2 sm:grid-cols-[minmax(0,0.75fr)_minmax(0,1fr)] ${
                         trialLessonId === String(lesson.id)
                           ? "border-primary bg-accent"
-                          : "border-border bg-white"
+                          : "border-border bg-card"
                       }`}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-bold text-primary">
-                          Học thử · {lesson.package.name}
-                        </span>
-                        <span className="text-xl font-extrabold text-primary">
-                          {lesson.fee ? formatCurrencyVND(lesson.fee) : "Miễn phí"}
-                        </span>
+                      <figure className="relative isolate aspect-[16/9] bg-muted sm:aspect-auto">
+                        <Image src={lesson.audience === "kid" ? kidsPhoto : lesson.audience === "adult" ? adultsPhoto : trainingHero} alt="" fill sizes="(max-width: 639px) 100vw, 275px" placeholder="blur" className="object-cover" />
+                        <figcaption className="absolute bottom-2 left-2 rounded bg-black/70 px-2 py-1 text-[11px] font-medium text-white">Ảnh minh họa AI</figcaption>
+                      </figure>
+                      <div className="min-w-0 p-4 sm:p-5">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-primary">
+                          <span>{lesson.package.name}</span>
+                          <span>{lesson.fee ? formatCurrencyVND(lesson.fee) : "Miễn phí"}</span>
+                        </div>
+                        <h3 className="mt-2 break-words text-lg font-bold">{lesson.title}</h3>
+                        <p className="mt-2 text-sm font-semibold">{formatTrialDate(lesson.startsAt)}</p>
+                        <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground">
+                          <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+                          {lesson.location}
+                        </p>
+                        <a
+                          href="#training-contact"
+                          onClick={() => {
+                            setTrialLessonId(String(lesson.id))
+                            setClassId("")
+                            setReceiptId("")
+                          }}
+                          className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary-hover"
+                        >
+                          Đăng ký buổi học thử này
+                        </a>
                       </div>
-                      <h3 className="mt-3 text-xl font-bold">{lesson.title}</h3>
-                      <p className="mt-2 font-semibold text-primary">
-                        {formatTrialDate(lesson.startsAt)}
-                      </p>
-                      <p className="mt-2 flex items-start gap-2 text-sm text-zinc-600">
-                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                        {lesson.location}
-                      </p>
-                      <a
-                        href="#training-contact"
-                        onClick={() => {
-                          setTrialLessonId(String(lesson.id))
-                          setClassId("")
-                          setReceiptId("")
-                        }}
-                        className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white hover:bg-primary-hover"
-                      >
-                        Đăng ký buổi học thử này
-                      </a>
                     </article>
                   ))}
                 </div>
               </section>
             )}
-
-            {/* Danh sách lớp đang mở */}
-            <section aria-labelledby="training-classes">
-              <h2
-                id="training-classes"
-                className="flex items-center gap-3 font-serif text-2xl font-bold"
-              >
-                <CalendarDays className="h-7 w-7 text-primary" />
-                Các lớp đang mở đăng ký
-              </h2>
-              {catalogError && (
-                <p className="mt-4 rounded-2xl border border-primary/20 bg-white p-4 text-sm text-primary">
-                  {catalogError}
-                </p>
-              )}
-              {loading ? (
-                <div className="mt-6 flex items-center gap-3 py-6 text-muted-foreground">
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                  Đang tải lịch các lớp học…
-                </div>
-              ) : (
-                <div className="mt-5 space-y-6">
-                  {classBranches.length > 0 && (
-                    <select aria-label="Lọc lịch lớp theo cơ sở" className={selectClass} value={branchId}
-                      onChange={(event) => setBranchId(event.target.value)}>
-                      <option value="">Tất cả cơ sở</option>
-                      {classBranches.map((branch) => (
-                        <option key={branch.id} value={branch.id}>{branch.code} · {branch.name}</option>
-                      ))}
-                    </select>
-                  )}
-                  {monthlyClasses.length > 0 && (
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      {monthlyClasses.map((cls) => (
-                        <article
-                          key={cls.id}
-                          className={`rounded-2xl border-2 p-5 ${
-                            classId === String(cls.id)
-                              ? "border-primary bg-accent"
-                              : "border-border bg-white"
-                          }`}
-                        >
-                          <span className="inline-flex rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-800">
-                            {trainingCategoryLabel(cls.classType, cls.audience, cls.groupType)} · Học theo tháng
-                          </span>
-                          <h3 className="mt-2 text-lg font-bold">{cls.name}</h3>
-                          <p className="mt-2 text-sm text-zinc-700">
-                            📅 Lịch lớp mở: <strong>{formatWeekdays(cls.weekdays)}</strong> ({cls.timeStart} –{" "}
-                            {cls.timeEnd})
-                          </p>
-                          <p className="mt-1 text-sm text-zinc-600">
-                            💰 {formatCurrencyVND(cls.pricePerSession)}/buổi (thu theo lịch thứ thực tế trong tháng)
-                          </p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            📍 {cls.branch.name}{cls.court ? ` · ${cls.court.name}` : ""} · Còn {cls.seatsLeft} chỗ
-                          </p>
-                          <a
-                            href="#training-contact"
-                            onClick={() => {
-                              setClassId(String(cls.id))
-                              setTrialLessonId("")
-                              setReceiptId("")
-                            }}
-                            className="mt-4 inline-flex text-sm font-bold text-primary underline underline-offset-4"
-                          >
-                            Chọn đăng ký lịch lớp này →
-                          </a>
-                        </article>
-                      ))}
-                    </div>
-                  )}
-
-                  {privateClasses.length > 0 && (
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      {privateClasses.map((cls) => (
-                        <article
-                          key={cls.id}
-                          className={`rounded-2xl border-2 p-5 ${
-                            classId === String(cls.id)
-                              ? "border-primary bg-accent"
-                              : "border-border bg-white"
-                          }`}
-                        >
-                          <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900">
-                            {trainingCategoryLabel(cls.classType, cls.audience, cls.groupType)} · Gói 5 / 10 / 15 / 20 buổi
-                          </span>
-                          <h3 className="mt-2 text-lg font-bold">{cls.name}</h3>
-                          <p className="mt-2 text-sm text-zinc-700">
-                            📅 {formatWeekdays(cls.weekdays)} ({cls.timeStart} – {cls.timeEnd})
-                          </p>
-                          <p className="mt-1 text-sm text-zinc-600">
-                            💰 {formatCurrencyVND(cls.pricePerSession)}/buổi · Gói 5/10/15/20 buổi
-                          </p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            📍 {cls.branch.name}{cls.court ? ` · ${cls.court.name}` : ""} · Còn {cls.seatsLeft} chỗ
-                          </p>
-                          <a
-                            href="#training-contact"
-                            onClick={() => {
-                              setClassId(String(cls.id))
-                              setTrialLessonId("")
-                              setReceiptId("")
-                            }}
-                            className="mt-4 inline-flex text-sm font-bold text-primary underline underline-offset-4"
-                          >
-                            Đăng ký kèm riêng →
-                          </a>
-                        </article>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </section>
           </div>
 
           {/* Form liên hệ đăng ký */}
