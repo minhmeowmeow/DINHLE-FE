@@ -9,6 +9,17 @@ import { formatVND } from "@/lib/utils"
 import { courtApi, productApi, type ApiCourt, type ApiProduct } from "@/lib/api"
 import { useState, useEffect, useCallback, useRef } from "react"
 import { cn } from "@/lib/utils"
+import heroOne from "@/public/ANH1.webp"
+import heroTwo from "@/public/ANH2.webp"
+import heroThree from "@/public/ANH3.webp"
+import heroFour from "@/public/ANH4.webp"
+import heroFive from "@/public/ANH5.webp"
+import featuredBackdrop from "@/public/ANHBIA1.webp"
+import heroOneMobile from "@/assets/home/court-1-mobile.webp"
+import heroTwoMobile from "@/assets/home/court-2-mobile.webp"
+import heroThreeMobile from "@/assets/home/court-3-mobile.webp"
+import heroFourMobile from "@/assets/home/court-4-mobile.webp"
+import heroFiveMobile from "@/assets/home/court-5-mobile.webp"
 
 // ─── Scroll reveal hook ───────────────────────────────────────────────────────
 function useReveal(threshold = 0.15) {
@@ -28,32 +39,83 @@ function useReveal(threshold = 0.15) {
 }
 
 // ─── Hero ─────────────────────────────────────────────────────────────────────
-const heroImages = ["/ANH1.webp", "/ANH2.webp", "/ANH3.webp", "/ANH4.webp", "/ANH5.webp"]
+const heroImages = [
+  { desktop: heroOne, mobile: heroOneMobile },
+  { desktop: heroTwo, mobile: heroTwoMobile },
+  { desktop: heroThree, mobile: heroThreeMobile },
+  { desktop: heroFour, mobile: heroFourMobile },
+  { desktop: heroFive, mobile: heroFiveMobile },
+]
 
 function HeroSection() {
-  const [current, setCurrent] = useState(0)
+  const sectionRef = useRef<HTMLElement>(null)
+  const [inView, setInView] = useState(false)
+  const [slides, setSlides] = useState<{ current: number; pending: number | null; previous: number | null }>({
+    current: 0, pending: null, previous: null,
+  })
+  const { current, pending, previous } = slides
+  const selectSlide = useCallback((index?: number) => {
+    setSlides((state) => {
+      const target = index ?? (state.current + 1) % heroImages.length
+      if (target === state.previous) {
+        return { current: target, pending: null, previous: state.current }
+      }
+      return { ...state, pending: target === state.current ? null : target }
+    })
+  }, [])
 
-  const next = useCallback(() => setCurrent(i => (i + 1) % heroImages.length), [])
-  useEffect(() => { const t = setInterval(next, 4500); return () => clearInterval(t) }, [next])
+  useEffect(() => {
+    const section = sectionRef.current
+    if (!section) return
+    const observer = new IntersectionObserver(
+      ([entry]) => setInView(entry.intersectionRatio >= 0.15),
+      { threshold: 0.15 },
+    )
+    observer.observe(section)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!inView || pending !== null) return
+    let timer: number | undefined
+    const schedule = () => {
+      window.clearTimeout(timer)
+      if (!document.hidden) {
+        timer = window.setTimeout(selectSlide, 4500)
+      }
+    }
+    schedule()
+    document.addEventListener("visibilitychange", schedule)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener("visibilitychange", schedule)
+    }
+  }, [current, inView, pending, selectSlide])
 
   return (
-    <section className="relative w-full min-h-[600px] sm:min-h-[660px] lg:min-h-[760px] bg-brand-surface overflow-hidden">
+    <section ref={sectionRef} className="relative w-full min-h-[600px] sm:min-h-[660px] lg:min-h-[760px] bg-brand-surface overflow-hidden">
       <h1 className="sr-only">Trung tâm cầu lông Đĩnh Lê — Sân Cầu Lông Đẳng Cấp Hà Nội</h1>
 
       {/* Slideshow */}
-      {heroImages.map((src, idx) => (
-        <div
-          key={src}
+      {heroImages.map(({ desktop, mobile }, idx) => (idx === current || idx === pending || idx === previous) && (
+        <picture
+          key={desktop.src}
           className="absolute inset-0 transition-opacity duration-1000 ease-in-out"
           style={{ opacity: idx === current ? 1 : 0 }}
+          aria-hidden={idx !== current}
         >
+          <source media="(max-width: 639px)" srcSet={mobile.src} />
           <Image
-            src={src} alt={`Sân ${idx + 1}`} fill sizes="100vw"
+            src={desktop} alt={`Sân ${idx + 1}`} fill unoptimized loading="eager"
             className="object-cover"
             style={{ transform: idx === current ? "scale(1)" : "scale(1.05)", transition: "transform 8000ms" }}
-            priority={idx === 0}
+            fetchPriority={idx === 0 ? "high" : "auto"}
+            onLoad={() => setSlides((state) => state.pending === idx
+              ? { current: idx, pending: null, previous: state.current }
+              : state)}
+            onError={() => setSlides((state) => state.pending === idx ? { ...state, pending: null } : state)}
           />
-        </div>
+        </picture>
       ))}
 
       {/* Subtle bottom gradient for slide indicators */}
@@ -62,7 +124,7 @@ function HeroSection() {
       {/* Indicators */}
       <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 flex gap-2">
         {heroImages.map((_, idx) => (
-          <button key={idx} type="button" onClick={() => setCurrent(idx)}
+          <button key={idx} type="button" onClick={() => selectSlide(idx)}
             aria-label={`Xem ảnh sân ${idx + 1}`}
             aria-pressed={idx === current}
             className="flex h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
@@ -83,12 +145,14 @@ function FeaturedCourts() {
   const [courts, setCourts] = useState<ApiCourt[]>([])
   const { ref, visible } = useReveal(0.1)
 
-  useEffect(() => { courtApi.getAll().then(data => setCourts(data.slice(0, 3))) }, [])
+  useEffect(() => {
+    if (visible) void courtApi.getAll().then(data => setCourts(data.slice(0, 3)))
+  }, [visible])
 
   return (
     <section className="relative py-20 overflow-hidden" ref={ref}>
       <div className="absolute inset-0 z-0">
-        <Image src="/ANHBIA1.webp" alt="bg" fill sizes="100vw" className="object-cover" />
+        <Image src={featuredBackdrop} alt="" fill className="object-cover" />
         <div className="absolute inset-0 bg-background/95 backdrop-blur-[2px]" />
       </div>
       <div className="relative z-10 mx-auto max-w-[1440px] px-5 sm:px-8">
@@ -103,7 +167,7 @@ function FeaturedCourts() {
             </div>
             <h2 className="font-serif text-3xl lg:text-4xl font-extrabold text-foreground">Sân nổi bật</h2>
           </div>
-          <Link href="/courts">
+          <Link href="/courts" prefetch={false}>
             <button className="inline-flex items-center min-h-12 gap-2 rounded-xl border border-primary/20 bg-primary/5 px-5 py-3 text-base font-bold text-primary hover:bg-primary/10 transition-all duration-200">
               Xem tất cả <ChevronRight className="h-4 w-4" />
             </button>
@@ -116,7 +180,7 @@ function FeaturedCourts() {
                 <div key={i} className="h-[440px] rounded-3xl bg-gray-200 animate-pulse" />
               ))
             : courts.map((court, i) => (
-              <Link key={court.id} href={`/courts/${court.id}`}>
+              <Link key={court.id} href={`/courts/${court.id}`} prefetch={false}>
                 <div
                   className="transition-all duration-500"
                   style={{ opacity: visible ? 1 : 0, transform: visible ? "translateY(0)" : "translateY(30px)", transitionDelay: `${i * 120}ms` }}
@@ -195,7 +259,9 @@ function ShopPreview() {
   const [products, setProducts] = useState<ApiProduct[]>([])
   const { ref, visible } = useReveal(0.1)
 
-  useEffect(() => { productApi.getAll({ limit: 4 }).then(res => setProducts(res.products)) }, [])
+  useEffect(() => {
+    if (visible) void productApi.getAll({ limit: 4 }).then(res => setProducts(res.products))
+  }, [visible])
 
   return (
     <section className="relative py-20 overflow-hidden bg-background" ref={ref}>
@@ -211,7 +277,7 @@ function ShopPreview() {
             </div>
             <h2 className="font-serif text-3xl lg:text-4xl font-extrabold text-foreground">Phụ kiện thể thao</h2>
           </div>
-          <Link href="/shop">
+          <Link href="/shop" prefetch={false}>
             <button className="inline-flex items-center min-h-12 gap-2 rounded-xl border border-primary/20 bg-primary/5 px-5 py-3 text-base font-bold text-primary hover:bg-primary/10 transition-all duration-200">
               Vào cửa hàng <ChevronRight className="h-4 w-4" />
             </button>
@@ -228,7 +294,7 @@ function ShopPreview() {
               {p === null ? (
                 <div className="w-72 h-[440px] rounded-3xl sm:w-80 bg-gray-100 animate-pulse" />
               ) : (
-                <Link href="/shop">
+                <Link href="/shop" prefetch={false}>
                   <div className="group w-72 overflow-hidden rounded-3xl sm:w-80 border border-gray-100 bg-white shadow-sm hover:-translate-y-2 hover:shadow-xl transition-all duration-300 cursor-pointer">
                     <div className="aspect-square bg-gradient-to-br from-muted to-gray-100 flex items-center justify-center relative overflow-hidden">
                       <span className="text-6xl text-gray-200 font-serif font-bold group-hover:scale-125 transition-transform duration-500 select-none">

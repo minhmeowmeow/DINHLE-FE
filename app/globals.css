@@ -281,6 +281,15 @@
   font-family: var(--font-montserrat), sans-serif;
 }
 
+.brand-nav-particles {
+  background-image:
+    radial-gradient(circle at 21% 29%, rgb(225 29 72 / 16%) 0 1px, transparent 2px),
+    radial-gradient(circle at 76% 71%, rgb(251 113 133 / 16%) 0 1px, transparent 2px),
+    radial-gradient(circle at 36% 83%, rgb(251 113 133 / 12%) 0 1px, transparent 2px);
+  background-size: 101px 47px, 137px 61px, 83px 53px;
+  background-position: 17px 0, 42px 12px, 0 5px;
+}
+
 [data-slot="card"] {
   box-shadow: 0 8px 28px -14px rgb(62 14 30 / 30%);
 }

@@ -11,13 +11,13 @@ import './globals.css'
 const _montserrat = Montserrat({
   subsets: ['latin', 'vietnamese'],
   variable: '--font-montserrat',
-  weight: ['700', '800', '900'],
+  weight: 'variable',
 })
 
 const _plusJakarta = Plus_Jakarta_Sans({
   subsets: ['latin', 'vietnamese'],
   variable: '--font-plus-jakarta',
-  weight: ['400', '500', '600', '700'],
+  weight: 'variable',
 })
 
 export const metadata: Metadata = {

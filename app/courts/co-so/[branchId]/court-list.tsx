@@ -209,7 +209,7 @@ function CourtCard({ court }: { court: ApiCourt }) {
   }
 
   return (
-    <Link href={`/courts/${court.id}`} className="block">
+    <Link href={`/courts/${court.id}`} prefetch={false} className="block">
       <Card className="group overflow-hidden hover:-translate-y-1.5 transition-all duration-300 hover:shadow-xl cursor-pointer">
         <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-brand-surface via-brand-surface to-primary">
           {/* Court lines decoration */}

@@ -134,6 +134,7 @@ export interface ApiBranch {
   courtCount?: number;
   name: string;
   address: string;
+  mapUrl?: string | null;
   lat: number;
   lng: number;
   phone: string | null;
@@ -149,6 +150,7 @@ export interface ApiCourt {
   branchId: number;
   branch: string;
   address: string;
+  mapUrl?: string | null;
   lat: number;
   lng: number;
   type: string;
@@ -282,6 +284,7 @@ function transformCourt(raw: any): ApiCourt {
 
     branch: displayBranchName(raw.branch_name ?? raw.branch?.name ?? raw.branchName ?? ""),
     address: raw.branch_address ?? raw.branch?.address ?? raw.address ?? "",
+    mapUrl: raw.branch_map_url ?? raw.branch?.mapUrl ?? null,
     lat: parseFloat(String(raw.branch_lat ?? raw.branch?.lat ?? raw.lat ?? 0)),
     lng: parseFloat(String(raw.branch_lng ?? raw.branch?.lng ?? raw.lng ?? 0)),
 
@@ -654,6 +657,7 @@ function transformBranch(raw: any): ApiBranch {
     courtCount: raw._count?.courts ?? 0,
     name: displayBranchName(raw.name),
     address: raw.address,
+    mapUrl: raw.mapUrl ?? null,
     lat: parseFloat(raw.lat),
     lng: parseFloat(raw.lng),
     phone: raw.phone,
@@ -1168,7 +1172,7 @@ export const bookingApi = {
         message: res.message,
       };
     }
-    return { success: false, error: res.message };
+    return { success: false, error: res.message, status: res.status };
   },
 
   // PATCH /api/bookings/:id/confirm-payment

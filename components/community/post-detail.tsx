@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
+import communityHero from '@/public/community/hero.webp'
 import Link from 'next/link'
 import { Heart, MessageCircle, Bookmark, Share2, MapPin, ArrowLeft } from 'lucide-react'
 import { useRouter } from 'next/navigation'
@@ -128,7 +129,7 @@ export function PostDetail({ id }: { id: string }) {
             {post.images.map((src, index) => (
               <div key={index} className="relative aspect-[4/3] overflow-hidden bg-muted">
                 <Image
-                  src={src || '/community/hero.png'}
+                  src={src || communityHero.src}
                   alt={`Ảnh ${index + 1}`}
                   fill
                   className="object-cover"

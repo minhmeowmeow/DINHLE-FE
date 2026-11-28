@@ -2,6 +2,7 @@
 
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
+import { GoogleMapLink } from "@/components/google-map-link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -227,6 +228,7 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
     if (!court || isClosed) return
     let cancelled = false
     let refreshing = false
+    let lastLoadedAt = 0
 
     const wait = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms))
 
@@ -250,7 +252,7 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
     }
 
     const fetchSlots = async () => {
-      if (refreshing || document.hidden) return
+      if (refreshing || document.hidden || Date.now() - lastLoadedAt < 15_000) return
       refreshing = true
       const map: Record<string, Record<string, CourtSlotStatus>> = {}
       try {
@@ -261,7 +263,10 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
           await wait(180)
         }
         applyPendingHold(map)
-        if (!cancelled) setAvailability(map)
+        if (!cancelled) {
+          lastLoadedAt = Date.now()
+          setAvailability(map)
+        }
       } catch {
         if (!cancelled) setAvailability({})
       } finally {
@@ -272,7 +277,7 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
     fetchSlots()
     window.addEventListener('focus', fetchSlots)
     document.addEventListener('visibilitychange', fetchSlots)
-    const refreshTimer = window.setInterval(fetchSlots, 15_000)
+    const refreshTimer = window.setInterval(fetchSlots, 60_000)
 
     return () => {
       cancelled = true
@@ -424,6 +429,15 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
 
       if (!holdResult.success || !holdResult.booking) {
         setBookingError(holdResult.error || 'Không thể giữ chỗ. Vui lòng thử lại.')
+        if (holdResult.status === 409) {
+          const latest = await courtApi.getSlots(bookingData.courtId, bookingDate).catch(() => null)
+          if (latest) {
+            setAvailability(previous => ({
+              ...previous,
+              [day.label]: Object.fromEntries(latest.map(({ time, status }) => [time, status])),
+            }))
+          }
+        }
         return
       }
 
@@ -977,8 +991,9 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
                       <MapPin className="h-4 w-4" /> {court.address}
                     </p>
                   )}
+                  <GoogleMapLink href={court.mapUrl} location={court.branch || court.name} />
                 </CardHeader>
-                <CardContent className="space-y-4">
+                {Boolean(court.lat && court.lng) && <CardContent className="space-y-4">
                   {/* User address input */}
                   <div>
                     <label className="text-sm font-medium mb-1.5 block">Điểm xuất phát của bạn</label>
@@ -1074,7 +1089,7 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
                       </span>
                     )}
                   </div>
-                </CardContent>
+                </CardContent>}
               </Card>
 
               {/* Amenities */}

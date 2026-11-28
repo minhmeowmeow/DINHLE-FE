@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
+import communityHero from '@/public/community/hero.webp'
 import { useRouter } from 'next/navigation'
 import {
   Heart,
@@ -157,7 +158,7 @@ export function PostCard({
               className="relative aspect-[4/3] overflow-hidden bg-muted"
             >
               <Image
-                src={src || '/community/hero.png'}
+                src={src || communityHero.src}
                 alt={`Ảnh ${index + 1} của bài viết`}
                 fill
                 className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
@@ -488,7 +489,7 @@ export function PlayerCard({
     <article className="overflow-hidden rounded-3xl border border-border bg-card">
       <div className="relative h-20 bg-muted">
         <Image
-          src={player.cover || '/community/hero.png'}
+          src={player.cover || communityHero.src}
           alt=""
           fill
           className="object-cover"

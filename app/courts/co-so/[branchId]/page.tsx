@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import { ChevronLeft } from "lucide-react"
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
+import { GoogleMapLink } from "@/components/google-map-link"
 import { branchApi } from "@/lib/api"
 import CourtList from "./court-list"
 
@@ -31,6 +32,7 @@ export default async function BranchCourtsPage({ params }: { params: Promise<{ b
                   {branch.code ? `${branch.code} · ` : ""}{branch.name}
                 </h1>
                 {branch.address && <p className="mt-1 text-sm text-muted-foreground">{branch.address}</p>}
+                <GoogleMapLink href={branch.mapUrl} location={branch.name} />
               </>
             )}
           </div>

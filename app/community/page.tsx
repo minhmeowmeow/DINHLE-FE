@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
+import communityHero from '@/public/community/hero.webp'
 import { useEffect, useState } from 'react'
 import {
   ArrowRight,
@@ -106,7 +107,7 @@ function Hero({
       <div className="relative">
         <div className="relative aspect-[4/5] overflow-hidden rounded-[2rem] border border-border sm:aspect-[5/4] lg:aspect-[4/5]">
           <Image
-            src="/community/hero.png"
+            src={communityHero}
             alt="Người chơi cầu lông ăn mừng sau trận đấu"
             fill
             priority

@@ -10,12 +10,6 @@ const footerLinks = [
   { href: "/my-bookings", label: "Lịch đặt của tôi" },
 ]
 
-const branches = [
-  "45 Trần Phú, Long Biên, Hà Nội",
-  "120 Nguyễn Trãi, Thanh Xuân, Hà Nội",
-  "68 Trần Duy Hưng, Cầu Giấy, Hà Nội",
-]
-
 export function Footer() {
   return (
     <footer className="border-t-4 border-primary bg-white text-muted-foreground">
@@ -24,7 +18,7 @@ export function Footer() {
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8 xl:gap-12">
           {/* Brand */}
           <div className="sm:col-span-2 lg:col-span-4 min-w-0">
-            <Link href="/" className="inline-flex items-center gap-3 mb-5 max-w-full">
+            <Link prefetch={false} href="/" className="inline-flex items-center gap-3 mb-5 max-w-full">
               <BrandLogo className="h-14 w-14 sm:h-16 sm:w-16 shrink-0" />
               <BrandWordmark className="h-12 sm:h-[52px] w-auto min-w-0 max-w-full text-foreground" />
             </Link>
@@ -56,6 +50,7 @@ export function Footer() {
               {footerLinks.map(l => (
                 <li key={l.href}>
                   <Link
+                    prefetch={false}
                     href={l.href}
                     className="flex py-1.5 items-center gap-2 text-base text-muted-foreground hover:text-primary transition-colors group"
                   >
@@ -104,16 +99,12 @@ export function Footer() {
           {/* Branches */}
           <div className="lg:col-span-3 min-w-0">
             <h4 className="font-serif font-bold text-foreground text-lg mb-5">Cơ sở</h4>
-            <ul className="flex flex-col gap-4">
-              {branches.map((addr, i) => (
-                <li key={i} className="flex items-center gap-3 text-base text-muted-foreground">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-accent shrink-0">
-                    <MapPin className="h-4 w-4 text-primary" />
-                  </span>
-                  <span className="leading-snug">{addr}</span>
-                </li>
-              ))}
-            </ul>
+            <Link href="/courts" prefetch={false} className="flex items-center gap-3 hover:text-primary">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent">
+                <MapPin className="h-4 w-4 text-primary" aria-hidden />
+              </span>
+              Xem địa chỉ và bản đồ các cơ sở
+            </Link>
           </div>
         </div>
       </div>

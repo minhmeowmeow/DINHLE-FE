@@ -16,7 +16,6 @@ import {
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth-context"
 import { useCart } from "@/lib/cart-context"
-import { Navbar3DBackground } from "@/components/navbar-3d"
 
 // ═══════════════════════════════════════════════════════════════
 // NAV LINKS CONFIG với Dropdown Support
@@ -51,7 +50,7 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
   const router = useRouter()
   const { user, logout } = useAuth()
   const { totalItems } = useCart()
-  const branchLabel = branchCount ? `${branchCount} cơ sở tại Hà Nội` : "Cơ sở tại Hà Nội"
+  const branchLabel = branchCount ? `${branchCount} cơ sở` : "Hệ thống cơ sở"
 
   useEffect(() => {
     const handleScroll = () => {
@@ -115,13 +114,12 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
             : "bg-white border-b border-border"
         )}
       >
-        {/* Three.js 3D Background */}
-        <Navbar3DBackground />
+        <div aria-hidden="true" className="brand-nav-particles absolute inset-0 pointer-events-none" />
 
         <div className="relative z-10 px-4 sm:px-6 lg:px-8 h-20 sm:h-24">
           <div className="flex items-center justify-between h-full gap-2 sm:gap-5">
             {/* Logo - Bên trái */}
-            <Link href="/" className="flex items-center gap-2.5 sm:gap-3.5 group shrink-0">
+            <Link prefetch={false} href="/" className="flex items-center gap-2.5 sm:gap-3.5 group shrink-0">
               <BrandLogo className="h-14 w-14 sm:h-[72px] sm:w-[72px]" priority />
               <BrandWordmark className="h-12 sm:h-[62px] w-auto text-foreground" />
             </Link>
@@ -170,6 +168,7 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
                           const isActive = pathname === item.href
                           return (
                             <Link
+                              prefetch={false}
                               key={item.href}
                               href={item.href}
                               onClick={() => setBookingMenuOpen(false)}
@@ -203,6 +202,7 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
                 const isActive = pathname === link.href
                 return (
                   <Link
+                    prefetch={false}
                     key={link.href}
                     href={link.href}
                     className={cn(
@@ -225,7 +225,7 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
           {/* Desktop Actions */}
           <div className="hidden 2xl:flex items-center justify-end gap-2 shrink-0">
             {/* Cart */}
-            <Link href="/shop">
+            <Link prefetch={false} href="/shop">
               <Button variant="ghost" size="icon" className="h-12 w-12 rounded-lg text-muted-foreground hover:text-primary hover:bg-accent relative transition-all duration-200">
                 <ShoppingCart className="h-5 w-5" />
                 {totalItems > 0 && (
@@ -246,13 +246,13 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
                     </div>
                     <span className="text-sm text-primary font-medium">Khách</span>
                   </div>
-                  <Link href="/login" onClick={() => logout()}>
+                  <Link prefetch={false} href="/login" onClick={() => logout()}>
                     <Button className="h-12 px-4 text-base font-bold rounded-lg bg-primary text-primary-foreground hover:bg-primary-hover shadow-md shadow-red-950/10 transition-all duration-200 hover:-translate-y-0.5">
                       <LogIn className="h-4 w-4 mr-1.5" />
                       Đăng nhập
                     </Button>
                   </Link>
-                  <Link href="/register" onClick={() => logout()}>
+                  <Link prefetch={false} href="/register" onClick={() => logout()}>
                     <Button variant="outline" className="h-12 px-4 border-border text-foreground bg-transparent hover:bg-accent hover:text-primary text-base font-semibold rounded-lg transition-all duration-200">
                       Đăng ký
                     </Button>
@@ -278,34 +278,34 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
                   </div>
                   <DropdownMenuSeparator className="bg-accent" />
                   <DropdownMenuItem asChild className="hover:bg-accent focus:bg-accent cursor-pointer">
-                    <Link href="/my-bookings" className="cursor-pointer w-full flex items-center">
+                    <Link prefetch={false} href="/my-bookings" className="cursor-pointer w-full flex items-center">
                       <User className="h-4 w-4 mr-2" /> Lịch đặt của tôi
                     </Link>
                   </DropdownMenuItem>
                   {user.role === "admin" && (
                     <DropdownMenuItem asChild className="hover:bg-accent focus:bg-accent cursor-pointer">
-                      <Link href="/admin" className="cursor-pointer w-full flex items-center">
+                      <Link prefetch={false} href="/admin" className="cursor-pointer w-full flex items-center">
                         <Shield className="h-4 w-4 mr-2" /> Quản trị
                       </Link>
                     </DropdownMenuItem>
                   )}
                   {user.role === "employee" && (
                     <DropdownMenuItem asChild className="hover:bg-accent focus:bg-accent cursor-pointer">
-                      <Link href="/employee" className="cursor-pointer w-full flex items-center">
+                      <Link prefetch={false} href="/employee" className="cursor-pointer w-full flex items-center">
                         <Shield className="h-4 w-4 mr-2" /> Nhân viên
                       </Link>
                     </DropdownMenuItem>
                   )}
                   {user.role === "coach" && (
                     <DropdownMenuItem asChild className="hover:bg-accent focus:bg-accent cursor-pointer">
-                      <Link href="/coach" className="cursor-pointer w-full flex items-center">
+                      <Link prefetch={false} href="/coach" className="cursor-pointer w-full flex items-center">
                         <Shield className="h-4 w-4 mr-2" /> Lớp dạy &amp; Điểm danh
                       </Link>
                     </DropdownMenuItem>
                   )}
                   {user.role === "student" && (
                     <DropdownMenuItem asChild className="hover:bg-accent focus:bg-accent cursor-pointer">
-                      <Link href="/student" className="cursor-pointer w-full flex items-center">
+                      <Link prefetch={false} href="/student" className="cursor-pointer w-full flex items-center">
                         <Shield className="h-4 w-4 mr-2" /> Điểm danh &amp; Học phí
                       </Link>
                     </DropdownMenuItem>
@@ -322,7 +322,7 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
               )
             ) : (
               <div className="flex items-center gap-2">
-                <Link href="/login">
+                <Link prefetch={false} href="/login">
                   <Button
                     className="h-12 rounded-lg bg-primary text-primary-foreground hover:bg-primary-hover gap-2 px-4 text-base font-bold shadow-md shadow-red-950/10 transition-all duration-200 hover:-translate-y-0.5"
                   >
@@ -330,7 +330,7 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
                     <span>Đăng nhập</span>
                   </Button>
                 </Link>
-                <Link href="/register">
+                <Link prefetch={false} href="/register">
                   <Button variant="outline" className="h-12 rounded-lg border-border text-foreground bg-transparent hover:bg-accent hover:text-primary px-4 text-base font-semibold transition-all duration-200">
                     Đăng ký
                   </Button>
@@ -341,6 +341,7 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
 
           {(!user || user.role === "guest") && (
             <Link
+              prefetch={false}
               href="/login"
               className="2xl:hidden ml-auto"
               onClick={() => {
@@ -408,6 +409,7 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
                             const isActive = pathname === item.href
                             return (
                               <Link
+                                prefetch={false}
                                 key={item.href}
                                 href={item.href}
                                 onClick={() => setMobileOpen(false)}
@@ -439,6 +441,7 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
                   const isActive = pathname === link.href
                   return (
                     <Link
+                      prefetch={false}
                       key={link.href}
                       href={link.href}
                       onClick={() => setMobileOpen(false)}
@@ -471,12 +474,12 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
                     </div>
                   </div>
                   <div className="flex gap-2 px-4">
-                    <Link href="/login" className="flex-1" onClick={() => { logout(); setMobileOpen(false) }}>
+                    <Link prefetch={false} href="/login" className="flex-1" onClick={() => { logout(); setMobileOpen(false) }}>
                       <Button className="w-full h-11 rounded-xl font-bold bg-primary text-primary-foreground hover:bg-primary-hover transition-all duration-200">
                         Đăng nhập
                       </Button>
                     </Link>
-                    <Link href="/register" className="flex-1" onClick={() => { logout(); setMobileOpen(false) }}>
+                    <Link prefetch={false} href="/register" className="flex-1" onClick={() => { logout(); setMobileOpen(false) }}>
                       <Button variant="outline" className="w-full h-11 rounded-xl font-semibold border-border text-foreground bg-transparent hover:bg-accent hover:text-primary transition-all duration-200">
                         Đăng ký
                       </Button>
@@ -496,6 +499,7 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
                   </div>
                   {user.role === "admin" && (
                     <Link
+                      prefetch={false}
                       href="/admin"
                       onClick={() => setMobileOpen(false)}
                       className="flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl text-muted-foreground hover:text-primary hover:bg-accent transition-all duration-200"
@@ -505,6 +509,7 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
                   )}
                   {user.role === "employee" && (
                     <Link
+                      prefetch={false}
                       href="/employee"
                       onClick={() => setMobileOpen(false)}
                       className="flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl text-muted-foreground hover:text-primary hover:bg-accent transition-all duration-200"
@@ -514,6 +519,7 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
                   )}
                   {user.role === "coach" && (
                     <Link
+                      prefetch={false}
                       href="/coach"
                       onClick={() => setMobileOpen(false)}
                       className="flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl text-muted-foreground hover:text-primary hover:bg-accent transition-all duration-200"
@@ -523,6 +529,7 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
                   )}
                   {user.role === "student" && (
                     <Link
+                      prefetch={false}
                       href="/student"
                       onClick={() => setMobileOpen(false)}
                       className="flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl text-muted-foreground hover:text-primary hover:bg-accent transition-all duration-200"
@@ -539,12 +546,12 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
                 </>
               ) : (
                 <div className="flex gap-2 px-4">
-                  <Link href="/login" className="flex-1" onClick={() => setMobileOpen(false)}>
+                  <Link prefetch={false} href="/login" className="flex-1" onClick={() => setMobileOpen(false)}>
                     <Button className="w-full h-11 rounded-xl bg-primary text-primary-foreground hover:bg-primary-hover font-bold transition-all duration-200">
                       Đăng nhập
                     </Button>
                   </Link>
-                  <Link href="/register" className="flex-1" onClick={() => setMobileOpen(false)}>
+                  <Link prefetch={false} href="/register" className="flex-1" onClick={() => setMobileOpen(false)}>
                     <Button variant="outline" className="w-full h-11 border-border text-foreground bg-transparent hover:bg-accent hover:text-primary rounded-xl font-semibold transition-all duration-200">
                       Đăng ký
                     </Button>
