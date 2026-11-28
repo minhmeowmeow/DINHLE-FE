@@ -20,6 +20,14 @@ import heroTwoMobile from "@/assets/home/court-2-mobile.webp"
 import heroThreeMobile from "@/assets/home/court-3-mobile.webp"
 import heroFourMobile from "@/assets/home/court-4-mobile.webp"
 import heroFiveMobile from "@/assets/home/court-5-mobile.webp"
+import court8717 from "@/assets/home/court-8717.webp"
+import court8717Mobile from "@/assets/home/court-8717-mobile.webp"
+import courtGreen from "@/assets/home/court-green.webp"
+import courtGreenMobile from "@/assets/home/court-green-mobile.webp"
+import courtBlueOverview from "@/assets/home/court-blue-overview.webp"
+import courtBlueOverviewMobile from "@/assets/home/court-blue-overview-mobile.webp"
+import courtBlueFront from "@/assets/home/court-blue-front.webp"
+import courtBlueFrontMobile from "@/assets/home/court-blue-front-mobile.webp"
 
 // ─── Scroll reveal hook ───────────────────────────────────────────────────────
 function useReveal(threshold = 0.15) {
@@ -40,6 +48,10 @@ function useReveal(threshold = 0.15) {
 
 // ─── Hero ─────────────────────────────────────────────────────────────────────
 const heroImages = [
+  { desktop: court8717, mobile: court8717Mobile },
+  { desktop: courtGreen, mobile: courtGreenMobile },
+  { desktop: courtBlueOverview, mobile: courtBlueOverviewMobile },
+  { desktop: courtBlueFront, mobile: courtBlueFrontMobile },
   { desktop: heroOne, mobile: heroOneMobile },
   { desktop: heroTwo, mobile: heroTwoMobile },
   { desktop: heroThree, mobile: heroThreeMobile },
@@ -122,16 +134,16 @@ function HeroSection() {
       <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
 
       {/* Indicators */}
-      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 flex gap-2">
+      <div className="absolute bottom-8 left-1/2 z-10 flex -translate-x-1/2 gap-0 min-[380px]:gap-1 sm:gap-2">
         {heroImages.map((_, idx) => (
           <button key={idx} type="button" onClick={() => selectSlide(idx)}
             aria-label={`Xem ảnh sân ${idx + 1}`}
             aria-pressed={idx === current}
-            className="flex h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="flex h-11 w-8 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white min-[380px]:w-9 sm:w-11"
           >
             <span className={cn(
               "h-2 rounded-full transition-all duration-500",
-              idx === current ? "w-10 bg-primary" : "w-2 bg-white/60"
+              idx === current ? "w-6 bg-primary sm:w-10" : "w-2 bg-white/60"
             )} />
           </button>
         ))}
