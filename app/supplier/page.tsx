@@ -1,7 +1,7 @@
 "use client"
+import { BrandLogo } from "@/components/brand"
 
 import { useState } from "react"
-import Image from "next/image"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -27,7 +27,7 @@ const supplierPOs = [
       { name: "Cuoc Yonex BG65", qty: 100, unitCost: 85000 },
       { name: "Quan can Yonex AC102EX", qty: 200, unitCost: 25000 },
     ],
-    buyer: "BadmintonHub",
+    buyer: "ĐĨNH LÊ BADMINTON",
     deliveryDate: "2026-03-05",
     notes: "Ưu tiên giao hàng trước ngày 05/03. Liên hệ trước khi giao.",
   },
@@ -37,7 +37,7 @@ const supplierPOs = [
       { name: "Vot Victor Thruster K 9900", qty: 8, unitCost: 2700000 },
       { name: "Tui vot Lining ABJT059", qty: 10, unitCost: 620000 },
     ],
-    buyer: "BadmintonHub",
+    buyer: "ĐĨNH LÊ BADMINTON",
     deliveryDate: "2026-02-28",
     notes: "",
     tracking: "VD-20260210-8843",
@@ -49,7 +49,7 @@ const supplierPOs = [
     totalValue: 48000000, items: [
       { name: "Vot Yonex Astrox 88D Pro", qty: 15, unitCost: 3200000 },
     ],
-    buyer: "BadmintonHub",
+    buyer: "ĐĨNH LÊ BADMINTON",
     deliveryDate: "2026-02-15",
     notes: "",
   },
@@ -159,13 +159,13 @@ export default function SupplierPortal() {
   return (
     <div className="min-h-screen bg-background">
       {/* Navy Header */}
-      <header className="bg-[#1E3A5F] text-white">
+      <header className="bg-brand-surface text-white">
         <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Image src="/logo.png" alt="BadmintonHub" width={48} height={48} className="rounded-lg shrink-0" />
+            <BrandLogo className="h-16 w-16" />
             <div>
-              <h1 className="font-serif text-lg font-bold">BadmintonHub</h1>
-              <p className="text-xs text-blue-200">Cổng Nhà Cung Cấp</p>
+              <h1 className="font-serif text-lg font-bold">ĐĨNH LÊ BADMINTON</h1>
+              <p className="text-xs text-red-200">Cổng Nhà Cung Cấp</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -179,7 +179,7 @@ export default function SupplierPortal() {
               <div className="h-8 w-8 rounded-full bg-white/20 flex items-center justify-center text-xs font-bold">YV</div>
               <div className="hidden sm:block">
                 <p className="text-sm font-medium">Yonex Viet Nam</p>
-                <p className="text-xs text-blue-200">Nguyen Thanh Son</p>
+                <p className="text-xs text-red-200">Nguyen Thanh Son</p>
               </div>
             </div>
           </div>
@@ -189,7 +189,7 @@ export default function SupplierPortal() {
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
         {/* Alert Banner */}
         {pendingPOs.length > 0 && (
-          <div className="flex items-start gap-3 p-4 bg-orange-50 border border-orange-200 border-l-4 border-l-primary rounded-lg">
+          <div className="flex items-start gap-3 p-4 bg-red-50 border border-red-200 border-l-4 border-l-primary rounded-lg">
             <Bell className="h-5 w-5 text-primary shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-semibold text-foreground">Bạn có {pendingPOs.length} đơn hàng mới cần xử lý</p>
@@ -203,7 +203,7 @@ export default function SupplierPortal() {
           <Card className="hover:-translate-y-0.5 transition-all">
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
-                <span className="p-2 rounded-lg bg-amber-100 text-amber-600"><Clock className="h-5 w-5" /></span>
+                <span className="p-2 rounded-lg bg-red-100 text-red-600"><Clock className="h-5 w-5" /></span>
                 <div>
                   <p className="font-serif text-2xl font-extrabold">{pendingPOs.length}</p>
                   <p className="text-sm text-muted-foreground">Chờ xử lý</p>
@@ -214,7 +214,7 @@ export default function SupplierPortal() {
           <Card className="hover:-translate-y-0.5 transition-all">
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
-                <span className="p-2 rounded-lg bg-blue-100 text-blue-600"><Truck className="h-5 w-5" /></span>
+                <span className="p-2 rounded-lg bg-red-100 text-red-600"><Truck className="h-5 w-5" /></span>
                 <div>
                   <p className="font-serif text-2xl font-extrabold">{inProgressPOs.length}</p>
                   <p className="text-sm text-muted-foreground">Đang giao</p>
@@ -225,7 +225,7 @@ export default function SupplierPortal() {
           <Card className="hover:-translate-y-0.5 transition-all">
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
-                <span className="p-2 rounded-lg bg-green-100 text-green-600"><CheckCircle2 className="h-5 w-5" /></span>
+                <span className="p-2 rounded-lg bg-red-100 text-red-600"><CheckCircle2 className="h-5 w-5" /></span>
                 <div>
                   <p className="font-serif text-2xl font-extrabold">{completedPOs.length}</p>
                   <p className="text-sm text-muted-foreground">Hoàn thành</p>
@@ -301,7 +301,7 @@ export default function SupplierPortal() {
             <h2 className="font-serif text-lg font-bold mb-3">Đang giao hàng</h2>
             <div className="space-y-3">
               {inProgressPOs.map(po => (
-                <Card key={po.id} className="border-l-4 border-l-blue-500 hover:-translate-y-0.5 transition-all">
+                <Card key={po.id} className="border-l-4 border-l-red-500 hover:-translate-y-0.5 transition-all">
                   <CardContent className="p-4">
                     <Collapsible open={expandedPO === po.id} onOpenChange={(open) => setExpandedPO(open ? po.id : null)}>
                       <div className="flex items-start justify-between">
@@ -385,7 +385,7 @@ export default function SupplierPortal() {
             <h2 className="font-serif text-lg font-bold mb-3">Đã hoàn thành</h2>
             <div className="space-y-3">
               {completedPOs.map(po => (
-                <Card key={po.id} className="border-l-4 border-l-green-500 opacity-80">
+                <Card key={po.id} className="border-l-4 border-l-red-500 opacity-80">
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between">
                       <div>

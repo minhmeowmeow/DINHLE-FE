@@ -1,9 +1,9 @@
 "use client"
+import { BrandLogo, BrandWordmark } from "@/components/brand"
 
-import { useState, useEffect, useRef } from "react"
-import { useRouter } from "next/navigation"
+import { Suspense, useState, useEffect, useRef } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -23,7 +23,13 @@ const STEPS = [
 ]
 
 export default function ForgotPasswordPage() {
+  return <Suspense fallback={<div className="grid min-h-screen place-items-center"><Loader2 className="h-8 w-8 animate-spin text-primary" aria-label="Đang tải" /></div>}><ForgotPasswordContent /></Suspense>
+}
+
+function ForgotPasswordContent() {
   const router = useRouter()
+  const params = useSearchParams()
+  const loginHref = `/login?portal=${params.get("portal") === "training" ? "training" : "sales"}`
 
   const [step, setStep]         = useState(0)
   const [phone, setPhone]       = useState("")
@@ -125,12 +131,12 @@ export default function ForgotPasswordPage() {
   // ─── Success ─────────────────────────────────────────────────────────────
   if (success) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#0A2416] via-[#0F3D2A] to-[#1F6B3A] flex items-center justify-center p-4">
+      <div className="min-h-screen bg-gradient-to-br from-brand-surface via-brand-surface to-primary flex items-center justify-center p-4">
         <div className="w-full max-w-md">
           <Card className="shadow-2xl border-0">
             <CardContent className="p-8 text-center space-y-6">
-              <div className="mx-auto h-20 w-20 rounded-full bg-green-100 flex items-center justify-center">
-                <CheckCircle2 className="h-10 w-10 text-green-600" />
+              <div className="mx-auto h-20 w-20 rounded-full bg-red-100 flex items-center justify-center">
+                <CheckCircle2 className="h-10 w-10 text-red-600" />
               </div>
               <div>
                 <h2 className="font-serif text-xl font-bold">Đổi mật khẩu thành công!</h2>
@@ -139,7 +145,7 @@ export default function ForgotPasswordPage() {
                   Bạn có thể đăng nhập bằng mật khẩu mới.
                 </p>
               </div>
-              <Button onClick={() => router.push("/login")} className="w-full bg-[#1F6B3A] text-white hover:bg-[#185a30] font-semibold h-11 text-base">
+              <Button onClick={() => router.push(loginHref)} className="w-full bg-primary text-white hover:bg-primary-hover font-semibold h-11 text-base">
                 Đăng nhập ngay
               </Button>
             </CardContent>
@@ -150,15 +156,13 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0A2416] via-[#0F3D2A] to-[#1F6B3A] flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-brand-surface via-brand-surface to-primary flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="flex flex-col items-center mb-8">
-          <div className="h-16 w-16 rounded-2xl bg-white/10 flex items-center justify-center mb-3">
-            <span className="text-3xl">🏸</span>
-          </div>
+          <BrandLogo className="mb-4 h-28 w-28" priority />
           <h1 className="font-serif text-2xl font-extrabold text-white">
-            Badminton<span className="text-[#FF6B35]">Hub</span>
+            <BrandWordmark />
           </h1>
         </div>
 
@@ -167,7 +171,7 @@ export default function ForgotPasswordPage() {
             {/* Back + Title */}
             <div className="flex items-center gap-3 mb-6">
               <Button variant="ghost" size="icon" className="rounded-full h-8 w-8 shrink-0"
-                onClick={() => { if (step === 0) router.push("/login"); else setStep(s => s - 1) }}>
+                onClick={() => { if (step === 0) router.push(loginHref); else setStep(s => s - 1) }}>
                 <ArrowLeft className="h-4 w-4" />
               </Button>
               <div>
@@ -179,7 +183,7 @@ export default function ForgotPasswordPage() {
             {/* Progress bar */}
             <div className="flex gap-1.5 mb-6">
               {STEPS.map((_, i) => (
-                <div key={i} className={cn("h-1.5 flex-1 rounded-full transition-colors", i <= step ? "bg-[#1F6B3A]" : "bg-gray-200")} />
+                <div key={i} className={cn("h-1.5 flex-1 rounded-full transition-colors", i <= step ? "bg-primary" : "bg-gray-200")} />
               ))}
             </div>
 
@@ -187,8 +191,8 @@ export default function ForgotPasswordPage() {
             {step === 0 && (
               <div className="space-y-4">
                 <div className="text-center mb-2">
-                  <div className="mx-auto h-14 w-14 rounded-full bg-blue-50 flex items-center justify-center mb-3">
-                    <Phone className="h-7 w-7 text-blue-600" />
+                  <div className="mx-auto h-14 w-14 rounded-full bg-red-50 flex items-center justify-center mb-3">
+                    <Phone className="h-7 w-7 text-red-600" />
                   </div>
                   <p className="text-sm text-muted-foreground">
                     Nhập số điện thoại đã đăng ký.<br/>
@@ -205,7 +209,7 @@ export default function ForgotPasswordPage() {
                   />
                 </div>
                 {error && <div className="text-sm text-red-500 bg-red-50 px-3 py-2 rounded-lg flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" />{error}</div>}
-                <Button onClick={handlePhoneSubmit} disabled={loading} className="w-full bg-[#1F6B3A] text-white hover:bg-[#185a30] font-semibold h-11 text-base">
+                <Button onClick={handlePhoneSubmit} disabled={loading} className="w-full bg-primary text-white hover:bg-primary-hover font-semibold h-11 text-base">
                   {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Đang gửi OTP...</> : <><SendHorizonal className="h-4 w-4 mr-2" />Gửi mã OTP qua email</>}
                 </Button>
               </div>
@@ -215,8 +219,8 @@ export default function ForgotPasswordPage() {
             {step === 1 && (
               <div className="space-y-4">
                 <div className="text-center mb-2">
-                  <div className="mx-auto h-14 w-14 rounded-full bg-green-50 flex items-center justify-center mb-3">
-                    <Mail className="h-7 w-7 text-green-600" />
+                  <div className="mx-auto h-14 w-14 rounded-full bg-red-50 flex items-center justify-center mb-3">
+                    <Mail className="h-7 w-7 text-red-600" />
                   </div>
                   <p className="text-sm text-muted-foreground">
                     Mã OTP 6 chữ số đã gửi đến email<br/>
@@ -235,18 +239,18 @@ export default function ForgotPasswordPage() {
                       onPaste={i === 0 ? handleOtpPaste : undefined}
                       className={cn(
                         "w-12 h-14 text-center text-xl font-bold rounded-lg border-2 outline-none transition-colors",
-                        "focus:border-[#1F6B3A] focus:ring-2 focus:ring-[#1F6B3A]/20",
+                        "focus:border-primary focus:ring-2 focus:ring-primary/20",
                         error ? "border-red-400" : "border-gray-200"
                       )}
                       autoFocus={i === 0}
                     />
                   ))}
                 </div>
-                <div className="bg-blue-50 border border-blue-200 rounded-lg px-3 py-2.5 text-xs text-blue-800">
+                <div className="bg-red-50 border border-red-200 rounded-lg px-3 py-2.5 text-xs text-red-800">
                   📧 Kiểm tra hộp thư đến và thư mục <strong>Spam/Thư rác</strong> nếu không thấy email.
                 </div>
                 {error && <div className="text-sm text-red-500 bg-red-50 px-3 py-2 rounded-lg flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" />{error}</div>}
-                <Button onClick={handleVerifyOtp} className="w-full bg-[#1F6B3A] text-white hover:bg-[#185a30] font-semibold h-11 text-base">
+                <Button onClick={handleVerifyOtp} className="w-full bg-primary text-white hover:bg-primary-hover font-semibold h-11 text-base">
                   Xác minh & Tiếp tục
                 </Button>
                 <div className="text-center">
@@ -254,7 +258,7 @@ export default function ForgotPasswordPage() {
                     <p className="text-xs text-muted-foreground">Gửi lại sau <strong className="text-foreground">{countdown}s</strong></p>
                   ) : (
                     <button onClick={handleResendOtp} disabled={loading}
-                      className="text-sm text-[#1F6B3A] font-semibold hover:underline disabled:opacity-50">
+                      className="text-sm text-primary font-semibold hover:underline disabled:opacity-50">
                       {loading ? "Đang gửi..." : "Gửi lại OTP"}
                     </button>
                   )}
@@ -266,8 +270,8 @@ export default function ForgotPasswordPage() {
             {step === 2 && (
               <div className="space-y-4">
                 <div className="text-center mb-2">
-                  <div className="mx-auto h-14 w-14 rounded-full bg-amber-50 flex items-center justify-center mb-3">
-                    <KeyRound className="h-7 w-7 text-amber-600" />
+                  <div className="mx-auto h-14 w-14 rounded-full bg-red-50 flex items-center justify-center mb-3">
+                    <KeyRound className="h-7 w-7 text-red-600" />
                   </div>
                   <p className="text-sm text-muted-foreground">
                     Nhập mật khẩu mới cho tài khoản <strong className="text-foreground">{username}</strong>
@@ -303,7 +307,7 @@ export default function ForgotPasswordPage() {
                       {[1,2,3,4].map(level => (
                         <div key={level} className={cn("h-1 flex-1 rounded-full",
                           newPassword.length >= level * 3
-                            ? level<=1?"bg-red-400":level<=2?"bg-amber-400":level<=3?"bg-blue-400":"bg-green-500"
+                            ? level<=1?"bg-red-400":level<=2?"bg-red-400":level<=3?"bg-red-400":"bg-red-500"
                             : "bg-gray-200"
                         )} />
                       ))}
@@ -314,14 +318,14 @@ export default function ForgotPasswordPage() {
                   </div>
                 )}
                 {error && <div className="text-sm text-red-500 bg-red-50 px-3 py-2 rounded-lg flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" />{error}</div>}
-                <Button onClick={handleResetPassword} disabled={loading} className="w-full bg-[#1F6B3A] text-white hover:bg-[#185a30] font-semibold h-11 text-base">
+                <Button onClick={handleResetPassword} disabled={loading} className="w-full bg-primary text-white hover:bg-primary-hover font-semibold h-11 text-base">
                   {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Đang cập nhật...</> : <><KeyRound className="h-4 w-4 mr-2" />Đặt mật khẩu mới</>}
                 </Button>
               </div>
             )}
 
             <div className="mt-6 text-center">
-              <Link href="/login" className="text-sm text-[#1F6B3A] font-semibold hover:underline flex items-center justify-center gap-1">
+              <Link href="/login" className="text-sm text-primary font-semibold hover:underline flex items-center justify-center gap-1">
                 <ArrowLeft className="h-3.5 w-3.5" /> Quay lại đăng nhập
               </Link>
             </div>

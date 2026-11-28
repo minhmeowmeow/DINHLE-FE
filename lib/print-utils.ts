@@ -8,14 +8,14 @@ const PRINT_STYLES = `
   .header { text-align: center; margin-bottom: 16px; }
   .header .company { font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: 1px; }
   .header .title { font-size: 20px; font-weight: 700; margin: 6px 0 2px; }
-  .header .code { font-family: monospace; font-size: 14px; color: #6b21a8; }
+  .header .code { font-family: monospace; font-size: 14px; color: #c91d26; }
   .header .date { font-size: 12px; color: #666; margin-top: 2px; }
   .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; margin: 14px 0; padding: 10px; background: #f9fafb; border-radius: 6px; }
   .info-label { font-size: 11px; color: #6b7280; }
   .info-value { font-size: 13px; font-weight: 500; }
   table { width: 100%; border-collapse: collapse; margin: 14px 0; }
-  th { background: #f1f5f9; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; padding: 8px 10px; border: 1px solid #e2e8f0; text-align: left; }
-  td { padding: 7px 10px; border: 1px solid #e2e8f0; font-size: 13px; }
+  th { background: #fff1f2; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; padding: 8px 10px; border: 1px solid #eee4e5; text-align: left; }
+  td { padding: 7px 10px; border: 1px solid #eee4e5; font-size: 13px; }
   td.mono { font-family: monospace; font-size: 12px; }
   td.center, th.center { text-align: center; }
   td.right, th.right { text-align: right; }
@@ -25,14 +25,15 @@ const PRINT_STYLES = `
   .sign-block { text-align: center; }
   .sign-label { font-size: 12px; font-weight: 600; margin-bottom: 50px; }
   .sign-name { font-size: 11px; color: #666; }
-  .total-row { font-weight: 600; background: #f1f5f9; }
+  .total-row { font-weight: 600; background: #fff1f2; }
   @media print { body { padding: 10px; } }
 `
 
 function openPrint(html: string) {
+  const brandedHtml = html.replace('<div class="company">', `<img src="${window.location.origin}/brand/dinh-le-logo.png" alt="ĐĨNH LÊ BADMINTON" width="80" height="80" style="display:block;margin:0 auto 10px;border-radius:12px"><div class="company">`)
   const w = window.open("", "_blank", "width=800,height=700")
   if (!w) return
-  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${PRINT_STYLES}</style></head><body>${html}<script>window.onload=function(){window.print();window.close()}</script></body></html>`)
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>ĐĨNH LÊ BADMINTON</title><style>${PRINT_STYLES}</style></head><body>${brandedHtml}<script>window.onload=function(){window.print();window.close()}</script></body></html>`)
   w.document.close()
 }
 
@@ -66,7 +67,7 @@ export function printTransferSlip(data: PrintTransferData) {
 
   openPrint(`
     <div class="header">
-      <div class="company">BadmintonHub</div>
+      <div class="company">ĐĨNH LÊ BADMINTON</div>
       <div class="title">PHIẾU ĐIỀU CHUYỂN KHO</div>
       <div class="code">${esc(data.code)}</div>
       <div class="date">Ngày: ${esc(data.date)}</div>
@@ -118,7 +119,7 @@ export function printWarehouseSlip(data: PrintWarehouseSlipData) {
 
   openPrint(`
     <div class="header">
-      <div class="company">BadmintonHub</div>
+      <div class="company">ĐĨNH LÊ BADMINTON</div>
       <div class="title">${title}</div>
       <div class="code">${esc(data.id)}</div>
       <div class="date">Ngày: ${esc(data.date)}</div>
@@ -165,7 +166,7 @@ export interface PrintOrderData {
 export function printOrderInvoice(data: PrintOrderData) {
   openPrint(`
     <div class="header">
-      <div class="company">BadmintonHub</div>
+      <div class="company">ĐĨNH LÊ BADMINTON</div>
       <div class="title">HÓA ĐƠN BÁN HÀNG</div>
       <div class="code">${esc(data.code)}</div>
       <div class="date">Ngày: ${esc(data.date)}</div>
@@ -211,7 +212,7 @@ export interface PrintBookingData {
 export function printBookingReceipt(data: PrintBookingData) {
   openPrint(`
     <div class="header">
-      <div class="company">BadmintonHub</div>
+      <div class="company">ĐĨNH LÊ BADMINTON</div>
       <div class="title">PHIẾU ĐẶT SÂN</div>
       <div class="code">${esc(data.code)}</div>
       <div class="date">Ngày: ${esc(data.date)}</div>
@@ -274,7 +275,7 @@ export function printCourtServiceInvoice(data: PrintCourtServiceInvoiceData) {
         : data.total
   openPrint(`
     <div class="header">
-      <div class="company">BadmintonHub</div>
+      <div class="company">ĐĨNH LÊ BADMINTON</div>
       <div class="title">${esc(title)}</div>
       <div class="code">${esc(data.code)}</div>
       <div class="date">Ngày: ${esc(data.date)}</div>
@@ -328,7 +329,7 @@ export function printWarrantyCard(data: PrintWarrantyData) {
 
   openPrint(`
     <div class="header">
-      <div class="company">BadmintonHub</div>
+      <div class="company">ĐĨNH LÊ BADMINTON</div>
       <div class="title">GIẤY BẢO HÀNH SẢN PHẨM</div>
       <div class="code">${esc(data.orderCode)}</div>
       <div class="date">Ngày mua: ${esc(fmtDate(purchaseDate))}</div>

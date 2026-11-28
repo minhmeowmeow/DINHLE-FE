@@ -107,9 +107,9 @@ export default function FeedPage() {
           />
 
           {incomingRequests.length > 0 ? (
-            <section className="mt-5 rounded-3xl border border-amber-200 bg-[linear-gradient(135deg,#fff7ed,#fffbeb)] p-4 sm:p-5">
+            <section className="mt-5 rounded-3xl border border-red-200 bg-[linear-gradient(135deg,#ffffff,#fff1f2)] p-4 sm:p-5">
               <div className="flex items-center gap-2">
-                <span className="grid size-10 place-items-center rounded-2xl bg-amber-100 text-amber-700">
+                <span className="grid size-10 place-items-center rounded-2xl bg-red-100 text-red-700">
                   <UserPlus className="size-5" />
                 </span>
                 <div>
@@ -124,7 +124,7 @@ export default function FeedPage() {
                 {incomingRequests.map((request) => (
                   <div
                     key={request.id}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-amber-100 bg-white/80 p-3"
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-red-100 bg-white/80 p-3"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <CommunityAvatar
@@ -153,7 +153,7 @@ export default function FeedPage() {
                         type="button"
                         disabled={friendBusy === request.player.username}
                         onClick={() => handleFriendAction(request, 'accept')}
-                        className="grid size-9 place-items-center rounded-full bg-emerald-600 text-white disabled:opacity-60"
+                        className="grid size-9 place-items-center rounded-full bg-red-600 text-white disabled:opacity-60"
                       >
                         <Check className="size-4" />
                       </button>

@@ -39,7 +39,7 @@ function JsonViewer({ data }: { data: unknown }) {
       >
         <Copy className="h-3.5 w-3.5" />
       </button>
-      <pre className="bg-slate-950 text-slate-200 p-4 rounded-xl text-xs overflow-auto max-h-[400px] font-mono leading-relaxed">
+      <pre className="bg-zinc-950 text-zinc-200 p-4 rounded-xl text-xs overflow-auto max-h-[400px] font-mono leading-relaxed">
         {jsonStr}
       </pre>
     </div>
@@ -51,7 +51,7 @@ function StatusIndicator({ result }: { result: ApiResult }) {
   if (result.status === "loading") return <Badge variant="outline" className="gap-1"><Loader2 className="h-3 w-3 animate-spin" /> Đang gọi...</Badge>
   if (result.status === "success") return (
     <div className="flex items-center gap-2">
-      <Badge className="bg-green-100 text-green-700 border-green-200 gap-1"><CheckCircle2 className="h-3 w-3" /> HTTP {result.statusCode}</Badge>
+      <Badge className="bg-red-100 text-red-700 border-red-200 gap-1"><CheckCircle2 className="h-3 w-3" /> HTTP {result.statusCode}</Badge>
       {result.time && <Badge variant="outline" className="gap-1"><Clock className="h-3 w-3" /> {result.time}ms</Badge>}
     </div>
   )
@@ -444,7 +444,7 @@ function TrafficFlowTab() {
           <Card>
             <CardContent className="p-4 text-center">
               <p className="text-xs text-muted-foreground">Tốc độ thông thường</p>
-              <p className="text-xl font-bold text-green-600">{flow.freeFlowSpeed} km/h</p>
+              <p className="text-xl font-bold text-red-600">{flow.freeFlowSpeed} km/h</p>
             </CardContent>
           </Card>
           <Card>
@@ -575,7 +575,7 @@ function WeatherTab() {
                 <img src={`https:${day.day.condition.icon}`} alt={day.day.condition.text} className="h-10 w-10 mx-auto my-1" />
                 <p className="text-xs text-muted-foreground">{day.day.condition.text}</p>
                 <p className="text-sm font-semibold mt-1">{day.day.mintemp_c}° - {day.day.maxtemp_c}°</p>
-                <p className="text-xs text-blue-600 mt-0.5">🌧 {day.day.daily_chance_of_rain}%</p>
+                <p className="text-xs text-red-600 mt-0.5">🌧 {day.day.daily_chance_of_rain}%</p>
               </CardContent>
             </Card>
           ))}

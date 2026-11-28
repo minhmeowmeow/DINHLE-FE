@@ -103,9 +103,9 @@ export default function HubInventoryPage() {
   }
 
   const stats = [
-    { title: "Tổng SKU Hub", value: hubItems.length.toString(), icon: <Package className="h-5 w-5" />, color: "bg-purple-100 text-purple-600" },
-    { title: "Tổng giá trị", value: formatVND(totalValue), icon: <DollarSign className="h-5 w-5" />, color: "bg-blue-100 text-blue-600" },
-    { title: "Sắp hết hàng", value: lowStock.toString(), icon: <AlertTriangle className="h-5 w-5" />, color: "bg-amber-100 text-amber-600", alert: lowStock > 0 },
+    { title: "Tổng SKU Hub", value: hubItems.length.toString(), icon: <Package className="h-5 w-5" />, color: "bg-red-100 text-red-600" },
+    { title: "Tổng giá trị", value: formatVND(totalValue), icon: <DollarSign className="h-5 w-5" />, color: "bg-red-100 text-red-600" },
+    { title: "Sắp hết hàng", value: lowStock.toString(), icon: <AlertTriangle className="h-5 w-5" />, color: "bg-red-100 text-red-600", alert: lowStock > 0 },
     { title: "Hết hàng", value: outOfStock.toString(), icon: <XOctagon className="h-5 w-5" />, color: "bg-red-100 text-red-600", alert: outOfStock > 0 },
   ]
 
@@ -161,7 +161,7 @@ export default function HubInventoryPage() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="font-serif text-2xl font-extrabold flex items-center gap-2">
-            <Warehouse className="h-6 w-6 text-purple-600" /> Tồn kho Hub
+            <Warehouse className="h-6 w-6 text-red-600" /> Tồn kho Hub
           </h1>
           <p className="text-sm text-muted-foreground">
             Tổng {totalQty.toLocaleString("vi-VN")} sản phẩm trong kho Hub
@@ -185,12 +185,12 @@ export default function HubInventoryPage() {
       </div>
 
       {pendingImportSlips.length > 0 && (
-        <Card className="mb-6 border-emerald-200 bg-emerald-50/40">
+        <Card className="mb-6 border-red-200 bg-red-50/40">
           <CardHeader className="pb-2">
             <CardTitle className="font-serif text-base flex items-center gap-2">
-              <FileText className="h-5 w-5 text-emerald-600" />
+              <FileText className="h-5 w-5 text-red-600" />
               Phiếu nhập kho Hub đang chờ xử lý
-              <Badge className="bg-emerald-600 text-white">{pendingImportSlips.length}</Badge>
+              <Badge className="bg-red-600 text-white">{pendingImportSlips.length}</Badge>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -198,8 +198,8 @@ export default function HubInventoryPage() {
               <div key={slip.id} className="rounded-xl border bg-white p-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-sm font-bold text-emerald-700">{formatHubImportSlipReference(slip)}</span>
-                    <Badge className="bg-amber-100 text-amber-700">
+                    <span className="font-mono text-sm font-bold text-red-700">{formatHubImportSlipReference(slip)}</span>
+                    <Badge className="bg-red-100 text-red-700">
                       <Clock className="h-3 w-3 mr-1" /> Chờ nhập
                     </Badge>
                     {formatAdminSlipPOReference(slip) && <Badge variant="outline">PO: {formatAdminSlipPOReference(slip)}</Badge>}
@@ -215,7 +215,7 @@ export default function HubInventoryPage() {
                 </div>
                 <div className="flex gap-2 shrink-0">
                   <a href="/hub/transfers">
-                    <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white">
+                    <Button size="sm" className="bg-red-600 hover:bg-red-700 text-white">
                       <ArrowDownToLine className="h-4 w-4 mr-1" /> Sang Điều chuyển
                     </Button>
                   </a>
@@ -290,11 +290,11 @@ export default function HubInventoryPage() {
                   "hover:bg-muted/50",
                   idx % 2 !== 0 && "bg-muted/20",
                   item.available === 0 && "bg-red-50/50",
-                  item.available > 0 && item.available <= item.reorderPoint && "bg-amber-50/50"
+                  item.available > 0 && item.available <= item.reorderPoint && "bg-red-50/50"
                 )}>
                   <TableCell>
-                    <div className="h-10 w-10 rounded-md bg-purple-100 flex items-center justify-center">
-                      <Package className="h-4 w-4 text-purple-600" />
+                    <div className="h-10 w-10 rounded-md bg-red-100 flex items-center justify-center">
+                      <Package className="h-4 w-4 text-red-600" />
                     </div>
                   </TableCell>
                   <TableCell className="font-mono text-xs text-primary">{item.sku}</TableCell>

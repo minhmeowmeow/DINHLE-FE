@@ -50,7 +50,7 @@ function AccountSidebar({ activePage, onPageChange }: { activePage: SidebarPage;
               {user?.fullName?.charAt(0)?.toUpperCase() || "U"}
             </div>
             <h3 className="font-serif font-bold mt-3">{user?.fullName || "Người dùng"}</h3>
-            <Badge className="mt-1 bg-amber-100 text-amber-800 border-amber-200">
+            <Badge className="mt-1 bg-red-100 text-red-800 border-red-200">
               <Award className="h-3 w-3 mr-1" /> Thành viên Vàng
             </Badge>
           </div>
@@ -84,7 +84,7 @@ function BookingDetailDialog({ booking }: { booking: ApiBooking }) {
 
   const paymentLabels: Record<string, string> = {
     cash: "Tiền mặt", momo: "MoMo", vnpay: "VNPay",
-    bank: "Chuyển khoản", wallet: "Ví BadmintonHub",
+    bank: "Chuyển khoản", wallet: "Ví ĐĨNH LÊ BADMINTON",
   }
 
   const statusSteps = [
@@ -332,7 +332,7 @@ function BookingCard({ booking, onCancel }: { booking: ApiBooking; onCancel?: (i
                       <div className="flex justify-center gap-2">
                         {[1, 2, 3, 4, 5].map(s => (
                           <button key={s} onMouseEnter={() => setHoverRating(s)} onMouseLeave={() => setHoverRating(0)} onClick={() => setRating(s)}>
-                            <Star className={cn("h-8 w-8 transition-colors", (hoverRating || rating) >= s ? "fill-amber-400 text-amber-400" : "text-muted")} />
+                            <Star className={cn("h-8 w-8 transition-colors", (hoverRating || rating) >= s ? "fill-red-400 text-red-400" : "text-muted")} />
                           </button>
                         ))}
                       </div>
@@ -341,7 +341,7 @@ function BookingCard({ booking, onCancel }: { booking: ApiBooking; onCancel?: (i
                       </p>
                       <Textarea placeholder="Chia sẻ trải nghiệm của bạn về sân..." value={reviewContent} onChange={e => setReviewContent(e.target.value)} rows={3} />
                       {reviewMessage && (
-                        <p className={cn("text-center text-sm", reviewMessage.startsWith("Đã gửi") ? "text-green-600" : "text-red-600")}>
+                        <p className={cn("text-center text-sm", reviewMessage.startsWith("Đã gửi") ? "text-red-600" : "text-red-600")}>
                           {reviewMessage}
                         </p>
                       )}
@@ -428,18 +428,18 @@ interface FixedScheduleDetail extends FixedScheduleSummary {
 }
 
 const FIXED_STATUS_CONFIG: Record<string, { label: string; color: string }> = {
-  pending: { label: "Chờ thanh toán", color: "bg-amber-100 text-amber-800 border-amber-200" },
-  deposited: { label: "Đã cọc", color: "bg-blue-100 text-blue-800 border-blue-200" },
-  confirmed: { label: "Đã xác nhận", color: "bg-green-100 text-green-800 border-green-200" },
+  pending: { label: "Chờ thanh toán", color: "bg-red-100 text-red-800 border-red-200" },
+  deposited: { label: "Đã cọc", color: "bg-red-100 text-red-800 border-red-200" },
+  confirmed: { label: "Đã xác nhận", color: "bg-red-100 text-red-800 border-red-200" },
   completed: { label: "Hoàn thành", color: "bg-gray-100 text-gray-600 border-gray-200" },
   cancelled: { label: "Đã hủy", color: "bg-red-100 text-red-600 border-red-200" },
 }
 
 const OCC_STATUS_CONFIG: Record<string, { label: string; icon: React.ReactNode; rowClass: string; badgeClass: string }> = {
-  scheduled: { label: "Sắp tới", icon: <Clock className="h-3 w-3" />, rowClass: "bg-white", badgeClass: "bg-green-50 text-green-700 border-green-100" },
-  completed: { label: "Hoàn thành", icon: <CheckCircle2 className="h-3 w-3" />, rowClass: "bg-muted/30", badgeClass: "bg-blue-50 text-blue-600 border-blue-100" },
+  scheduled: { label: "Sắp tới", icon: <Clock className="h-3 w-3" />, rowClass: "bg-white", badgeClass: "bg-red-50 text-red-700 border-red-100" },
+  completed: { label: "Hoàn thành", icon: <CheckCircle2 className="h-3 w-3" />, rowClass: "bg-muted/30", badgeClass: "bg-red-50 text-red-600 border-red-100" },
   skipped: { label: "Bỏ qua", icon: <SkipForward className="h-3 w-3" />, rowClass: "bg-muted/30", badgeClass: "bg-gray-100 text-gray-500 border-gray-200" },
-  rescheduled: { label: "Đổi lịch", icon: <RefreshCw className="h-3 w-3" />, rowClass: "bg-blue-50/30", badgeClass: "bg-blue-50 text-blue-600 border-blue-100" },
+  rescheduled: { label: "Đổi lịch", icon: <RefreshCw className="h-3 w-3" />, rowClass: "bg-red-50/30", badgeClass: "bg-red-50 text-red-600 border-red-100" },
   cancelled: { label: "Đã hủy", icon: <XCircle className="h-3 w-3" />, rowClass: "bg-red-50/20", badgeClass: "bg-red-50 text-red-500 border-red-100" },
 }
 
@@ -495,7 +495,7 @@ function FixedOccurrenceQrPanel({
   return (
     <div
       className={cn(
-        "rounded-lg border border-green-200 bg-green-50/80 p-3",
+        "rounded-lg border border-red-200 bg-red-50/80 p-3",
         compact ? "flex items-center gap-3" : "flex flex-col sm:flex-row sm:items-center gap-3"
       )}
       onClick={(event) => event.stopPropagation()}
@@ -504,16 +504,16 @@ function FixedOccurrenceQrPanel({
         <QRCode value={occurrence.checkinQrValue} size={compact ? 72 : 96} />
       </div>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 text-green-800">
+        <div className="flex items-center gap-2 text-red-800">
           {checkedIn ? <CheckCircle2 className="h-4 w-4" /> : <QrCode className="h-4 w-4" />}
           <p className="text-sm font-semibold">
             {checkedIn ? "Da check-in buoi hom nay" : "QR lich co dinh cua ban hom nay"}
           </p>
         </div>
-        <p className="mt-1 text-xs text-green-700">
+        <p className="mt-1 text-xs text-red-700">
           {occurrence.dayLabel} {occurrence.date}, {occurrence.timeStart} - {occurrence.timeEnd}
         </p>
-        <p className="mt-1 truncate font-mono text-[11px] text-green-700/70">
+        <p className="mt-1 truncate font-mono text-[11px] text-red-700/70">
           {occurrence.checkinQrValue}
         </p>
       </div>
@@ -668,21 +668,21 @@ function FixedScheduleCalendarView({
                               className={cn(
                                 "rounded-lg p-2 text-left border text-[11px] leading-snug shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-all hover:scale-[1.01]",
                                 isCompleted
-                                  ? "border-blue-200 bg-blue-50/70 text-blue-800"
+                                  ? "border-red-200 bg-red-50/70 text-red-800"
                                   : isSkipped
                                     ? "border-gray-200 bg-gray-50 text-gray-400 line-through opacity-75"
                                     : isRescheduled
-                                      ? "border-amber-200 bg-amber-50/70 text-amber-800"
-                                      : "border-green-200 bg-green-50/70 text-green-800"
+                                      ? "border-red-200 bg-red-50/70 text-red-800"
+                                      : "border-red-200 bg-red-50/70 text-red-800"
                               )}
                             >
                               <div className="font-bold flex items-center justify-between gap-1">
                                 <span className="truncate">{occ.courtName}</span>
                                 <span className={cn(
                                   "text-[9px] px-1 py-0.2 rounded font-semibold shrink-0 uppercase tracking-wider scale-90 origin-right",
-                                  isCompleted ? "bg-blue-100 text-blue-700" :
+                                  isCompleted ? "bg-red-100 text-red-700" :
                                   isSkipped ? "bg-gray-200 text-gray-500" :
-                                  isRescheduled ? "bg-amber-100 text-amber-700" : "bg-green-100 text-green-700"
+                                  isRescheduled ? "bg-red-100 text-red-700" : "bg-red-100 text-red-700"
                                 )}>
                                   {statusLabel}
                                 </span>
@@ -771,8 +771,8 @@ function FixedScheduleCard({
           <div className="grid grid-cols-4 gap-2">
             {[
               { label: "Tổng", value: schedule.occurrenceSummary.total, color: "text-foreground" },
-              { label: "Còn lại", value: schedule.occurrenceSummary.scheduled, color: "text-green-600" },
-              { label: "Xong", value: schedule.occurrenceSummary.completed, color: "text-blue-600" },
+              { label: "Còn lại", value: schedule.occurrenceSummary.scheduled, color: "text-red-600" },
+              { label: "Xong", value: schedule.occurrenceSummary.completed, color: "text-red-600" },
               { label: "Bỏ", value: schedule.occurrenceSummary.skipped, color: "text-muted-foreground" },
             ].map(stat => (
               <div key={stat.label} className="bg-muted/60 rounded-lg p-2 text-center">
@@ -813,9 +813,9 @@ function FixedScheduleCard({
               {schedule.invoice && (
                 <span className={cn(
                   "text-xs px-2 py-0.5 rounded-full border",
-                  schedule.invoice.status === "paid" ? "bg-green-50 text-green-600 border-green-200" :
-                    schedule.invoice.status === "deposited" ? "bg-blue-50 text-blue-600 border-blue-200" :
-                      "bg-amber-50 text-amber-600 border-amber-200"
+                  schedule.invoice.status === "paid" ? "bg-red-50 text-red-600 border-red-200" :
+                    schedule.invoice.status === "deposited" ? "bg-red-50 text-red-600 border-red-200" :
+                      "bg-red-50 text-red-600 border-red-200"
                 )}>
                   {schedule.invoice.status === "paid" ? "Đã thanh toán" :
                     schedule.invoice.status === "deposited" ? "Đã cọc" : "Chưa thanh toán"}
@@ -959,7 +959,7 @@ function FixedScheduleDetailDialog({
                         <span className="text-sm font-semibold">{occ.dayLabel}</span>
                         <span className="text-xs text-muted-foreground">{occ.date}</span>
                         {!isOriginalCourt && (
-                          <span className="text-xs px-1.5 py-0.5 bg-blue-50 text-blue-600 rounded border border-blue-100">
+                          <span className="text-xs px-1.5 py-0.5 bg-red-50 text-red-600 rounded border border-red-100">
                             {occ.courtName}
                           </span>
                         )}
@@ -970,7 +970,7 @@ function FixedScheduleDetailDialog({
                           <span className="ml-2">{formatVND(occ.amountSnapshot)}</span>
                         )}
                         {["scheduled", "rescheduled"].includes(occ.status) && !noticeOk && (
-                          <span className="ml-2 text-amber-600">Quá hạn 3 ngày để điều chỉnh</span>
+                          <span className="ml-2 text-red-600">Quá hạn 3 ngày để điều chỉnh</span>
                         )}
                       </p>
                       {occ.canShowCheckinQr && occ.checkinQrValue && (
@@ -1163,10 +1163,10 @@ function ProfileSettingsForm() {
       </div>
 
       {successMsg && (
-        <Card className="border-green-200 bg-green-50">
+        <Card className="border-red-200 bg-red-50">
           <CardContent className="p-4 flex items-center gap-3">
-            <CheckCircle2 className="h-5 w-5 text-green-600" />
-            <p className="text-sm font-semibold text-green-800">{successMsg}</p>
+            <CheckCircle2 className="h-5 w-5 text-red-600" />
+            <p className="text-sm font-semibold text-red-800">{successMsg}</p>
           </CardContent>
         </Card>
       )}
@@ -1256,13 +1256,13 @@ function ProfileSettingsForm() {
 /* ─── Order History ─────────────────────────────────────────── */
 const paymentLabels: Record<string, string> = { cod: "COD", momo: "MoMo", vnpay: "VNPay", bank: "Chuyển khoản" }
 const orderStatusConfig: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
-  pending: { label: "Chờ xử lý", color: "bg-amber-100 text-amber-800 border-amber-200", icon: <Clock className="h-3.5 w-3.5" /> },
-  confirmed: { label: "Đã xác nhận", color: "bg-emerald-100 text-emerald-800 border-emerald-200", icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
-  processing: { label: "Đang xử lý", color: "bg-blue-100 text-blue-800 border-blue-200", icon: <Package className="h-3.5 w-3.5" /> },
-  shipping: { label: "Đang giao", color: "bg-purple-100 text-purple-800 border-purple-200", icon: <Truck className="h-3.5 w-3.5" /> },
-  delivered: { label: "Đã giao", color: "bg-green-100 text-green-800 border-green-200", icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
+  pending: { label: "Chờ xử lý", color: "bg-red-100 text-red-800 border-red-200", icon: <Clock className="h-3.5 w-3.5" /> },
+  confirmed: { label: "Đã xác nhận", color: "bg-red-100 text-red-800 border-red-200", icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
+  processing: { label: "Đang xử lý", color: "bg-red-100 text-red-800 border-red-200", icon: <Package className="h-3.5 w-3.5" /> },
+  shipping: { label: "Đang giao", color: "bg-red-100 text-red-800 border-red-200", icon: <Truck className="h-3.5 w-3.5" /> },
+  delivered: { label: "Đã giao", color: "bg-red-100 text-red-800 border-red-200", icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
   cancelled: { label: "Đã hủy", color: "bg-red-100 text-red-800 border-red-200", icon: <AlertCircle className="h-3.5 w-3.5" /> },
-  refunded: { label: "Đã hoàn tiền", color: "bg-teal-100 text-teal-800 border-teal-200", icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
+  refunded: { label: "Đã hoàn tiền", color: "bg-red-100 text-red-800 border-red-200", icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
 }
 
 function OrderStatusBadge({ status }: { status: string }) {
@@ -1388,9 +1388,9 @@ function OrderHistoryView() {
                             )}
 
                             {order.status === "refunded" && (
-                              <div className="flex items-center gap-2 p-3 bg-teal-50 rounded-lg border border-teal-200">
-                                <CheckCircle2 className="h-5 w-5 text-teal-600" />
-                                <p className="text-sm text-teal-700 font-medium">Đơn hàng đã hoàn tiền</p>
+                              <div className="flex items-center gap-2 p-3 bg-red-50 rounded-lg border border-red-200">
+                                <CheckCircle2 className="h-5 w-5 text-red-600" />
+                                <p className="text-sm text-red-700 font-medium">Đơn hàng đã hoàn tiền</p>
                               </div>
                             )}
 
@@ -1544,7 +1544,7 @@ export default function MyBookingsPage() {
         <main className="flex-1 flex items-center justify-center">
           <Card className="max-w-md w-full mx-4">
             <CardContent className="p-8 text-center">
-              <Calendar className="h-12 w-12 text-amber-500 mx-auto mb-4" />
+              <Calendar className="h-12 w-12 text-red-500 mx-auto mb-4" />
               <h2 className="font-serif text-xl font-bold">Vui lòng đăng nhập</h2>
               <p className="text-sm text-muted-foreground mt-2">Đăng nhập để xem lịch sử đặt sân của bạn</p>
               <div className="flex gap-3 mt-6">

@@ -204,9 +204,9 @@ export default function EmployeeInventory() {
   const outOfStock = useMemo(() => inventory.filter(i => i.available === 0).length, [inventory])
 
   const summaryCards = [
-    { title: "Tổng SKU", value: inventory.length.toString(), icon: <Package className="h-5 w-5" />, color: "bg-blue-100 text-blue-600" },
-    { title: "Tổng giá trị", value: formatVND(totalValue), icon: <DollarSign className="h-5 w-5" />, color: "bg-green-100 text-green-600" },
-    { title: "Sắp hết hàng", value: lowStock.toString(), icon: <AlertTriangle className="h-5 w-5" />, color: "bg-amber-100 text-amber-600", alert: lowStock > 0 },
+    { title: "Tổng SKU", value: inventory.length.toString(), icon: <Package className="h-5 w-5" />, color: "bg-red-100 text-red-600" },
+    { title: "Tổng giá trị", value: formatVND(totalValue), icon: <DollarSign className="h-5 w-5" />, color: "bg-red-100 text-red-600" },
+    { title: "Sắp hết hàng", value: lowStock.toString(), icon: <AlertTriangle className="h-5 w-5" />, color: "bg-red-100 text-red-600", alert: lowStock > 0 },
     { title: "Hết hàng", value: outOfStock.toString(), icon: <XOctagon className="h-5 w-5" />, color: "bg-red-100 text-red-600", alert: outOfStock > 0 },
   ]
 
@@ -626,9 +626,9 @@ export default function EmployeeInventory() {
 
   const pickupMethodColor = (method: TransferRequest["pickupMethod"]) => {
     switch (method) {
-      case "employee": return "bg-blue-100 text-blue-700"
-      case "delivery": return "bg-amber-100 text-amber-700"
-      case "customer": return "bg-pink-100 text-pink-700"
+      case "employee": return "bg-red-100 text-red-700"
+      case "delivery": return "bg-red-100 text-red-700"
+      case "customer": return "bg-red-100 text-red-700"
     }
   }
 
@@ -644,7 +644,7 @@ export default function EmployeeInventory() {
         </div>
         <div className="flex items-center gap-2">
           {myWarehouse && (
-            <Badge className="bg-blue-100 text-blue-700 text-sm px-3 py-1.5 gap-1.5">
+            <Badge className="bg-red-100 text-red-700 text-sm px-3 py-1.5 gap-1.5">
               <MapPin className="h-4 w-4" />
               {myWarehouse}
             </Badge>
@@ -690,7 +690,7 @@ export default function EmployeeInventory() {
           <TabsTrigger value="transfer" className="gap-1.5">
             <Repeat className="h-3.5 w-3.5" /> Điều chuyển
             {pendingTransfersCount > 0 && (
-              <Badge className="ml-1 h-5 min-w-[20px] rounded-full bg-purple-500 text-white text-[10px] px-1.5">{pendingTransfersCount}</Badge>
+              <Badge className="ml-1 h-5 min-w-[20px] rounded-full bg-red-500 text-white text-[10px] px-1.5">{pendingTransfersCount}</Badge>
             )}
           </TabsTrigger>
           <TabsTrigger value="admin-slips" className="gap-1.5">
@@ -771,14 +771,14 @@ export default function EmployeeInventory() {
                       "hover:bg-muted/50",
                       idx % 2 !== 0 && "bg-muted/20",
                       item.available === 0 && "bg-red-50/50",
-                      item.available > 0 && item.available <= item.reorderPoint && "bg-amber-50/50"
+                      item.available > 0 && item.available <= item.reorderPoint && "bg-red-50/50"
                     )}>
                       <TableCell>
                         <div className="h-10 w-10 rounded-md bg-muted flex items-center justify-center">
                           <Package className="h-4 w-4 text-muted-foreground" />
                         </div>
                       </TableCell>
-                      <TableCell className="font-mono text-xs text-blue-600">{item.sku}</TableCell>
+                      <TableCell className="font-mono text-xs text-red-600">{item.sku}</TableCell>
                       <TableCell>
                         <p className="text-sm font-medium">{item.name}</p>
                       </TableCell>
@@ -842,26 +842,26 @@ export default function EmployeeInventory() {
           <Card>
             <CardHeader>
               <CardTitle className="font-serif flex items-center gap-2">
-                <ArrowDownToLine className="h-5 w-5 text-green-600" /> Phiếu nhập kho mới
+                <ArrowDownToLine className="h-5 w-5 text-red-600" /> Phiếu nhập kho mới
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
               {processingSlipId && activeTab === "grn" && (
-                <div className="flex items-center gap-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
-                  <FileText className="h-5 w-5 text-blue-600" />
+                <div className="flex items-center gap-3 p-3 bg-red-50 rounded-lg border border-red-200">
+                  <FileText className="h-5 w-5 text-red-600" />
                   <div className="flex-1">
-                    <p className="text-sm font-medium text-blue-800">Đang xử lý phiếu từ Admin: <span className="font-mono">{processingSlipId}</span></p>
-                    <p className="text-xs text-blue-600 mt-0.5">Kiểm tra sản phẩm và số lượng, sau đó bấm "Xác nhận nhập kho" để hoàn tất.</p>
+                    <p className="text-sm font-medium text-red-800">Đang xử lý phiếu từ Admin: <span className="font-mono">{processingSlipId}</span></p>
+                    <p className="text-xs text-red-600 mt-0.5">Kiểm tra sản phẩm và số lượng, sau đó bấm "Xác nhận nhập kho" để hoàn tất.</p>
                   </div>
-                    <Button variant="ghost" size="sm" className="text-blue-600 hover:text-blue-800" onClick={() => { setProcessingSlipId(null); setGrnRows([{ sku: "", name: "", qty: 1, cost: 0 }]); setGrnNote(""); setGrnPo(""); setGrnSupplier(""); setGrnWarehouse(myWarehouse) }}>
+                    <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-800" onClick={() => { setProcessingSlipId(null); setGrnRows([{ sku: "", name: "", qty: 1, cost: 0 }]); setGrnNote(""); setGrnPo(""); setGrnSupplier(""); setGrnWarehouse(myWarehouse) }}>
                     Huỷ liên kết
                   </Button>
                 </div>
               )}
               {grnSuccess && (
-                <div className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200">
-                  <CheckCircle2 className="h-5 w-5 text-green-600" />
-                  <p className="text-sm font-medium text-green-800">Nhập kho thành công! Số lượng tồn kho đã được cập nhật.</p>
+                <div className="flex items-center gap-3 p-3 bg-red-50 rounded-lg border border-red-200">
+                  <CheckCircle2 className="h-5 w-5 text-red-600" />
+                  <p className="text-sm font-medium text-red-800">Nhập kho thành công! Số lượng tồn kho đã được cập nhật.</p>
                 </div>
               )}
 
@@ -969,7 +969,7 @@ export default function EmployeeInventory() {
 
               <div className="flex justify-between items-center bg-muted/50 px-4 py-3 rounded-lg">
                 <span className="text-sm font-medium">Tổng cộng: {grnRows.filter(r => r.sku).length} sản phẩm</span>
-                <span className="font-serif text-lg font-bold text-blue-600">{formatVND(grnRows.reduce((s, r) => s + r.qty * r.cost, 0))}</span>
+                <span className="font-serif text-lg font-bold text-red-600">{formatVND(grnRows.reduce((s, r) => s + r.qty * r.cost, 0))}</span>
               </div>
 
               <div>
@@ -987,7 +987,7 @@ export default function EmployeeInventory() {
                 <Button variant="outline" onClick={() => { setGrnRows([{ sku: "", name: "", qty: 1, cost: 0 }]); setGrnNote(""); setGrnPo(""); setGrnSupplier(""); setProcessingSlipId(null) }}>Huỷ</Button>
                 <Dialog>
                   <DialogTrigger asChild>
-                    <Button className="bg-green-600 hover:bg-green-700 text-white" disabled={grnSubmitting || !grnRows.some(r => r.sku && r.qty > 0)}>
+                    <Button className="bg-red-600 hover:bg-red-700 text-white" disabled={grnSubmitting || !grnRows.some(r => r.sku && r.qty > 0)}>
                       Xác nhận nhập kho
                     </Button>
                   </DialogTrigger>
@@ -996,16 +996,16 @@ export default function EmployeeInventory() {
                       <DialogTitle className="font-serif">Xác nhận nhập kho</DialogTitle>
                     </DialogHeader>
                     <div className="space-y-3">
-                      <div className="flex items-start gap-3 p-3 bg-amber-50 rounded-lg border border-amber-200">
-                        <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                      <div className="flex items-start gap-3 p-3 bg-red-50 rounded-lg border border-red-200">
+                        <AlertTriangle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
                         <div>
-                          <p className="text-sm font-medium text-amber-800">Lưu ý</p>
-                          <p className="text-xs text-amber-700 mt-1">Thao tác này sẽ cập nhật số lượng tồn kho. Vui lòng kiểm tra kỹ trước khi xác nhận.</p>
+                          <p className="text-sm font-medium text-red-800">Lưu ý</p>
+                          <p className="text-xs text-red-700 mt-1">Thao tác này sẽ cập nhật số lượng tồn kho. Vui lòng kiểm tra kỹ trước khi xác nhận.</p>
                         </div>
                       </div>
                       <div className="text-sm space-y-1">
                         <p>Số lượng sản phẩm: <strong>{grnRows.filter(r => r.sku).length}</strong></p>
-                        <p>Tổng tiền: <strong className="text-blue-600">{formatVND(grnRows.reduce((s, r) => s + r.qty * r.cost, 0))}</strong></p>
+                        <p>Tổng tiền: <strong className="text-red-600">{formatVND(grnRows.reduce((s, r) => s + r.qty * r.cost, 0))}</strong></p>
                       </div>
                     </div>
                     <DialogFooter>
@@ -1013,7 +1013,7 @@ export default function EmployeeInventory() {
                         <Button variant="outline">Huỷ</Button>
                       </DialogClose>
                       <DialogClose asChild>
-                        <Button className="bg-green-600 hover:bg-green-700 text-white" onClick={handleGrnConfirm} disabled={grnSubmitting}>Xác nhận</Button>
+                        <Button className="bg-red-600 hover:bg-red-700 text-white" onClick={handleGrnConfirm} disabled={grnSubmitting}>Xác nhận</Button>
                       </DialogClose>
                     </DialogFooter>
                   </DialogContent>
@@ -1028,26 +1028,26 @@ export default function EmployeeInventory() {
           <Card>
             <CardHeader>
               <CardTitle className="font-serif flex items-center gap-2">
-                <ArrowUpFromLine className="h-5 w-5 text-orange-600" /> Phiếu xuất kho mới
+                <ArrowUpFromLine className="h-5 w-5 text-red-600" /> Phiếu xuất kho mới
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
               {processingSlipId && activeTab === "export" && (
-                <div className="flex items-center gap-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
-                  <FileText className="h-5 w-5 text-blue-600" />
+                <div className="flex items-center gap-3 p-3 bg-red-50 rounded-lg border border-red-200">
+                  <FileText className="h-5 w-5 text-red-600" />
                   <div className="flex-1">
-                    <p className="text-sm font-medium text-blue-800">Đang xử lý phiếu từ Admin: <span className="font-mono">{processingSlipId}</span></p>
-                    <p className="text-xs text-blue-600 mt-0.5">Kiểm tra sản phẩm và số lượng, sau đó bấm "Xác nhận xuất kho" để hoàn tất.</p>
+                    <p className="text-sm font-medium text-red-800">Đang xử lý phiếu từ Admin: <span className="font-mono">{processingSlipId}</span></p>
+                    <p className="text-xs text-red-600 mt-0.5">Kiểm tra sản phẩm và số lượng, sau đó bấm "Xác nhận xuất kho" để hoàn tất.</p>
                   </div>
-                  <Button variant="ghost" size="sm" className="text-blue-600 hover:text-blue-800" onClick={() => { setProcessingSlipId(null); setExportRows([{ sku: "", qty: 1, reason: "" }]); setExportNote("") }}>
+                  <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-800" onClick={() => { setProcessingSlipId(null); setExportRows([{ sku: "", qty: 1, reason: "" }]); setExportNote("") }}>
                     Huỷ liên kết
                   </Button>
                 </div>
               )}
               {exportSuccess && (
-                <div className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200">
-                  <CheckCircle2 className="h-5 w-5 text-green-600" />
-                  <p className="text-sm font-medium text-green-800">Xuất kho thành công! Số lượng tồn kho đã được cập nhật.</p>
+                <div className="flex items-center gap-3 p-3 bg-red-50 rounded-lg border border-red-200">
+                  <CheckCircle2 className="h-5 w-5 text-red-600" />
+                  <p className="text-sm font-medium text-red-800">Xuất kho thành công! Số lượng tồn kho đã được cập nhật.</p>
                 </div>
               )}
 
@@ -1146,7 +1146,7 @@ export default function EmployeeInventory() {
                 <Button variant="outline" onClick={() => { setExportRows([{ sku: "", qty: 1, reason: "" }]); setExportNote("") }}>Huỷ</Button>
                 <Dialog>
                   <DialogTrigger asChild>
-                    <Button className="bg-orange-600 hover:bg-orange-700 text-white" disabled={!exportRows.some(r => r.sku && r.qty > 0)}>
+                    <Button className="bg-red-600 hover:bg-red-700 text-white" disabled={!exportRows.some(r => r.sku && r.qty > 0)}>
                       Xác nhận xuất kho
                     </Button>
                   </DialogTrigger>
@@ -1155,11 +1155,11 @@ export default function EmployeeInventory() {
                       <DialogTitle className="font-serif">Xác nhận xuất kho</DialogTitle>
                     </DialogHeader>
                     <div className="space-y-3">
-                      <div className="flex items-start gap-3 p-3 bg-amber-50 rounded-lg border border-amber-200">
-                        <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                      <div className="flex items-start gap-3 p-3 bg-red-50 rounded-lg border border-red-200">
+                        <AlertTriangle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
                         <div>
-                          <p className="text-sm font-medium text-amber-800">Lưu ý</p>
-                          <p className="text-xs text-amber-700 mt-1">Thao tác này sẽ trừ số lượng tồn kho. Vui lòng kiểm tra kỹ trước khi xác nhận.</p>
+                          <p className="text-sm font-medium text-red-800">Lưu ý</p>
+                          <p className="text-xs text-red-700 mt-1">Thao tác này sẽ trừ số lượng tồn kho. Vui lòng kiểm tra kỹ trước khi xác nhận.</p>
                         </div>
                       </div>
                       <div className="text-sm">
@@ -1171,7 +1171,7 @@ export default function EmployeeInventory() {
                         <Button variant="outline">Huỷ</Button>
                       </DialogClose>
                       <DialogClose asChild>
-                        <Button className="bg-orange-600 hover:bg-orange-700 text-white" onClick={handleExportConfirm}>Xác nhận</Button>
+                        <Button className="bg-red-600 hover:bg-red-700 text-white" onClick={handleExportConfirm}>Xác nhận</Button>
                       </DialogClose>
                     </DialogFooter>
                   </DialogContent>
@@ -1189,7 +1189,7 @@ export default function EmployeeInventory() {
               variant={transferTab === "phieu-di" ? "default" : "outline"}
               size="sm"
               onClick={() => { setTransferTab("phieu-di"); setTransferListFilter("all") }}
-              className={transferTab === "phieu-di" ? "bg-purple-600 hover:bg-purple-700" : ""}
+              className={transferTab === "phieu-di" ? "bg-red-600 hover:bg-red-700" : ""}
             >
               <Upload className="h-4 w-4 mr-1" /> Phiếu đi
               {pendingPhieuDiCount > 0 && <Badge className="ml-1.5 h-5 min-w-[20px] rounded-full bg-red-500 text-white text-[10px] px-1.5">{pendingPhieuDiCount}</Badge>}
@@ -1198,10 +1198,10 @@ export default function EmployeeInventory() {
               variant={transferTab === "yeu-cau" ? "default" : "outline"}
               size="sm"
               onClick={() => { setTransferTab("yeu-cau"); setTransferListFilter("all") }}
-              className={transferTab === "yeu-cau" ? "bg-teal-600 hover:bg-teal-700" : ""}
+              className={transferTab === "yeu-cau" ? "bg-red-600 hover:bg-red-700" : ""}
             >
               <Download className="h-4 w-4 mr-1" /> Yêu cầu đã gửi
-              {inTransitMyRequestsCount > 0 && <Badge className="ml-1.5 h-5 min-w-[20px] rounded-full bg-amber-500 text-white text-[10px] px-1.5">{inTransitMyRequestsCount}</Badge>}
+              {inTransitMyRequestsCount > 0 && <Badge className="ml-1.5 h-5 min-w-[20px] rounded-full bg-red-500 text-white text-[10px] px-1.5">{inTransitMyRequestsCount}</Badge>}
             </Button>
           </div>
 
@@ -1211,14 +1211,14 @@ export default function EmployeeInventory() {
               <Card>
                 <CardHeader>
                   <CardTitle className="font-serif flex items-center gap-2">
-                    <Repeat className="h-5 w-5 text-purple-600" /> Tạo yêu cầu điều chuyển
+                    <Repeat className="h-5 w-5 text-red-600" /> Tạo yêu cầu điều chuyển
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-5">
                   {transferSuccess && (
-                    <div className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200">
-                      <CheckCircle2 className="h-5 w-5 text-green-600" />
-                      <p className="text-sm font-medium text-green-800">Yêu cầu điều chuyển đã được tạo và gửi đến kho xuất để duyệt!</p>
+                    <div className="flex items-center gap-3 p-3 bg-red-50 rounded-lg border border-red-200">
+                      <CheckCircle2 className="h-5 w-5 text-red-600" />
+                      <p className="text-sm font-medium text-red-800">Yêu cầu điều chuyển đã được tạo và gửi đến kho xuất để duyệt!</p>
                     </div>
                   )}
 
@@ -1226,7 +1226,7 @@ export default function EmployeeInventory() {
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <div>
                       <Label className="text-sm flex items-center gap-1 mb-1">
-                        <MapPin className="h-3.5 w-3.5 text-orange-500" /> Yêu cầu từ kho
+                        <MapPin className="h-3.5 w-3.5 text-red-500" /> Yêu cầu từ kho
                       </Label>
                       <Select value={transferSource} onValueChange={setTransferSource}>
                         <SelectTrigger><SelectValue placeholder="Chọn kho nguồn" /></SelectTrigger>
@@ -1240,18 +1240,18 @@ export default function EmployeeInventory() {
                     </div>
                     <div>
                       <Label className="text-sm flex items-center gap-1 mb-1">
-                        <MapPin className="h-3.5 w-3.5 text-green-500" /> Kho nhận (bạn)
+                        <MapPin className="h-3.5 w-3.5 text-red-500" /> Kho nhận (bạn)
                       </Label>
                       <div className="flex items-center gap-2 px-3 py-2 bg-muted/50 rounded-md border text-sm font-medium">
-                        <Package className="h-4 w-4 text-blue-600" />
+                        <Package className="h-4 w-4 text-red-600" />
                         {myWarehouse || "Chưa gán kho"}
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 p-2 bg-blue-50 rounded-lg border border-blue-200">
-                    <Inbox className="h-4 w-4 text-blue-500" />
-                    <span className="text-xs text-blue-700">Yêu cầu sẽ được gửi đến nhân viên kho xuất để duyệt và xuất hàng</span>
+                  <div className="flex items-center gap-2 p-2 bg-red-50 rounded-lg border border-red-200">
+                    <Inbox className="h-4 w-4 text-red-500" />
+                    <span className="text-xs text-red-700">Yêu cầu sẽ được gửi đến nhân viên kho xuất để duyệt và xuất hàng</span>
                   </div>
 
                   {/* Pickup method selector */}
@@ -1266,8 +1266,8 @@ export default function EmployeeInventory() {
                           className={cn(
                             "flex flex-col items-center gap-1.5 p-3 rounded-lg border-2 text-xs font-medium transition-all",
                             transferPickupMethod === method
-                              ? "border-purple-500 bg-purple-50 text-purple-700"
-                              : "border-muted hover:border-purple-200 text-muted-foreground"
+                              ? "border-red-500 bg-red-50 text-red-700"
+                              : "border-muted hover:border-red-200 text-muted-foreground"
                           )}
                         >
                           {method === "employee" && <UserCheck className="h-5 w-5" />}
@@ -1280,8 +1280,8 @@ export default function EmployeeInventory() {
                   </div>
 
                   {/* Customer info - only for customer pickup */}
-                  {transferPickupMethod === "customer" && <div className="p-3 rounded-lg border bg-blue-50/50 border-blue-200 space-y-3">
-                    <p className="text-sm font-medium text-blue-800 flex items-center gap-1">Thông tin khách hàng</p>
+                  {transferPickupMethod === "customer" && <div className="p-3 rounded-lg border bg-red-50/50 border-red-200 space-y-3">
+                    <p className="text-sm font-medium text-red-800 flex items-center gap-1">Thông tin khách hàng</p>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <Label className="text-xs">Tên khách hàng</Label>
@@ -1338,7 +1338,7 @@ export default function EmployeeInventory() {
                                     <Button variant="outline" role="combobox" className="w-full h-8 justify-between text-xs font-normal">
                                       {row.sku ? (
                                         <span className="truncate">
-                                          <span className="font-mono text-blue-600">{row.sku}</span>
+                                          <span className="font-mono text-red-600">{row.sku}</span>
                                           {item && <span className="text-muted-foreground"> — {item.name}</span>}
                                         </span>
                                       ) : (
@@ -1370,12 +1370,12 @@ export default function EmployeeInventory() {
                                               <Check className={cn("mr-2 h-3.5 w-3.5", row.sku === avItem.sku ? "opacity-100" : "opacity-0")} />
                                               <div className="flex-1 min-w-0">
                                                 <div className="flex items-center gap-2">
-                                                  <span className="font-mono text-blue-600 font-medium">{avItem.sku}</span>
+                                                  <span className="font-mono text-red-600 font-medium">{avItem.sku}</span>
                                                   <span className="text-muted-foreground truncate">{avItem.name}</span>
                                                 </div>
                                                 <div className="flex items-center gap-2 mt-0.5">
                                                   <Badge variant="outline" className="text-[9px] h-4">{avItem.category}</Badge>
-                                                  <span className={cn("text-[10px] font-medium", avItem.available <= avItem.reorderPoint ? "text-amber-600" : "text-green-600")}>
+                                                  <span className={cn("text-[10px] font-medium", avItem.available <= avItem.reorderPoint ? "text-red-600" : "text-red-600")}>
                                                     Còn: {avItem.available}
                                                   </span>
                                                 </div>
@@ -1430,7 +1430,7 @@ export default function EmployeeInventory() {
                     <Button variant="outline" onClick={() => { setTransferRows([{ sku: "", qty: 1 }]); setTransferNote(""); setTransferReason(""); setTransferCustomerName(""); setTransferCustomerPhone(""); setTransferSource(""); setTransferPickupMethod("employee") }}>Huỷ</Button>
                     <Dialog>
                       <DialogTrigger asChild>
-                        <Button className="bg-purple-600 hover:bg-purple-700 text-white" disabled={!myWarehouse || !transferSource || myWarehouse === transferSource || !transferRows.some(r => r.sku && r.qty > 0)}>
+                        <Button className="bg-red-600 hover:bg-red-700 text-white" disabled={!myWarehouse || !transferSource || myWarehouse === transferSource || !transferRows.some(r => r.sku && r.qty > 0)}>
                           <Repeat className="h-4 w-4 mr-1" /> Tạo phiếu điều chuyển
                         </Button>
                       </DialogTrigger>
@@ -1439,21 +1439,21 @@ export default function EmployeeInventory() {
                           <DialogTitle className="font-serif">Xác nhận yêu cầu điều chuyển</DialogTitle>
                         </DialogHeader>
                         <div className="space-y-3">
-                          <div className="flex items-center gap-2 justify-center p-3 bg-purple-50 rounded-lg border border-purple-200">
+                          <div className="flex items-center gap-2 justify-center p-3 bg-red-50 rounded-lg border border-red-200">
                             <Badge variant="outline" className="text-sm">{transferSource}</Badge>
-                            <ArrowRight className="h-4 w-4 text-purple-600" />
+                            <ArrowRight className="h-4 w-4 text-red-600" />
                             <Badge variant="outline" className="text-sm">{myWarehouse}</Badge>
                           </div>
                           {transferCustomerName && (
-                            <div className="flex items-center gap-2 p-2 bg-blue-50 rounded border border-blue-200 text-sm">
-                              <span className="text-blue-700">Khách hàng: <strong>{transferCustomerName}</strong> {transferCustomerPhone && `— ${transferCustomerPhone}`}</span>
+                            <div className="flex items-center gap-2 p-2 bg-red-50 rounded border border-red-200 text-sm">
+                              <span className="text-red-700">Khách hàng: <strong>{transferCustomerName}</strong> {transferCustomerPhone && `— ${transferCustomerPhone}`}</span>
                             </div>
                           )}
-                          <div className="flex items-start gap-3 p-3 bg-amber-50 rounded-lg border border-amber-200">
-                            <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                          <div className="flex items-start gap-3 p-3 bg-red-50 rounded-lg border border-red-200">
+                            <AlertTriangle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
                             <div>
-                              <p className="text-sm font-medium text-amber-800">Quy trình duyệt</p>
-                              <p className="text-xs text-amber-700 mt-1">Yêu cầu sẽ được gửi đến nhân viên kho xuất để duyệt. Hàng chỉ được xuất kho sau khi được xác nhận.</p>
+                              <p className="text-sm font-medium text-red-800">Quy trình duyệt</p>
+                              <p className="text-xs text-red-700 mt-1">Yêu cầu sẽ được gửi đến nhân viên kho xuất để duyệt. Hàng chỉ được xuất kho sau khi được xác nhận.</p>
                             </div>
                           </div>
                           <div className="border rounded-lg divide-y">
@@ -1465,7 +1465,7 @@ export default function EmployeeInventory() {
                                     <p className="font-medium">{item?.name || row.sku}</p>
                                     <p className="text-xs text-muted-foreground">{row.sku}</p>
                                   </div>
-                                  <span className="font-bold text-purple-600">×{row.qty}</span>
+                                  <span className="font-bold text-red-600">×{row.qty}</span>
                                 </div>
                               )
                             })}
@@ -1474,7 +1474,7 @@ export default function EmployeeInventory() {
                         <DialogFooter>
                           <DialogClose asChild><Button variant="outline">Huỷ</Button></DialogClose>
                           <DialogClose asChild>
-                            <Button className="bg-purple-600 hover:bg-purple-700 text-white" onClick={handleTransferConfirm}>
+                            <Button className="bg-red-600 hover:bg-red-700 text-white" onClick={handleTransferConfirm}>
                               Gửi yêu cầu điều chuyển
                             </Button>
                           </DialogClose>
@@ -1490,7 +1490,7 @@ export default function EmployeeInventory() {
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <CardTitle className="font-serif flex items-center gap-2">
-                      <Download className="h-5 w-5 text-teal-600" /> Yêu cầu đã gửi
+                      <Download className="h-5 w-5 text-red-600" /> Yêu cầu đã gửi
                     </CardTitle>
                     <Select value={transferListFilter} onValueChange={v => setTransferListFilter(v as typeof transferListFilter)}>
                       <SelectTrigger className="w-[150px] h-8 text-xs">
@@ -1517,21 +1517,21 @@ export default function EmployeeInventory() {
                       {filteredMyRequests.map(t => (
                         <div key={t.id} className={cn(
                           "rounded-lg border p-3 hover:shadow-sm transition-all cursor-pointer",
-                          t.status === "pending" && "border-amber-200 bg-amber-50/30",
-                          t.status === "in-transit" && "border-blue-200 bg-blue-50/30",
-                          t.status === "completed" && "border-green-200 bg-green-50/30",
+                          t.status === "pending" && "border-red-200 bg-red-50/30",
+                          t.status === "in-transit" && "border-red-200 bg-red-50/30",
+                          t.status === "completed" && "border-red-200 bg-red-50/30",
                           t.status === "rejected" && "border-red-200 bg-red-50/30"
                         )} onClick={() => { setSelectedTransfer(t); setTransferDetailOpen(true) }}>
                           <div className="flex items-center justify-between mb-1.5">
-                            <span className="font-mono text-xs font-bold text-purple-600">{formatTransferReference(t.id, t.date)}</span>
+                            <span className="font-mono text-xs font-bold text-red-600">{formatTransferReference(t.id, t.date)}</span>
                             <div className="flex items-center gap-1.5">
                               <Badge className={cn("text-[10px]", pickupMethodColor(t.pickupMethod))}>
                                 {pickupMethodLabel(t.pickupMethod)}
                               </Badge>
                               <Badge className={cn("text-[10px]",
-                                t.status === "pending" ? "bg-amber-100 text-amber-700" :
-                                t.status === "in-transit" ? "bg-indigo-100 text-indigo-700" :
-                                t.status === "completed" ? "bg-emerald-100 text-emerald-700" :
+                                t.status === "pending" ? "bg-red-100 text-red-700" :
+                                t.status === "in-transit" ? "bg-red-100 text-red-700" :
+                                t.status === "completed" ? "bg-red-100 text-red-700" :
                                 "bg-red-100 text-red-700"
                               )}>
                                 {t.status === "pending" ? "Chờ kho xuất duyệt" : t.status === "in-transit" ? "Đang vận chuyển" : t.status === "completed" ? "Hoàn tất" : "Bị từ chối"}
@@ -1539,9 +1539,9 @@ export default function EmployeeInventory() {
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 text-xs mb-1">
-                            <Badge variant="outline" className="text-[10px] border-orange-300 text-orange-700">{t.fromWarehouse.replace("Kho ", "")}</Badge>
+                            <Badge variant="outline" className="text-[10px] border-red-300 text-red-700">{t.fromWarehouse.replace("Kho ", "")}</Badge>
                             <ArrowRight className="h-3 w-3 text-muted-foreground" />
-                            <Badge variant="outline" className="text-[10px] border-green-300 text-green-700">{t.toWarehouse.replace("Kho ", "")}</Badge>
+                            <Badge variant="outline" className="text-[10px] border-red-300 text-red-700">{t.toWarehouse.replace("Kho ", "")}</Badge>
                           </div>
                           <div className="flex flex-wrap gap-1.5 mt-1.5">
                             {t.items.map((item, idx) => (
@@ -1551,12 +1551,12 @@ export default function EmployeeInventory() {
                           <div className="flex items-center gap-3 mt-2 text-[10px] text-muted-foreground">
                             <span className="flex items-center gap-0.5"><Clock className="h-2.5 w-2.5" /> {t.date}</span>
                             <span>{t.reason}</span>
-                            {t.customerName && <span className="text-blue-600">KH: {t.customerName}</span>}
+                            {t.customerName && <span className="text-red-600">KH: {t.customerName}</span>}
                           </div>
                           {/* Receipt confirmation for destination employee */}
                           {t.status === "in-transit" && (
                             <div className="flex items-center gap-2 pt-2 mt-2 border-t">
-                              <Button className="bg-green-600 hover:bg-green-700 text-white h-7 text-xs" size="sm" onClick={(e) => { e.stopPropagation(); handleUpdateTransferStatus(t.id, "completed") }}>
+                              <Button className="bg-red-600 hover:bg-red-700 text-white h-7 text-xs" size="sm" onClick={(e) => { e.stopPropagation(); handleUpdateTransferStatus(t.id, "completed") }}>
                                 <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Xác nhận đã nhận hàng
                               </Button>
                               <span className="text-[10px] text-muted-foreground ml-auto">Cập nhật tồn kho tại {myWarehouse}</span>
@@ -1576,7 +1576,7 @@ export default function EmployeeInventory() {
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <CardTitle className="font-serif flex items-center gap-2">
-                    <Upload className="h-5 w-5 text-purple-600" /> Phiếu đi — Yêu cầu xuất hàng tại {myWarehouse}
+                    <Upload className="h-5 w-5 text-red-600" /> Phiếu đi — Yêu cầu xuất hàng tại {myWarehouse}
                     {pendingPhieuDiCount > 0 && (
                       <Badge className="bg-red-500 text-white text-xs px-2">{pendingPhieuDiCount} chờ duyệt</Badge>
                     )}
@@ -1606,31 +1606,31 @@ export default function EmployeeInventory() {
                     {filteredPhieuDi.map(t => (
                       <div key={t.id} className={cn(
                         "rounded-lg border p-4 hover:shadow-md transition-all",
-                        t.status === "pending" && "border-amber-300 bg-amber-50/50 ring-1 ring-amber-200",
-                        t.status === "in-transit" && "border-blue-200 bg-blue-50/30",
-                        t.status === "completed" && "border-green-200 bg-green-50/30",
+                        t.status === "pending" && "border-red-300 bg-red-50/50 ring-1 ring-red-200",
+                        t.status === "in-transit" && "border-red-200 bg-red-50/30",
+                        t.status === "completed" && "border-red-200 bg-red-50/30",
                         t.status === "rejected" && "border-red-200 bg-red-50/30"
                       )}>
                         <div className="flex items-start justify-between mb-2">
                           <div>
                             <div className="flex items-center gap-2 mb-1">
-                              <span className="font-mono text-sm font-bold text-purple-600">{formatTransferReference(t.id, t.date)}</span>
+                              <span className="font-mono text-sm font-bold text-red-600">{formatTransferReference(t.id, t.date)}</span>
                               <Badge className={cn("text-[10px]", pickupMethodColor(t.pickupMethod))}>
                                 {pickupMethodLabel(t.pickupMethod)}
                               </Badge>
                               <Badge className={cn("text-[10px]",
-                                t.status === "pending" ? "bg-amber-100 text-amber-700" :
-                                t.status === "in-transit" ? "bg-indigo-100 text-indigo-700" :
-                                t.status === "completed" ? "bg-emerald-100 text-emerald-700" :
+                                t.status === "pending" ? "bg-red-100 text-red-700" :
+                                t.status === "in-transit" ? "bg-red-100 text-red-700" :
+                                t.status === "completed" ? "bg-red-100 text-red-700" :
                                 "bg-red-100 text-red-700"
                               )}>
                                 {t.status === "pending" ? "Chờ duyệt" : t.status === "in-transit" ? "Đã xuất — chờ nhận" : t.status === "completed" ? "Hoàn tất" : "Đã từ chối"}
                               </Badge>
                             </div>
                             <div className="flex items-center gap-1.5 text-xs">
-                              <Badge variant="outline" className="text-[10px] border-orange-300 text-orange-700">{t.fromWarehouse} (bạn)</Badge>
+                              <Badge variant="outline" className="text-[10px] border-red-300 text-red-700">{t.fromWarehouse} (bạn)</Badge>
                               <ArrowRight className="h-3 w-3 text-muted-foreground" />
-                              <Badge className="text-[10px] bg-teal-100 text-teal-700">{t.toWarehouse}</Badge>
+                              <Badge className="text-[10px] bg-red-100 text-red-700">{t.toWarehouse}</Badge>
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
@@ -1653,7 +1653,7 @@ export default function EmployeeInventory() {
                           <span className="flex items-center gap-0.5"><Clock className="h-3 w-3" /> {t.date}</span>
                           <span>Người yêu cầu: {t.createdBy}</span>
                           <span>Lý do: {t.reason}</span>
-                          {t.customerName && <span className="text-blue-600">KH: {t.customerName} {t.customerPhone && `— ${t.customerPhone}`}</span>}
+                          {t.customerName && <span className="text-red-600">KH: {t.customerName} {t.customerPhone && `— ${t.customerPhone}`}</span>}
                         </div>
 
                         {t.note && (
@@ -1666,7 +1666,7 @@ export default function EmployeeInventory() {
                             <Button variant="destructive" size="sm" className="h-8 text-xs" onClick={() => handleUpdateTransferStatus(t.id, "rejected")}>
                               Từ chối
                             </Button>
-                            <Button className="bg-purple-600 hover:bg-purple-700 text-white h-8 text-xs" onClick={() => openExportTransferForm(t)}>
+                            <Button className="bg-red-600 hover:bg-red-700 text-white h-8 text-xs" onClick={() => openExportTransferForm(t)}>
                               <FileText className="h-3.5 w-3.5 mr-1" /> Tạo phiếu xuất kho điều chuyển
                             </Button>
                             <span className="text-[10px] text-muted-foreground ml-auto">Tạo phiếu xuất để duyệt và xuất hàng từ {myWarehouse}</span>
@@ -1687,21 +1687,21 @@ export default function EmployeeInventory() {
                 <>
                   <DialogHeader>
                     <DialogTitle className="font-serif flex items-center gap-2">
-                      <Repeat className="h-5 w-5 text-purple-600" />
+                      <Repeat className="h-5 w-5 text-red-600" />
                       Phiếu điều chuyển {formatTransferReference(selectedTransfer.id, selectedTransfer.date)}
                     </DialogTitle>
                   </DialogHeader>
                   <div className="space-y-4">
-                    <div className="flex items-center gap-2 justify-center p-3 bg-purple-50 rounded-lg">
+                    <div className="flex items-center gap-2 justify-center p-3 bg-red-50 rounded-lg">
                       <Badge variant="outline">{selectedTransfer.fromWarehouse}</Badge>
-                      <ArrowRight className="h-4 w-4 text-purple-600" />
+                      <ArrowRight className="h-4 w-4 text-red-600" />
                       <Badge variant="outline">{selectedTransfer.toWarehouse}</Badge>
                     </div>
 
                     {/* Role indicator + pickup method */}
                     <div className="flex items-center justify-center gap-2 flex-wrap">
                       <div className={cn("text-xs px-3 py-1.5 rounded-full",
-                        selectedTransfer.fromWarehouse === myWarehouse ? "bg-purple-100 text-purple-700" : "bg-teal-100 text-teal-700"
+                        selectedTransfer.fromWarehouse === myWarehouse ? "bg-red-100 text-red-700" : "bg-red-100 text-red-700"
                       )}>
                         {selectedTransfer.fromWarehouse === myWarehouse ? "Phiếu đi — bạn là kho xuất" : "Yêu cầu của bạn — bạn là kho nhận"}
                       </div>
@@ -1720,19 +1720,19 @@ export default function EmployeeInventory() {
                       <div>
                         <span className="text-muted-foreground">Trạng thái:</span>{" "}
                         <Badge className={cn("text-[10px] ml-1",
-                          selectedTransfer.status === "pending" ? "bg-amber-100 text-amber-700" :
-                          selectedTransfer.status === "in-transit" ? "bg-indigo-100 text-indigo-700" :
-                          selectedTransfer.status === "completed" ? "bg-emerald-100 text-emerald-700" :
+                          selectedTransfer.status === "pending" ? "bg-red-100 text-red-700" :
+                          selectedTransfer.status === "in-transit" ? "bg-red-100 text-red-700" :
+                          selectedTransfer.status === "completed" ? "bg-red-100 text-red-700" :
                           selectedTransfer.status === "rejected" ? "bg-red-100 text-red-700" :
-                          "bg-blue-100 text-blue-700"
+                          "bg-red-100 text-red-700"
                         )}>
                           {selectedTransfer.status === "pending" ? "Chờ duyệt" : selectedTransfer.status === "in-transit" ? "Đang vận chuyển" : selectedTransfer.status === "completed" ? "Hoàn tất" : "Từ chối"}
                         </Badge>
                       </div>
                     </div>
                     {selectedTransfer.customerName && (
-                      <div className="p-2 bg-blue-50 rounded border border-blue-200 text-sm">
-                        <span className="text-blue-700">Khách hàng: <strong>{selectedTransfer.customerName}</strong> {selectedTransfer.customerPhone && `— ${selectedTransfer.customerPhone}`}</span>
+                      <div className="p-2 bg-red-50 rounded border border-red-200 text-sm">
+                        <span className="text-red-700">Khách hàng: <strong>{selectedTransfer.customerName}</strong> {selectedTransfer.customerPhone && `— ${selectedTransfer.customerPhone}`}</span>
                       </div>
                     )}
                     {selectedTransfer.note && (
@@ -1749,9 +1749,9 @@ export default function EmployeeInventory() {
                       <TableBody>
                         {selectedTransfer.items.map((item, idx) => (
                           <TableRow key={idx}>
-                            <TableCell className="font-mono text-xs text-blue-600">{item.sku}</TableCell>
+                            <TableCell className="font-mono text-xs text-red-600">{item.sku}</TableCell>
                             <TableCell className="text-sm">{item.name}</TableCell>
-                            <TableCell className="text-center text-sm font-bold text-purple-600">{item.qty}</TableCell>
+                            <TableCell className="text-center text-sm font-bold text-red-600">{item.qty}</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
@@ -1768,14 +1768,14 @@ export default function EmployeeInventory() {
                         <Button variant="destructive" size="sm" onClick={() => handleUpdateTransferStatus(selectedTransfer.id, "rejected")}>
                           Từ chối
                         </Button>
-                        <Button className="bg-purple-600 hover:bg-purple-700 text-white" size="sm" onClick={() => openExportTransferForm(selectedTransfer)}>
+                        <Button className="bg-red-600 hover:bg-red-700 text-white" size="sm" onClick={() => openExportTransferForm(selectedTransfer)}>
                           <FileText className="h-4 w-4 mr-1" /> Tạo phiếu xuất kho điều chuyển
                         </Button>
                       </>
                     )}
                     {/* Destination employee can confirm receipt */}
                     {selectedTransfer.status === "in-transit" && selectedTransfer.toWarehouse === myWarehouse && (
-                      <Button className="bg-green-600 hover:bg-green-700 text-white" size="sm" onClick={() => handleUpdateTransferStatus(selectedTransfer.id, "completed")}>
+                      <Button className="bg-red-600 hover:bg-red-700 text-white" size="sm" onClick={() => handleUpdateTransferStatus(selectedTransfer.id, "completed")}>
                         <CheckCircle2 className="h-4 w-4 mr-1" /> Xác nhận đã nhận hàng
                       </Button>
                     )}
@@ -1792,17 +1792,17 @@ export default function EmployeeInventory() {
                 <>
                   <DialogHeader>
                     <DialogTitle className="font-serif flex items-center gap-2">
-                      <FileText className="h-5 w-5 text-purple-600" />
+                      <FileText className="h-5 w-5 text-red-600" />
                       Tạo phiếu xuất kho điều chuyển
                     </DialogTitle>
                   </DialogHeader>
                   <div className="space-y-4 max-h-[65vh] overflow-y-auto pr-1">
                     {/* Transfer info header */}
-                    <div className="p-3 bg-purple-50 rounded-lg border border-purple-200 space-y-2">
+                    <div className="p-3 bg-red-50 rounded-lg border border-red-200 space-y-2">
                       <div className="flex items-center gap-2 justify-center">
-                        <Badge variant="outline" className="text-sm border-orange-300 text-orange-700">{exportTransferTarget.fromWarehouse} (bạn)</Badge>
-                        <ArrowRight className="h-4 w-4 text-purple-600" />
-                        <Badge variant="outline" className="text-sm border-teal-300 text-teal-700">{exportTransferTarget.toWarehouse}</Badge>
+                        <Badge variant="outline" className="text-sm border-red-300 text-red-700">{exportTransferTarget.fromWarehouse} (bạn)</Badge>
+                        <ArrowRight className="h-4 w-4 text-red-600" />
+                        <Badge variant="outline" className="text-sm border-red-300 text-red-700">{exportTransferTarget.toWarehouse}</Badge>
                       </div>
                       <div className="flex items-center justify-center gap-2">
                         <Badge className={cn("text-[10px]", pickupMethodColor(exportTransferTarget.pickupMethod))}>
@@ -1811,7 +1811,7 @@ export default function EmployeeInventory() {
                           {exportTransferTarget.pickupMethod === "customer" && <Users className="h-3 w-3 mr-1" />}
                           {pickupMethodLabel(exportTransferTarget.pickupMethod)}
                         </Badge>
-                        <span className="text-xs text-purple-600 font-mono">{exportTransferTarget.id}</span>
+                        <span className="text-xs text-red-600 font-mono">{exportTransferTarget.id}</span>
                       </div>
                     </div>
 
@@ -1821,7 +1821,7 @@ export default function EmployeeInventory() {
                       <div><span className="text-muted-foreground">Ngày yêu cầu:</span> {exportTransferTarget.date}</div>
                       <div><span className="text-muted-foreground">Lý do:</span> {exportTransferTarget.reason}</div>
                       {exportTransferTarget.customerName && (
-                        <div><span className="text-muted-foreground">Khách hàng:</span> <strong className="text-blue-600">{exportTransferTarget.customerName}</strong> {exportTransferTarget.customerPhone && `— ${exportTransferTarget.customerPhone}`}</div>
+                        <div><span className="text-muted-foreground">Khách hàng:</span> <strong className="text-red-600">{exportTransferTarget.customerName}</strong> {exportTransferTarget.customerPhone && `— ${exportTransferTarget.customerPhone}`}</div>
                       )}
                     </div>
                     {exportTransferTarget.note && (
@@ -1848,11 +1848,11 @@ export default function EmployeeInventory() {
                             const exportQty = exportTransferQtys[item.sku] || 0
                             return (
                               <TableRow key={item.sku}>
-                                <TableCell className="font-mono text-xs text-blue-600">{item.sku}</TableCell>
+                                <TableCell className="font-mono text-xs text-red-600">{item.sku}</TableCell>
                                 <TableCell className="text-sm">{item.name}</TableCell>
-                                <TableCell className="text-center text-sm font-medium text-purple-600">{item.qty}</TableCell>
+                                <TableCell className="text-center text-sm font-medium text-red-600">{item.qty}</TableCell>
                                 <TableCell className="text-center text-sm">
-                                  <span className={cn(available < item.qty ? "text-red-600 font-bold" : "text-green-600")}>{available}</span>
+                                  <span className={cn(available < item.qty ? "text-red-600 font-bold" : "text-red-600")}>{available}</span>
                                 </TableCell>
                                 <TableCell className="text-center">
                                   <Input
@@ -1865,7 +1865,7 @@ export default function EmployeeInventory() {
                                       const val = parseInt(e.target.value) || 0
                                       setExportTransferQtys(prev => ({ ...prev, [item.sku]: val }))
                                     }}
-                                    className={cn("h-8 text-xs text-center w-24 mx-auto [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none", exportQty > available ? "border-red-400 bg-red-50" : exportQty === 0 ? "border-amber-300 bg-amber-50/50" : "border-green-400 bg-green-50/50")}
+                                    className={cn("h-8 text-xs text-center w-24 mx-auto [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none", exportQty > available ? "border-red-400 bg-red-50" : exportQty === 0 ? "border-red-300 bg-red-50/50" : "border-red-400 bg-red-50/50")}
                                   />
                                 </TableCell>
                               </TableRow>
@@ -1883,7 +1883,7 @@ export default function EmployeeInventory() {
                       </div>
                       <div>
                         <Label className="text-sm">Mã phiếu xuất</Label>
-                        <div className="flex items-center gap-2 px-3 py-2 mt-1 bg-muted/50 rounded-md border text-sm font-mono text-purple-600">
+                        <div className="flex items-center gap-2 px-3 py-2 mt-1 bg-muted/50 rounded-md border text-sm font-mono text-red-600">
                           XKDC-{exportTransferTarget.id}
                         </div>
                       </div>
@@ -1896,27 +1896,27 @@ export default function EmployeeInventory() {
 
                     {/* Warning if qty differs from requested */}
                     {exportTransferTarget.items.some(item => (exportTransferQtys[item.sku] || 0) !== item.qty) && (
-                      <div className="flex items-start gap-2 p-2 bg-amber-50 rounded-lg border border-amber-200">
-                        <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                        <p className="text-xs text-amber-700">Số lượng xuất khác với số lượng yêu cầu. Kho nhận sẽ nhận đúng số lượng bạn xuất.</p>
+                      <div className="flex items-start gap-2 p-2 bg-red-50 rounded-lg border border-red-200">
+                        <AlertTriangle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+                        <p className="text-xs text-red-700">Số lượng xuất khác với số lượng yêu cầu. Kho nhận sẽ nhận đúng số lượng bạn xuất.</p>
                       </div>
                     )}
 
                     {/* Detailed summary */}
-                    <div className="p-4 bg-green-50 rounded-lg border border-green-200 space-y-3">
-                      <p className="text-sm font-semibold text-green-800 flex items-center gap-1.5"><ClipboardCheck className="h-4 w-4" /> Tóm tắt phiếu xuất kho điều chuyển</p>
+                    <div className="p-4 bg-red-50 rounded-lg border border-red-200 space-y-3">
+                      <p className="text-sm font-semibold text-red-800 flex items-center gap-1.5"><ClipboardCheck className="h-4 w-4" /> Tóm tắt phiếu xuất kho điều chuyển</p>
                       <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
-                        <div className="flex justify-between"><span className="text-muted-foreground">Mã phiếu xuất:</span> <strong className="font-mono text-purple-600">XKDC-{exportTransferTarget.id}</strong></div>
+                        <div className="flex justify-between"><span className="text-muted-foreground">Mã phiếu xuất:</span> <strong className="font-mono text-red-600">XKDC-{exportTransferTarget.id}</strong></div>
                         <div className="flex justify-between"><span className="text-muted-foreground">Ngày xuất:</span> <strong>{exportTransferDate}</strong></div>
-                        <div className="flex justify-between"><span className="text-muted-foreground">Kho xuất:</span> <strong className="text-orange-700">{exportTransferTarget.fromWarehouse}</strong></div>
-                        <div className="flex justify-between"><span className="text-muted-foreground">Kho nhận:</span> <strong className="text-teal-700">{exportTransferTarget.toWarehouse}</strong></div>
+                        <div className="flex justify-between"><span className="text-muted-foreground">Kho xuất:</span> <strong className="text-red-700">{exportTransferTarget.fromWarehouse}</strong></div>
+                        <div className="flex justify-between"><span className="text-muted-foreground">Kho nhận:</span> <strong className="text-red-700">{exportTransferTarget.toWarehouse}</strong></div>
                         <div className="flex justify-between"><span className="text-muted-foreground">Hình thức:</span> <strong>{pickupMethodLabel(exportTransferTarget.pickupMethod)}</strong></div>
                         <div className="flex justify-between"><span className="text-muted-foreground">Người yêu cầu:</span> <strong>{exportTransferTarget.createdBy}</strong></div>
                         {exportTransferTarget.customerName && (
-                          <div className="flex justify-between col-span-2"><span className="text-muted-foreground">Khách hàng:</span> <strong className="text-blue-600">{exportTransferTarget.customerName} {exportTransferTarget.customerPhone && `— ${exportTransferTarget.customerPhone}`}</strong></div>
+                          <div className="flex justify-between col-span-2"><span className="text-muted-foreground">Khách hàng:</span> <strong className="text-red-600">{exportTransferTarget.customerName} {exportTransferTarget.customerPhone && `— ${exportTransferTarget.customerPhone}`}</strong></div>
                         )}
                       </div>
-                      <div className="border-t border-green-200 pt-2">
+                      <div className="border-t border-red-200 pt-2">
                         <table className="w-full text-xs">
                           <thead>
                             <tr className="text-muted-foreground">
@@ -1931,11 +1931,11 @@ export default function EmployeeInventory() {
                               const exportQty = exportTransferQtys[item.sku] || 0
                               const diff = exportQty - item.qty
                               return (
-                                <tr key={item.sku} className="border-t border-green-100">
+                                <tr key={item.sku} className="border-t border-red-100">
                                   <td className="py-1"><span className="font-medium">{item.name}</span> <span className="text-muted-foreground">({item.sku})</span></td>
-                                  <td className="text-center text-purple-600 font-medium">{item.qty}</td>
+                                  <td className="text-center text-red-600 font-medium">{item.qty}</td>
                                   <td className="text-center font-bold">{exportQty > 0 ? exportQty : <span className="text-red-500">—</span>}</td>
-                                  <td className={cn("text-center font-medium", diff === 0 ? "text-green-600" : diff < 0 ? "text-amber-600" : "text-blue-600")}>
+                                  <td className={cn("text-center font-medium", diff === 0 ? "text-red-600" : diff < 0 ? "text-red-600" : "text-red-600")}>
                                     {exportQty > 0 ? (diff === 0 ? "✓" : diff > 0 ? `+${diff}` : diff) : "—"}
                                   </td>
                                 </tr>
@@ -1943,7 +1943,7 @@ export default function EmployeeInventory() {
                             })}
                           </tbody>
                           <tfoot>
-                            <tr className="border-t border-green-300 font-semibold text-green-800">
+                            <tr className="border-t border-red-300 font-semibold text-red-800">
                               <td className="pt-1.5">Tổng cộng</td>
                               <td className="text-center pt-1.5">{exportTransferTarget.items.reduce((s, i) => s + i.qty, 0)}</td>
                               <td className="text-center pt-1.5">{Object.values(exportTransferQtys).reduce((s, q) => s + q, 0)}</td>
@@ -1958,7 +1958,7 @@ export default function EmployeeInventory() {
                         </table>
                       </div>
                       {exportTransferNote && (
-                        <div className="border-t border-green-200 pt-2 text-xs">
+                        <div className="border-t border-red-200 pt-2 text-xs">
                           <span className="text-muted-foreground">Ghi chú:</span> <span className="italic">{exportTransferNote}</span>
                         </div>
                       )}
@@ -1968,7 +1968,7 @@ export default function EmployeeInventory() {
                   <DialogFooter className="gap-2">
                     <Button variant="outline" onClick={() => { setExportTransferOpen(false); setExportTransferTarget(null) }}>Huỷ</Button>
                     <Button
-                      className="bg-purple-600 hover:bg-purple-700 text-white"
+                      className="bg-red-600 hover:bg-red-700 text-white"
                       disabled={
                         exportTransferTarget.items.some(item => {
                           const inv = inventory.find(i => i.sku === item.sku && i.warehouse === exportTransferTarget.fromWarehouse)
@@ -2020,20 +2020,20 @@ export default function EmployeeInventory() {
               {filteredSlips.map(slip => (
                 <Card key={slip.id} className={cn(
                   "hover:shadow-md transition-all",
-                  slip.status === "pending" && "border-amber-200 bg-amber-50/30"
+                  slip.status === "pending" && "border-red-200 bg-red-50/30"
                 )}>
                   <CardContent className="p-4">
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1">
-                          <span className="font-mono text-sm font-bold text-blue-600">{formatWarehouseSlipReference(slip)}</span>
+                          <span className="font-mono text-sm font-bold text-red-600">{formatWarehouseSlipReference(slip)}</span>
                           <Badge className={cn("text-[10px]",
-                            slip.type === "import" ? "bg-green-100 text-green-700" : "bg-orange-100 text-orange-700"
+                            slip.type === "import" ? "bg-red-100 text-red-700" : "bg-red-100 text-red-700"
                           )}>
                             {slip.type === "import" ? "Nhập kho" : "Xuất kho"}
                           </Badge>
                           <Badge className={cn("text-[10px]",
-                            slip.status === "pending" ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700"
+                            slip.status === "pending" ? "bg-red-100 text-red-700" : "bg-red-100 text-red-700"
                           )}>
                             {slip.status === "pending" ? "Chờ xử lý" : "Đã xử lý"}
                           </Badge>
@@ -2054,7 +2054,7 @@ export default function EmployeeInventory() {
                           ))}
                         </div>
                         {slip.status === "processed" && slip.processedAt && (
-                          <p className="text-xs text-emerald-600 mt-2">
+                          <p className="text-xs text-red-600 mt-2">
                             Đã xử lý lúc {new Date(slip.processedAt).toLocaleString("vi-VN")} bởi {slip.processedBy}
                           </p>
                         )}
@@ -2067,7 +2067,7 @@ export default function EmployeeInventory() {
                           <Eye className="h-4 w-4 mr-1" /> Chi tiết
                         </Button>
                         {slip.status === "pending" && (
-                          <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => handleRedirectSlipToTab(slip)}>
+                          <Button size="sm" className="bg-red-600 hover:bg-red-700 text-white" onClick={() => handleRedirectSlipToTab(slip)}>
                             <ClipboardCheck className="h-4 w-4 mr-1" /> Xử lý
                           </Button>
                         )}
@@ -2092,8 +2092,8 @@ export default function EmployeeInventory() {
                   </DialogHeader>
                   <div className="space-y-4">
                     <div className="grid grid-cols-2 gap-3 text-sm">
-                      <div><span className="text-muted-foreground">Loại:</span> <Badge className={cn("ml-1 text-[10px]", selectedSlip.type === "import" ? "bg-green-100 text-green-700" : "bg-orange-100 text-orange-700")}>{selectedSlip.type === "import" ? "Nhập kho" : "Xuất kho"}</Badge></div>
-                      <div><span className="text-muted-foreground">Trạng thái:</span> <Badge className={cn("ml-1 text-[10px]", selectedSlip.status === "pending" ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700")}>{selectedSlip.status === "pending" ? "Chờ xử lý" : "Đã xử lý"}</Badge></div>
+                      <div><span className="text-muted-foreground">Loại:</span> <Badge className={cn("ml-1 text-[10px]", selectedSlip.type === "import" ? "bg-red-100 text-red-700" : "bg-red-100 text-red-700")}>{selectedSlip.type === "import" ? "Nhập kho" : "Xuất kho"}</Badge></div>
+                      <div><span className="text-muted-foreground">Trạng thái:</span> <Badge className={cn("ml-1 text-[10px]", selectedSlip.status === "pending" ? "bg-red-100 text-red-700" : "bg-red-100 text-red-700")}>{selectedSlip.status === "pending" ? "Chờ xử lý" : "Đã xử lý"}</Badge></div>
                       <div><span className="text-muted-foreground">Ngày tạo:</span> {selectedSlip.date}</div>
                       <div><span className="text-muted-foreground">Kho:</span> {selectedSlip.warehouse}</div>
                       {selectedSlip.supplier && <div><span className="text-muted-foreground">NCC:</span> {selectedSlip.supplier}</div>}
@@ -2117,7 +2117,7 @@ export default function EmployeeInventory() {
                       <TableBody>
                         {selectedSlip.items.map((item, idx) => (
                           <TableRow key={idx}>
-                            <TableCell className="font-mono text-xs text-blue-600">{item.sku}</TableCell>
+                            <TableCell className="font-mono text-xs text-red-600">{item.sku}</TableCell>
                             <TableCell className="text-sm">{item.name}</TableCell>
                             <TableCell className="text-center text-sm font-medium">{item.qty}</TableCell>
                             <TableCell className="text-right text-sm">{formatVND(item.unitCost)}</TableCell>
@@ -2128,12 +2128,12 @@ export default function EmployeeInventory() {
                     </Table>
                     <div className="flex justify-between items-center bg-muted/50 px-4 py-2 rounded-lg">
                       <span className="text-sm font-medium">Tổng giá trị phiếu</span>
-                      <span className="font-serif text-lg font-bold text-blue-600">
+                      <span className="font-serif text-lg font-bold text-red-600">
                         {formatVND(selectedSlip.items.reduce((s, i) => s + i.qty * i.unitCost, 0))}
                       </span>
                     </div>
                     {selectedSlip.status === "processed" && selectedSlip.processedAt && (
-                      <p className="text-xs text-emerald-600">Đã xử lý lúc {new Date(selectedSlip.processedAt).toLocaleString("vi-VN")} bởi {selectedSlip.processedBy}</p>
+                      <p className="text-xs text-red-600">Đã xử lý lúc {new Date(selectedSlip.processedAt).toLocaleString("vi-VN")} bởi {selectedSlip.processedBy}</p>
                     )}
                   </div>
                   <DialogFooter>
@@ -2144,7 +2144,7 @@ export default function EmployeeInventory() {
                       <Printer className="h-4 w-4 mr-1" /> In phieu
                     </Button>
                     {selectedSlip.status === "pending" && (
-                      <Button className="bg-green-600 hover:bg-green-700 text-white" onClick={() => handleRedirectSlipToTab(selectedSlip)}>
+                      <Button className="bg-red-600 hover:bg-red-700 text-white" onClick={() => handleRedirectSlipToTab(selectedSlip)}>
                         <ClipboardCheck className="h-4 w-4 mr-1" /> {selectedSlip.type === "import" ? "Chuyển sang nhập kho" : "Chuyển sang xuất kho"}
                       </Button>
                     )}
@@ -2186,10 +2186,10 @@ export default function EmployeeInventory() {
                         <TableCell className="font-mono text-xs">{formatInventoryTransactionReference(tx)}</TableCell>
                         <TableCell>
                           <Badge variant="secondary" className={cn("text-xs",
-                            tx.type === "import" ? "bg-green-100 text-green-700" :
-                            tx.type === "export" ? "bg-orange-100 text-orange-700" :
-                            tx.type === "transfer-out" ? "bg-purple-100 text-purple-700" :
-                            "bg-teal-100 text-teal-700"
+                            tx.type === "import" ? "bg-red-100 text-red-700" :
+                            tx.type === "export" ? "bg-red-100 text-red-700" :
+                            tx.type === "transfer-out" ? "bg-red-100 text-red-700" :
+                            "bg-red-100 text-red-700"
                           )}>
                             {tx.type === "import" ? "Nhập kho" :
                              tx.type === "export" ? "Xuất bán hàng" :
@@ -2203,7 +2203,7 @@ export default function EmployeeInventory() {
                           <p className="text-xs text-muted-foreground">{tx.sku}</p>
                         </TableCell>
                         <TableCell className={cn("text-center text-sm font-medium",
-                          (tx.type === "import" || tx.type === "transfer-in") ? "text-green-600" : "text-orange-600"
+                          (tx.type === "import" || tx.type === "transfer-in") ? "text-red-600" : "text-red-600"
                         )}>
                           {(tx.type === "import" || tx.type === "transfer-in") ? "+" : "-"}{tx.qty}
                         </TableCell>

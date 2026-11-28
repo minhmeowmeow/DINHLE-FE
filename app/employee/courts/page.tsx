@@ -18,7 +18,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useAuth } from "@/lib/auth-context"
 import { bookingApi, branchApi, courtApi, type ApiCourt } from "@/lib/api"
-import { cn, formatDateLabel, formatSlotRange, formatVND, generateTimeSlots, getWeekDays, isSlotPast } from "@/lib/utils"
+import { calendarDateFromKey, calendarDateKey, cn, formatDateLabel, formatSlotRange, formatVND, generateTimeSlots, getWeekDays, isSlotPast } from "@/lib/utils"
+import { useBusinessDate } from "@/hooks/use-live-refresh"
 import {
   AlertTriangle,
   Building2,
@@ -56,9 +57,9 @@ type CancelTarget = CourtSlotBooking & {
 
 function CourtTypeBadge({ type }: { type: string }) {
   const map: Record<string, { label: string; cls: string }> = {
-    premium: { label: "Premium", cls: "bg-amber-100 text-amber-700 border-amber-200" },
-    vip: { label: "VIP", cls: "bg-purple-100 text-purple-700 border-purple-200" },
-    standard: { label: "Standard", cls: "bg-blue-100 text-blue-700 border-blue-200" },
+    premium: { label: "Premium", cls: "bg-red-100 text-red-700 border-red-200" },
+    vip: { label: "VIP", cls: "bg-red-100 text-red-700 border-red-200" },
+    standard: { label: "Standard", cls: "bg-red-100 text-red-700 border-red-200" },
   }
   const value = map[type] || map.standard
   return (
@@ -151,8 +152,8 @@ export default function EmployeeCourtsPage() {
   }, [branchesList])
 
   const employeeBranch = useMemo(
-    () => warehouseToBranchName(user?.warehouse),
-    [user?.warehouse, warehouseToBranchName],
+    () => branchesList.find((branch) => branch.id === user?.branchId)?.name ?? warehouseToBranchName(user?.warehouse),
+    [branchesList, user?.branchId, user?.warehouse, warehouseToBranchName],
   )
 
   const branchCourts = useMemo(() => {
@@ -177,12 +178,13 @@ export default function EmployeeCourtsPage() {
 
   const selectedCourt = courtsData.find((court) => court.id === selectedCourtId) || null
   const timeSlots = useMemo(() => generateTimeSlots(), [])
+  const today = useBusinessDate()
 
   const startDate = useMemo(() => {
-    const value = new Date()
+    const value = calendarDateFromKey(today)
     value.setDate(value.getDate() + weekOffset * 7)
     return value
-  }, [weekOffset])
+  }, [today, weekOffset])
 
   const weekDays = useMemo(() => getWeekDays(startDate), [startDate])
   const weekKey = weekDays.map((day) => day.label).join(",")
@@ -212,10 +214,8 @@ export default function EmployeeCourtsPage() {
       return
     }
 
-    const parts = dateLabel.split("/")
-    const day = Number(parts[0])
-    const month = Number(parts[1])
-    const slotDate = new Date(new Date().getFullYear(), month - 1, day)
+    const slotDate = weekDays.find((day) => day.label === dateLabel)?.date
+    if (!slotDate) return
 
     if (isSlotPast(slotDate, time)) {
       toast.error("Không thể thao tác với khung giờ đã qua.")
@@ -223,9 +223,7 @@ export default function EmployeeCourtsPage() {
     }
 
     try {
-      const bookingDate = parts.length >= 2
-        ? `${slotDate.getFullYear()}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`
-        : new Date().toISOString().split("T")[0]
+      const bookingDate = calendarDateKey(slotDate)
 
       const created = await bookingApi.create({
         court_id: courtId,
@@ -260,7 +258,7 @@ export default function EmployeeCourtsPage() {
     } catch (error: any) {
       toast.error(error?.message || "Không thể thao tác với ô này.")
     }
-  }, [employeeAction, selectedCourt, user?.email, user?.fullName, user?.phone])
+  }, [employeeAction, selectedCourt, user?.email, user?.fullName, user?.phone, weekDays])
 
   const openCancelDialog = useCallback((booking: CourtSlotBooking, dayName: string) => {
     setCancelTarget({ ...booking, dayName })
@@ -334,20 +332,20 @@ export default function EmployeeCourtsPage() {
           <div>
             <h1 className="font-serif text-2xl font-extrabold">Quản lý sân</h1>
             <p className="text-sm text-muted-foreground">
-              Chi nhánh: <strong>{employeeBranch.replace("BadmintonHub ", "")}</strong> - Xem lịch đặt và quản lý slot
+              Chi nhánh: <strong>{employeeBranch.replace(/^(?:BadmintonHub|ĐĨNH LÊ BADMINTON)\s+/, "")}</strong> - Xem lịch đặt và quản lý slot
             </p>
           </div>
-          <Badge variant="outline" className="gap-1.5 border-blue-200 bg-blue-50 px-3 py-1.5 text-xs text-blue-700">
+          <Badge variant="outline" className="gap-1.5 border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700">
             <Building2 className="h-3.5 w-3.5" />
-            {employeeBranch.replace("BadmintonHub ", "")}
+            {employeeBranch.replace(/^(?:BadmintonHub|ĐĨNH LÊ BADMINTON)\s+/, "")}
           </Badge>
         </div>
 
         <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
           {[
             { title: "Tổng số sân", value: totalCourts.toString(), icon: <Building2 className="h-5 w-5" />, color: "bg-primary/10 text-primary" },
-            { title: "Đang hoạt động", value: availableCourts.toString(), icon: <CheckCircle2 className="h-5 w-5" />, color: "bg-green-100 text-green-600" },
-            { title: "Premium / VIP", value: premiumVip.toString(), icon: <Star className="h-5 w-5" />, color: "bg-amber-100 text-amber-600" },
+            { title: "Đang hoạt động", value: availableCourts.toString(), icon: <CheckCircle2 className="h-5 w-5" />, color: "bg-red-100 text-red-600" },
+            { title: "Premium / VIP", value: premiumVip.toString(), icon: <Star className="h-5 w-5" />, color: "bg-red-100 text-red-600" },
             { title: "Giá TB / giờ", value: formatVND(avgPrice), icon: <DollarSign className="h-5 w-5" />, color: "bg-secondary/10 text-secondary" },
           ].map((card) => (
             <Card key={card.title} className="transition-all hover:-translate-y-0.5">
@@ -405,7 +403,7 @@ export default function EmployeeCourtsPage() {
                     className={cn(
                       "inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium",
                       selectedCourt.available
-                        ? "border-green-200 bg-green-50 text-green-700"
+                        ? "border-red-200 bg-red-50 text-red-700"
                         : "border-red-200 bg-red-50 text-red-700",
                     )}
                   >
@@ -431,9 +429,9 @@ export default function EmployeeCourtsPage() {
               <span className="text-lg font-semibold">{selectedCourt.name}</span>
               <CourtTypeBadge type={selectedCourt.type} />
               {selectedCourt.indoor ? (
-                <Badge variant="outline" className="border-sky-200 bg-sky-50 text-[10px] text-sky-600">Indoor</Badge>
+                <Badge variant="outline" className="border-red-200 bg-red-50 text-[10px] text-red-600">Indoor</Badge>
               ) : (
-                <Badge variant="outline" className="border-orange-200 bg-orange-50 text-[10px] text-orange-600">Outdoor</Badge>
+                <Badge variant="outline" className="border-red-200 bg-red-50 text-[10px] text-red-600">Outdoor</Badge>
               )}
             </div>
             <span className="flex items-center gap-1 text-muted-foreground">
@@ -444,7 +442,7 @@ export default function EmployeeCourtsPage() {
             </span>
             <span className="font-semibold text-primary">{formatVND(selectedCourt.price)}/h</span>
             <span className="flex items-center gap-1 text-muted-foreground">
-              <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" /> {selectedCourt.rating} ({selectedCourt.reviews})
+              <Star className="h-3.5 w-3.5 fill-red-500 text-red-500" /> {selectedCourt.rating} ({selectedCourt.reviews})
             </span>
           </div>
         )}
@@ -454,13 +452,13 @@ export default function EmployeeCourtsPage() {
             <Badge variant="outline" className="gap-1.5 bg-muted/50 px-2.5 py-1 text-xs">
               <CalendarDays className="h-3.5 w-3.5" /> Tổng slot: <strong>{slotStats.total}</strong>
             </Badge>
-            <Badge variant="outline" className="gap-1.5 border-green-200 bg-green-50 px-2.5 py-1 text-xs text-green-700">
+            <Badge variant="outline" className="gap-1.5 border-red-200 bg-red-50 px-2.5 py-1 text-xs text-red-700">
               <Check className="h-3.5 w-3.5" /> Trống: <strong>{slotStats.available}</strong>
             </Badge>
             <Badge variant="outline" className="gap-1.5 border-red-200 bg-red-50 px-2.5 py-1 text-xs text-red-700">
               <Lock className="h-3.5 w-3.5" /> Đã đặt: <strong>{slotStats.booked}</strong>
             </Badge>
-            <Badge variant="outline" className="gap-1.5 border-amber-200 bg-amber-50 px-2.5 py-1 text-xs text-amber-700">
+            <Badge variant="outline" className="gap-1.5 border-red-200 bg-red-50 px-2.5 py-1 text-xs text-red-700">
               <Users className="h-3.5 w-3.5" /> Giữ chỗ: <strong>{slotStats.hold}</strong>
             </Badge>
             <span className="ml-auto self-center text-xs text-muted-foreground">
@@ -496,9 +494,9 @@ export default function EmployeeCourtsPage() {
               </div>
 
               <div className="mt-2 flex flex-wrap items-center gap-4">
-                <span className="flex items-center gap-1.5 text-xs"><span className="h-3 w-3 rounded bg-court-available" /> Trống</span>
-                <span className="flex items-center gap-1.5 text-xs"><span className="h-3 w-3 rounded bg-court-booked" /> Đã đặt</span>
-                <span className="flex items-center gap-1.5 text-xs"><span className="h-3 w-3 rounded bg-court-hold" /> Giữ chỗ</span>
+                <span className="flex items-center gap-1.5 text-xs"><span className="h-3.5 w-3.5 rounded bg-court-available border border-zinc-900/35" /> Trống</span>
+                <span className="flex items-center gap-1.5 text-xs"><span className="h-3.5 w-3.5 rounded bg-court-booked border border-red-400" /> Đã đặt</span>
+                <span className="flex items-center gap-1.5 text-xs"><span className="h-3.5 w-3.5 rounded bg-court-hold border border-amber-400" /> Giữ chỗ</span>
                 <span className="ml-2 flex items-center gap-2 border-l pl-4">
                   <span className="text-xs text-muted-foreground">Click ô trống:</span>
                   <Select value={employeeAction} onValueChange={(value: "booked" | "hold") => setEmployeeAction(value)}>
@@ -552,10 +550,10 @@ export default function EmployeeCourtsPage() {
                               openCancelDialog(bookingEntry, day.dayName)
                             }}
                             className={cn(
-                              "flex h-8 w-full cursor-pointer items-center justify-center rounded-[4px] text-[10px] font-medium transition-colors select-none",
-                              status === "available" && "bg-court-available text-green-700 hover:bg-green-200",
-                              status === "booked" && "bg-court-booked text-red-600 hover:bg-red-200",
-                              status === "hold" && "bg-court-hold text-amber-700 hover:bg-amber-200",
+                              "flex h-8 w-full cursor-pointer items-center justify-center rounded-[4px] border text-[10px] font-semibold transition-colors select-none",
+                              status === "available" && "bg-court-available border-zinc-900/25 text-foreground hover:bg-red-50 hover:border-primary/60",
+                              status === "booked" && "bg-court-booked border-red-300 text-red-800 hover:bg-red-300",
+                              status === "hold" && "bg-court-hold border-amber-400 text-amber-900 hover:bg-amber-300",
                             )}
                           >
                             {status === "booked" ? "Đã đặt" : status === "hold" ? "Giữ chỗ" : ""}

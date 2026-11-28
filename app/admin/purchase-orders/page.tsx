@@ -275,7 +275,7 @@ function PODetailSheet({ po, suppliers, onUpdateStatus }: { po: PurchaseOrder; s
             </>
           )}
           {po.status === "confirmed" && (
-            <Button className="flex-1 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => onUpdateStatus(po.id, "shipping")}>
+            <Button className="flex-1 bg-red-600 hover:bg-red-700 text-white" onClick={() => onUpdateStatus(po.id, "shipping")}>
               <Truck className="h-4 w-4 mr-1" /> Đánh dấu vận chuyển
             </Button>
           )}
@@ -287,7 +287,7 @@ function PODetailSheet({ po, suppliers, onUpdateStatus }: { po: PurchaseOrder; s
                 <span className="text-sm font-medium">{po.warehouse}</span>
               </div>
               {poImportSlip ? (
-                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 space-y-2">
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 space-y-2">
                   <div>
                     Đã tạo phiếu nhập kho <span className="font-mono font-semibold">{poImportSlip.id}</span>. Chờ kho xác nhận nhập.
                   </div>
@@ -304,7 +304,7 @@ function PODetailSheet({ po, suppliers, onUpdateStatus }: { po: PurchaseOrder; s
             </div>
           )}
           {po.status === "received" && (
-            <div className="flex items-center gap-2 text-sm text-green-600 w-full justify-center py-2">
+            <div className="flex items-center gap-2 text-sm text-red-600 w-full justify-center py-2">
               <CheckCircle2 className="h-4 w-4" /> Đã nhận hàng và nhập kho
             </div>
           )}
@@ -671,8 +671,8 @@ export default function AdminPurchaseOrders() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
         {[
           { title: "Tổng PO", value: purchaseOrders.length.toString(), icon: <FileText className="h-5 w-5" />, color: "bg-primary/10 text-primary" },
-          { title: "Đã gửi NCC", value: purchaseOrders.filter(p => p.status === "sent").length.toString(), icon: <Clock className="h-5 w-5" />, color: "bg-amber-100 text-amber-600" },
-          { title: "Đang vận chuyển", value: purchaseOrders.filter(p => p.status === "shipping").length.toString(), icon: <Truck className="h-5 w-5" />, color: "bg-blue-100 text-blue-600" },
+          { title: "Đã gửi NCC", value: purchaseOrders.filter(p => p.status === "sent").length.toString(), icon: <Clock className="h-5 w-5" />, color: "bg-red-100 text-red-600" },
+          { title: "Đang vận chuyển", value: purchaseOrders.filter(p => p.status === "shipping").length.toString(), icon: <Truck className="h-5 w-5" />, color: "bg-red-100 text-red-600" },
           { title: "Tổng giá trị", value: formatVND(purchaseOrders.reduce((s, p) => s + p.totalValue, 0)), icon: <Package className="h-5 w-5" />, color: "bg-secondary/10 text-secondary" },
         ].map((card, i) => (
           <Card key={i} className="hover:-translate-y-0.5 transition-all">

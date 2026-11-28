@@ -604,32 +604,32 @@ export function Racket3DViewer({ productName, brandName, maxTensionLimit = 28 }:
   }
 
   return (
-    <div className="flex flex-col h-full bg-white text-slate-800 rounded-2xl overflow-hidden border border-slate-200 shadow-lg relative">
+    <div className="flex flex-col h-full bg-white text-zinc-800 rounded-2xl overflow-hidden border border-border shadow-lg relative">
       
       {/* 3D Viewport */}
       <div className="flex-1 relative min-h-[280px] cursor-grab active:cursor-grabbing">
         
         {/* Canvas container */}
-        <div ref={containerRef} className="w-full h-full absolute inset-0 bg-gradient-to-br from-slate-50 to-white" />
+        <div ref={containerRef} className="w-full h-full absolute inset-0 bg-gradient-to-br from-zinc-50 to-white" />
 
         {/* Floating 3D specifications labels */}
         {showSpecs && (
           <>
             <div
               ref={widthLabelRef}
-              className="absolute bg-slate-900/90 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-sm border border-slate-700 pointer-events-none whitespace-nowrap z-20 flex items-center gap-1 -translate-x-1/2 -translate-y-1/2"
+              className="absolute bg-zinc-900/90 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-sm border border-zinc-700 pointer-events-none whitespace-nowrap z-20 flex items-center gap-1 -translate-x-1/2 -translate-y-1/2"
             >
               <span>↔️ Rộng: 220 mm</span>
             </div>
             <div
               ref={heightLabelRef}
-              className="absolute bg-slate-900/90 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-sm border border-slate-700 pointer-events-none whitespace-nowrap z-20 flex items-center gap-1 -translate-x-1/2 -translate-y-1/2"
+              className="absolute bg-zinc-900/90 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-sm border border-zinc-700 pointer-events-none whitespace-nowrap z-20 flex items-center gap-1 -translate-x-1/2 -translate-y-1/2"
             >
               <span>↕️ Dài khung: 250 mm</span>
             </div>
             <div
               ref={totalLabelRef}
-              className="absolute bg-slate-900/90 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-sm border border-slate-700 pointer-events-none whitespace-nowrap z-20 flex items-center gap-1 -translate-x-1/2 -translate-y-1/2"
+              className="absolute bg-zinc-900/90 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-sm border border-zinc-700 pointer-events-none whitespace-nowrap z-20 flex items-center gap-1 -translate-x-1/2 -translate-y-1/2"
             >
               <span>📏 Chiều dài: 675 mm</span>
             </div>
@@ -647,7 +647,7 @@ export function Racket3DViewer({ productName, brandName, maxTensionLimit = 28 }:
               Chế độ 3D Review
             </Badge>
           )}
-          <div className="text-[10px] text-slate-600 bg-white/80 backdrop-blur-sm px-2 py-0.5 rounded border border-slate-200">
+          <div className="text-[10px] text-zinc-600 bg-white/80 backdrop-blur-sm px-2 py-0.5 rounded border border-border">
             {isBroken ? "Giảm sức căng đan cước để phục hồi" : "Dùng chuột/vuốt để xoay • Cuộn để phóng to"}
           </div>
         </div>
@@ -659,8 +659,8 @@ export function Racket3DViewer({ productName, brandName, maxTensionLimit = 28 }:
             onClick={() => setShowSpecs(!showSpecs)}
             title="Hiển thị thông số"
             className={showSpecs 
-              ? "bg-[#0ea5e9] text-white hover:bg-[#0ea5e9]/90" 
-              : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200 shadow-sm"}
+              ? "bg-primary text-white hover:bg-primary/90"
+              : "bg-white text-zinc-700 hover:bg-muted border border-border shadow-sm"}
           >
             <Ruler className="h-4 w-4" />
           </Button>
@@ -671,27 +671,27 @@ export function Racket3DViewer({ productName, brandName, maxTensionLimit = 28 }:
             title="Tự động xoay"
             className={autoRotate 
               ? "bg-primary text-white hover:bg-primary/90" 
-              : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200 shadow-sm"}
+              : "bg-white text-zinc-700 hover:bg-muted border border-border shadow-sm"}
           >
             <RotateCw className="h-4 w-4" />
           </Button>
         </div>
 
         {/* Floating customization info */}
-        <div className="absolute bottom-4 left-4 z-10 bg-white/95 border border-slate-200 rounded-xl p-3 backdrop-blur-sm max-w-[200px] text-xs shadow-sm">
-          <p className="font-bold text-slate-700 mb-1 flex items-center gap-1">
+        <div className="absolute bottom-4 left-4 z-10 bg-white/95 border border-border rounded-xl p-3 backdrop-blur-sm max-w-[200px] text-xs shadow-sm">
+          <p className="font-bold text-zinc-700 mb-1 flex items-center gap-1">
             <Hammer className="h-3.5 w-3.5 text-primary" /> Thông số căng lưới:
           </p>
-          <div className="space-y-1 text-slate-500">
-            <p>Màu lưới: <strong className="text-slate-800">{stringColors.find(c => c.value === stringColor)?.name}</strong></p>
-            <p>Màu cuốn cán: <strong className="text-slate-800">{gripColors.find(c => c.value === gripColor)?.name}</strong></p>
+          <div className="space-y-1 text-zinc-500">
+            <p>Màu lưới: <strong className="text-zinc-800">{stringColors.find(c => c.value === stringColor)?.name}</strong></p>
+            <p>Màu cuốn cán: <strong className="text-zinc-800">{gripColors.find(c => c.value === gripColor)?.name}</strong></p>
             <p>Sức căng: <strong className={cn(isBroken ? "text-red-600 font-bold" : "text-primary")}>{tension} lbs</strong></p>
           </div>
         </div>
       </div>
 
       {/* Control panel at bottom - Compact Design */}
-      <div className="bg-slate-50/80 border-t border-slate-200 p-3 space-y-3">
+      <div className="bg-muted/80 border-t border-border p-3 space-y-3">
         
         {/* Colors Row */}
         <div className="grid grid-cols-2 gap-4">
@@ -699,8 +699,8 @@ export function Racket3DViewer({ productName, brandName, maxTensionLimit = 28 }:
           {/* 1. String Color Swatches */}
           <div className="space-y-1.5">
             <div className="flex justify-between items-center">
-              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Màu cước đan</label>
-              <span className="text-[10px] font-bold text-slate-700">{stringColors.find(c => c.value === stringColor)?.name}</span>
+              <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">Màu cước đan</label>
+              <span className="text-[10px] font-bold text-zinc-700">{stringColors.find(c => c.value === stringColor)?.name}</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {stringColors.map(c => (
@@ -713,13 +713,13 @@ export function Racket3DViewer({ productName, brandName, maxTensionLimit = 28 }:
                     "h-6 w-6 rounded-full border transition-all hover:scale-110 active:scale-95 cursor-pointer relative",
                     stringColor === c.value
                       ? "border-primary ring-2 ring-primary/30 scale-105"
-                      : "border-slate-300 hover:border-slate-400"
+                      : "border-zinc-300 hover:border-zinc-400"
                   )}
                 >
                   {stringColor === c.value && (
                     <span className={cn(
                       "absolute inset-0 m-auto h-1.5 w-1.5 rounded-full",
-                      c.value === "white" || c.value === "yellow" ? "bg-slate-800" : "bg-white"
+                      c.value === "white" || c.value === "yellow" ? "bg-zinc-800" : "bg-white"
                     )} />
                   )}
                 </button>
@@ -730,8 +730,8 @@ export function Racket3DViewer({ productName, brandName, maxTensionLimit = 28 }:
           {/* 2. Grip Color Swatches */}
           <div className="space-y-1.5">
             <div className="flex justify-between items-center">
-              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Màu cuốn cán</label>
-              <span className="text-[10px] font-bold text-slate-700">{gripColors.find(c => c.value === gripColor)?.name}</span>
+              <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">Màu cuốn cán</label>
+              <span className="text-[10px] font-bold text-zinc-700">{gripColors.find(c => c.value === gripColor)?.name}</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {gripColors.map(c => (
@@ -744,13 +744,13 @@ export function Racket3DViewer({ productName, brandName, maxTensionLimit = 28 }:
                     "h-6 w-6 rounded-full border transition-all hover:scale-110 active:scale-95 cursor-pointer relative",
                     gripColor === c.value
                       ? "border-primary ring-2 ring-primary/30 scale-105"
-                      : "border-slate-300 hover:border-slate-400"
+                      : "border-zinc-300 hover:border-zinc-400"
                   )}
                 >
                   {gripColor === c.value && (
                     <span className={cn(
                       "absolute inset-0 m-auto h-1.5 w-1.5 rounded-full",
-                      c.value === "white" || c.value === "yellow" ? "bg-slate-800" : "bg-white"
+                      c.value === "white" || c.value === "yellow" ? "bg-zinc-800" : "bg-white"
                     )} />
                   )}
                 </button>
@@ -763,7 +763,7 @@ export function Racket3DViewer({ productName, brandName, maxTensionLimit = 28 }:
         {/* 3. Tension Level Slider */}
         <div className="space-y-1.5">
           <div className="flex justify-between items-center">
-            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+            <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider flex items-center gap-1.5">
               Sức căng đan cước
               {isBroken && <span className="text-[9px] font-bold text-red-600 animate-pulse bg-red-50 px-1 py-0.5 rounded border border-red-200">Gãy Khung!</span>}
             </label>
@@ -782,26 +782,26 @@ export function Racket3DViewer({ productName, brandName, maxTensionLimit = 28 }:
               value={tension}
               onChange={(e) => setTension(parseInt(e.target.value))}
               className={cn(
-                "w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-primary",
+                "w-full h-1.5 bg-zinc-200 rounded-lg appearance-none cursor-pointer accent-primary",
                 isBroken && "accent-red-600"
               )}
             />
-            <span className="text-[10px] text-slate-400 shrink-0">MAX 32 (Tối đa vợt: {maxTensionLimit} lbs)</span>
+            <span className="text-[10px] text-zinc-400 shrink-0">MAX 32 (Tối đa vợt: {maxTensionLimit} lbs)</span>
           </div>
         </div>
 
-        <Separator className="bg-slate-200" />
+        <Separator className="bg-zinc-200" />
 
         {/* Footer info/actions */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 text-[11px]">
-          <p className="text-slate-500 flex items-center gap-1.5">
-            <Info className="h-3.5 w-3.5 text-sky-500 shrink-0" />
+          <p className="text-zinc-500 flex items-center gap-1.5">
+            <Info className="h-3.5 w-3.5 text-red-500 shrink-0" />
             Vợt được đan trực tiếp tại cửa hàng bằng máy điện tử Victor chuyên dụng.
           </p>
           <Button
             size="sm"
             onClick={handleApplySpecs}
-            className="w-full sm:w-auto h-8 text-[11px] bg-[#FF6B35] text-white hover:bg-[#e85a28] gap-1.5 font-semibold shadow-sm"
+            className="w-full sm:w-auto h-8 text-[11px] bg-primary text-white hover:bg-primary-hover gap-1.5 font-semibold shadow-sm"
           >
             {customized ? <CheckCircle className="h-3.5 w-3.5" /> : <Hammer className="h-3.5 w-3.5" />}
             {customized ? "Đã lưu cấu hình đan" : "Áp dụng cấu hình đan"}

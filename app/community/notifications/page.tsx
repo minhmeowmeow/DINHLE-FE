@@ -221,7 +221,7 @@ export default function NotificationsPage() {
                         {actor ? (
                           <span className="font-semibold">{actor.name}</span>
                         ) : (
-                          <span className="font-semibold">BadmintonHub</span>
+                          <span className="font-semibold">ĐĨNH LÊ BADMINTON</span>
                         )}{' '}
                         {notification.text}
                       </p>

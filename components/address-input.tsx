@@ -307,7 +307,7 @@ export function AddressInput({
 
       {/* Hint text */}
       {geoWarning ? (
-        <p className="text-xs text-amber-600 flex items-center gap-1">
+        <p className="text-xs text-red-600 flex items-center gap-1">
           <MapPin className="h-3 w-3" />
           {geoWarning}
         </p>

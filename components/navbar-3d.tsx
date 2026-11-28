@@ -33,8 +33,8 @@ export function Navbar3DBackground() {
     const colors = new Float32Array(particleCount * 3)
     const initialPositions: { x: number; y: number; z: number; speedX: number; speedY: number; speedZ: number }[] = []
 
-    const colorGreen = new THREE.Color("#4ADE80") // emerald mint
-    const colorOrange = new THREE.Color("#FF6B35") // primary orange
+    const colorLightRed = new THREE.Color("#fecdd3") // light red
+    const colorRed = new THREE.Color("#c91d26") // primary red
 
     for (let i = 0; i < particleCount; i++) {
       // Random coordinates inside container boundaries (spread out)
@@ -56,8 +56,8 @@ export function Navbar3DBackground() {
         speedZ: (Math.random() - 0.5) * 0.01,
       })
 
-      // Color (mix of orange and green)
-      const color = Math.random() > 0.5 ? colorGreen : colorOrange
+      // Color (mix of red shades)
+      const color = Math.random() > 0.5 ? colorLightRed : colorRed
       colors[i * 3] = color.r
       colors[i * 3 + 1] = color.g
       colors[i * 3 + 2] = color.b
@@ -85,10 +85,10 @@ export function Navbar3DBackground() {
       size: 0.28,
       vertexColors: true,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.18,
       map: texture,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
     })
 
     const particles = new THREE.Points(geometry, material)

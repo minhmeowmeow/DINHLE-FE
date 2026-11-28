@@ -19,7 +19,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { BookingStatusBadge, PaymentBadge } from "@/components/shared"
-import { formatBookingReference, formatDateLabel, formatVND, generateTimeSlots, isSlotPast } from "@/lib/utils"
+import { BUSINESS_TIME_ZONE, calendarDateFromKey, calendarDateKey, formatBookingReference, formatDateLabel, formatVND, generateTimeSlots, getBusinessDate, isSlotPast } from "@/lib/utils"
+import { useCourtTrainingSlots } from "@/hooks/use-court-training-slots"
 import { branchApi, courtApi, bookingApi, userApi, ApiBooking, ApiBranch, ApiCourt, ApiUser } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth-context"
@@ -124,7 +125,7 @@ function generateBookingId() {
 function formatDate(dateStr: string) {
   try {
     const d = new Date(dateStr)
-    return `${d.getDate().toString().padStart(2, '0')}/${(d.getMonth() + 1).toString().padStart(2, '0')}/${d.getFullYear()} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`
+    return d.toLocaleString("vi-VN", { timeZone: BUSINESS_TIME_ZONE, dateStyle: "short", timeStyle: "short" })
   } catch { return dateStr }
 }
 
@@ -186,11 +187,9 @@ function parseTimeRange(timeRange: string) {
 
 function buildBookingDateTime(dateValue: string, timeValue: string) {
   if (!dateValue || !timeValue) return null
-  const date = new Date(`${dateValue}T00:00:00`)
-  if (Number.isNaN(date.getTime())) return null
-
-  const [hour = "0", minute = "0"] = timeValue.split(":")
-  date.setHours(Number(hour) || 0, Number(minute) || 0, 0, 0)
+  const [hour, minute] = timeValue.split(":")
+  if (!hour || !minute) return null
+  const date = new Date(`${dateValue}T${hour.padStart(2, "0")}:${minute}:00+07:00`)
   return Number.isNaN(date.getTime()) ? null : date
 }
 
@@ -201,7 +200,7 @@ function getBookingTimingState(booking: BookingHistoryEntry, now: Date): Booking
   if (!startAt || !endAt) return null
 
   if (endAt <= startAt) {
-    endAt.setDate(endAt.getDate() + 1)
+    endAt.setUTCDate(endAt.getUTCDate() + 1)
   }
 
   const checkinOpensAt = new Date(startAt.getTime() - CHECKIN_EARLY_MINUTES * 60_000)
@@ -319,7 +318,7 @@ function BookingDetailSheet({
             <p className="font-mono text-lg font-bold text-primary">{booking.bookingCode}</p>
           </div>
           {isFixedSchedule && booking.status === "confirmed" && displayStatus === "confirmed" ? (
-            <Badge className="bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-50">
+            <Badge className="bg-red-50 text-red-700 border border-red-200 hover:bg-red-50">
               Buổi cố định
             </Badge>
           ) : (
@@ -328,12 +327,12 @@ function BookingDetailSheet({
         </div>
 
         {isFixedSchedule && (
-          <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
+          <div className="rounded-xl border border-red-100 bg-red-50 p-4">
             <div className="flex items-start gap-3">
-              <Repeat className="mt-0.5 h-4 w-4 text-blue-600" />
+              <Repeat className="mt-0.5 h-4 w-4 text-red-600" />
               <div>
-                <h4 className="text-sm font-semibold text-blue-900">Buổi thuộc lịch cố định</h4>
-                <p className="mt-1 text-xs text-blue-700">
+                <h4 className="text-sm font-semibold text-red-900">Buổi thuộc lịch cố định</h4>
+                <p className="mt-1 text-xs text-red-700">
                   Đây là một buổi riêng trong gói lịch cố định của khách. Nhân viên chỉ check-in/hoàn thành buổi này, không thao tác hàng loạt cả gói.
                 </p>
               </div>
@@ -397,15 +396,15 @@ function BookingDetailSheet({
         </div>
 
         {showEarlyCheckinWarning && timing && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
+          <div className="rounded-lg border border-red-200 bg-red-50 p-4">
             <div className="flex items-start gap-3">
-              <AlertTriangle className="mt-0.5 h-4 w-4 text-amber-600" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 text-red-600" />
               <div>
-                <h4 className="text-sm font-semibold text-amber-900">Chưa đến giờ check-in</h4>
-                <p className="mt-1 text-sm text-amber-800">
+                <h4 className="text-sm font-semibold text-red-900">Chưa đến giờ check-in</h4>
+                <p className="mt-1 text-sm text-red-800">
                   Nhân viên chỉ được check-in sớm tối đa {CHECKIN_EARLY_MINUTES} phút.
                 </p>
-                <p className="mt-1 text-xs text-amber-700">
+                <p className="mt-1 text-xs text-red-700">
                   Có thể check-in từ {formatTimeOnly(timing.checkinOpensAt)}. Còn {timing.minutesUntilCheckin} phút.
                 </p>
               </div>
@@ -416,7 +415,7 @@ function BookingDetailSheet({
         {booking.status === "playing" && timing && (
           <div className={cn(
             "rounded-lg border p-4",
-            timing.isEnded ? "border-red-200 bg-red-50" : "border-green-200 bg-green-50"
+            timing.isEnded ? "border-red-200 bg-red-50" : "border-red-200 bg-red-50"
           )}>
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -429,7 +428,7 @@ function BookingDetailSheet({
               </div>
               <div className={cn(
                 "rounded-lg px-3 py-2 text-sm font-bold tabular-nums",
-                timing.isEnded ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"
+                timing.isEnded ? "bg-red-100 text-red-700" : "bg-red-100 text-red-700"
               )}>
                 {formatCountdown(timing.remainingMs)}
               </div>
@@ -465,7 +464,7 @@ function BookingDetailSheet({
         {/* Actions */}
         {booking.status === "hold" && (
           <>
-            <Button className="w-full bg-green-600 hover:bg-green-700 text-white" onClick={() => onStatusChange(booking, "confirmed")}>
+            <Button className="w-full bg-red-600 hover:bg-red-700 text-white" onClick={() => onStatusChange(booking, "confirmed")}>
               <CheckCircle2 className="h-4 w-4 mr-2" /> Xác nhận thanh toán
             </Button>
             <AlertDialog>
@@ -872,7 +871,8 @@ function ScheduleView({
   onRefresh: () => void
 }) {
   const [selectedBranch, setSelectedBranch] = useState(branches.length > 0 ? String(branches[0].id) : "")
-  const [scheduleDate, setScheduleDate] = useState<Date>(new Date())
+  const [scheduleDate, setScheduleDate] = useState(() => calendarDateFromKey(getBusinessDate()))
+  const training = useCourtTrainingSlots(selectedBranch, calendarDateKey(scheduleDate))
 
   // Quick-book dialog state
   const [quickBookOpen, setQuickBookOpen] = useState(false)
@@ -1004,9 +1004,9 @@ function ScheduleView({
 
   const isSlotBookable = useCallback((courtId: number, time: string) => {
     const cell = scheduleMap[courtId]?.[time]
-    const isUnavailable = cell?.status === "booked" || cell?.status === "hold"
-    return !isUnavailable && !isSlotPast(scheduleDate, time)
-  }, [scheduleMap, scheduleDate])
+    return training.ready && cell?.status === "available" &&
+      !training.slots[courtId]?.[time] && !isSlotPast(scheduleDate, time)
+  }, [scheduleMap, scheduleDate, training.ready, training.slots])
 
   const selectionPreview = useMemo(() => {
     if (!selectionStart || !selectionEnd || selectionStart.courtId !== selectionEnd.courtId) {
@@ -1080,9 +1080,9 @@ function ScheduleView({
     if (!quickBookSlot || !qbName.trim() || !qbPhone.trim()) return
     setQbSaving(true)
     try {
-      const dateStr = `${scheduleDate.getFullYear()}-${String(scheduleDate.getMonth() + 1).padStart(2, '0')}-${String(scheduleDate.getDate()).padStart(2, '0')}`
+      const dateStr = calendarDateKey(scheduleDate)
       if (qbRecurring) {
-        await bookingApi.createRecurring({
+        const result = await bookingApi.createRecurring({
           court_id: quickBookSlot.courtId,
           time_start: quickBookSlot.time,
           time_end: quickBookSlot.timeEnd,
@@ -1095,8 +1095,14 @@ function ScheduleView({
           note: qbNote.trim(),
           ...(qbSelectedUser ? { user_id: qbSelectedUser.id } : {}),
         })
+        if (!result.success) throw new Error(result.message)
+        if (result.errors.length) {
+          const message = result.errors.map(({ date, error }) => `${date}: ${error}`).join("\n")
+          if (!result.data?.length) throw new Error(message)
+          alert(`Đã đặt ${result.data.length} buổi. Các buổi chưa đặt được:\n${message}`)
+        }
       } else {
-        await bookingApi.create({
+        const result = await bookingApi.create({
           court_id: quickBookSlot.courtId,
           booking_date: dateStr,
           time_start: quickBookSlot.time,
@@ -1109,11 +1115,12 @@ function ScheduleView({
           note: qbNote.trim(),
           ...(qbSelectedUser ? { user_id: qbSelectedUser.id } : {}),
         })
+        if (!result.success) throw new Error(result.error)
       }
       setQuickBookOpen(false)
       onRefresh()
-    } catch {
-      alert("Lỗi khi đặt lịch. Vui lòng thử lại.")
+    } catch (error) {
+      alert(error instanceof Error && error.message ? error.message : "Lỗi khi đặt lịch. Vui lòng thử lại.")
     } finally {
       setQbSaving(false)
     }
@@ -1151,21 +1158,23 @@ function ScheduleView({
             <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => navigateDate(1)}>
               <ChevronRight className="h-4 w-4" />
             </Button>
-            <Button variant="ghost" size="sm" className="text-xs ml-1" onClick={() => setScheduleDate(new Date())}>Hôm nay</Button>
+            <Button variant="ghost" size="sm" className="text-xs ml-1" onClick={() => setScheduleDate(calendarDateFromKey(getBusinessDate()))}>Hôm nay</Button>
           </div>
         </div>
 
         <div className="flex items-center gap-4 text-xs">
           <span className="font-medium text-muted-foreground">
             Đặt: <strong className="text-foreground">{stats.bookedSlots}</strong> / {stats.totalSlots}
-            {stats.holdSlots > 0 && <> · Giữ: <strong className="text-amber-600">{stats.holdSlots}</strong></>}
+            {stats.holdSlots > 0 && <> · Giữ: <strong className="text-red-600">{stats.holdSlots}</strong></>}
           </span>
-          <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-green-100 border border-green-300" /> Trống</span>
+          <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-red-100 border border-red-300" /> Trống</span>
           <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-primary/20 border border-primary/40" /> Đã đặt</span>
-          <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-amber-100 border border-amber-300" /> Giữ chỗ</span>
+          <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-red-100 border border-red-300" /> Giữ chỗ</span>
+          <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-teal-100 border border-teal-400" /> Lịch học</span>
         </div>
       </div>
 
+      {training.failed && <p className="text-sm text-red-700">Chưa tải được lịch học trên sân.</p>}
       {/* Schedule Grid */}
       <Card>
         <CardContent className="p-0 overflow-x-auto">
@@ -1200,13 +1209,14 @@ function ScheduleView({
                     </td>
                     {branchCourts.map(c => {
                       const cell = scheduleMap[c.id]?.[time]
+                      const lessons = training.slots[c.id]?.[time]
                       const isBooked = cell?.status === "booked"
                       const isHold = cell?.status === "hold"
-                      const isEmpty = !isBooked && !isHold
+                      const isEmpty = !isBooked && !isHold && !lessons
                       const bookedByLabel = cell?.bookedBy?.trim() || cell?.phone?.trim() || "Đã đặt"
                       const placedByLabel = cell?.placedBy?.trim() || ""
                       const placedByRole = cell?.placedByRole || ""
-                      const canBook = isEmpty && !past
+                      const canBook = isSlotBookable(c.id, time)
                       const isSelected = selectionPreview.courtId === c.id && selectedSlotSet.has(time)
                       return (
                         <td key={c.id} className="px-1 py-1">
@@ -1225,27 +1235,30 @@ function ScheduleView({
                                   } : undefined}
                                   onMouseUp={canBook && isSelecting ? () => finalizeSelection() : undefined}
                                   className={cn(
-                                    "rounded-md px-2 py-1.5 text-center transition-colors min-h-[32px] flex items-center justify-center select-none",
-                                    isEmpty && !past && !isSelected && "bg-green-50 text-green-700 border border-green-200 dark:bg-green-950/20 dark:border-green-800 cursor-pointer hover:bg-green-100 hover:border-green-400 hover:shadow-sm",
-                                    isEmpty && past && "bg-court-past text-slate-400 border border-slate-200",
+                                    "rounded-md px-2 py-1.5 text-center transition-colors min-h-[32px] flex flex-wrap gap-x-1 items-center justify-center select-none",
+                                    canBook && !isSelected && "bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/20 dark:border-red-800 cursor-pointer hover:bg-red-100 hover:border-red-400 hover:shadow-sm",
+                                    isEmpty && !canBook && "bg-court-past text-zinc-400 border border-border",
                                     isSelected && "bg-secondary/20 text-secondary border border-secondary/40 ring-1 ring-secondary/40 cursor-pointer",
                                     isBooked && "bg-primary/10 text-primary border border-primary/30 font-medium",
-                                    isHold && "bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/20 dark:border-amber-800",
+                                    isHold && "bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/20 dark:border-red-800",
+                                    lessons && "bg-teal-50 text-teal-900 border border-teal-300 dark:bg-teal-950 dark:text-teal-200",
                                   )}>
+                                  {lessons && <span className="font-semibold">Lịch học</span>}
                                   {isBooked && <span className="truncate max-w-[110px]">{bookedByLabel}</span>}
                                   {isHold && <span className="truncate max-w-[110px]">Giữ chỗ</span>}
                                   {isEmpty && past && <Lock className="h-3 w-3" />}
-                                  {isEmpty && !past && !isSelected && <Plus className="h-3 w-3 opacity-40" />}
+                                  {canBook && !isSelected && <Plus className="h-3 w-3 opacity-40" />}
                                 </div>
                               </TooltipTrigger>
                               <TooltipContent>
+                                {lessons?.map((lesson) => <p key={lesson}>{lesson}</p>)}
                                 {isBooked ? (
                                   <div className="text-xs">
                                     <p className="font-semibold">{bookedByLabel}</p>
                                     <p className={cn(
                                       "text-muted-foreground",
-                                      placedByRole === "admin" && "text-blue-600",
-                                      placedByRole === "employee" && "text-amber-600"
+                                      placedByRole === "admin" && "text-red-600",
+                                      placedByRole === "employee" && "text-red-600"
                                     )}>Ai đặt: {placedByLabel || "Khách"}</p>
                                     {cell.phone && <p className="text-muted-foreground">SĐT: {cell.phone}</p>}
                                     {(cell.bookingCode || cell.bookingId) && <p className="text-muted-foreground">Mã: {formatBookingReference(cell.bookingCode || cell.bookingId)}</p>}
@@ -1253,13 +1266,13 @@ function ScheduleView({
                                   </div>
                                 ) : isHold ? (
                                   <p>Đang giữ chỗ</p>
-                                ) : isSelected && isSelecting ? (
+                                ) : lessons ? null : isSelected && isSelecting ? (
                                   <p>Thả chuột để đặt {selectionPreview.slots.length} giờ</p>
                                 ) : past ? (
                                   <p>Đã qua giờ</p>
-                                ) : (
+                                ) : canBook ? (
                                   <p>Kéo chuột để bôi đen đặt sân</p>
-                                )}
+                                ) : <p>Đang kiểm tra lịch học</p>}
                               </TooltipContent>
                             </Tooltip>
                           </TooltipProvider>
@@ -1540,9 +1553,8 @@ export default function EmployeeBookings() {
         const branchList: BranchItem[] = brRes.map((b: any) => ({ id: b.id, name: b.name, address: b.address }))
         const courtList: CourtItem[] = cRes.map((c: any) => ({ id: c.id, name: c.name, branch: c.branchName || c.branch, branchId: c.branchId, type: c.type, price: c.price, indoor: c.indoor }))
 
-        // Determine employee's branch from warehouse
-        let empBranch: string | null = null
-        if (user?.warehouse) {
+        let empBranch = branchList.find((branch) => branch.id === user?.branchId)?.name ?? null
+        if (!empBranch && user?.warehouse) {
           const area = user.warehouse.replace("Kho ", "")
           const found = branchList.find(b => b.name.includes(area))
           if (found) empBranch = found.name
@@ -1563,7 +1575,7 @@ export default function EmployeeBookings() {
       setHydrated(true)
     }
     init()
-  }, [user?.warehouse])
+  }, [user?.branchId, user?.warehouse])
 
   const refreshData = useCallback(async () => {
     try {
@@ -1675,7 +1687,7 @@ export default function EmployeeBookings() {
         const court = allCourts.find(c => c.name === booking.court)
         if (!court) return
         const timeParts = booking.time.split(" - ")
-        await bookingApi.create({
+        const result = await bookingApi.create({
           court_id: court.id,
           booking_date: booking.date,
           time_start: timeParts[0]?.trim() || "",
@@ -1687,9 +1699,12 @@ export default function EmployeeBookings() {
           payment_method: booking.paymentMethod,
           note: booking.note || "",
         })
+        if (!result.success) throw new Error(result.error)
       }
       await refreshData()
-    } catch { alert("Lỗi lưu booking") }
+    } catch (error) {
+      alert(error instanceof Error && error.message ? error.message : "Lỗi lưu booking")
+    }
   }, [allCourts, refreshData])
 
   // Open edit dialog
@@ -1707,8 +1722,9 @@ export default function EmployeeBookings() {
   /* ─── Computed ─── */
 
   const kpis = useMemo(() => {
-    const today = formatDateKey(now)
-    const todayBookings = bookings.filter(b => b.date === today || b.createdAt?.startsWith(today))
+    const today = getBusinessDate(now)
+    const todayBookings = bookings.filter(b => b.date === today ||
+      (b.createdAt && getBusinessDate(new Date(b.createdAt)) === today))
     const totalRevenue = bookings.filter(b => b.status !== "cancelled").reduce((sum, b) => sum + b.amount, 0)
     const pendingCount = bookings.filter(b => b.status === "pending").length
     const playingCount = bookings.filter(b => b.status === "playing").length
@@ -1736,8 +1752,8 @@ export default function EmployeeBookings() {
   // Dùng chung cho các tab vận hành theo ngày đang xem.
   const baseFiltered = useMemo(() => {
     let result = [...searchFiltered]
-    const focusedDate = dateFilter ? formatDateKey(dateFilter) : formatDateKey(now)
-    const todayDate = formatDateKey(now)
+    const todayDate = getBusinessDate(now)
+    const focusedDate = dateFilter ? formatDateKey(dateFilter) : todayDate
     const selectedMonth = formatMonthKey(monthFilter)
     const weekRange = getWeekRange(now)
     const weekStart = formatDateKey(weekRange.start)
@@ -1758,7 +1774,7 @@ export default function EmployeeBookings() {
   }, [searchFiltered, dateFilter, dateFilterMode, monthFilter, now])
 
   const actionFiltered = useMemo(() => {
-    const todayDate = formatDateKey(now)
+    const todayDate = getBusinessDate(now)
     return searchFiltered.filter(b => b.date >= todayDate)
   }, [searchFiltered, now])
 
@@ -1906,7 +1922,7 @@ export default function EmployeeBookings() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <span className="p-2 rounded-lg bg-primary/10 text-primary"><CalendarIcon className="h-5 w-5" /></span>
-              <span className="text-xs font-semibold text-green-600 flex items-center gap-0.5"><TrendingUp className="h-3 w-3" /> Hôm nay: {kpis.todayCount}</span>
+              <span className="text-xs font-semibold text-red-600 flex items-center gap-0.5"><TrendingUp className="h-3 w-3" /> Hôm nay: {kpis.todayCount}</span>
             </div>
             <p className="font-serif text-2xl font-extrabold mt-3">{kpis.total}</p>
             <p className="text-sm text-muted-foreground">Tổng booking</p>
@@ -1915,26 +1931,26 @@ export default function EmployeeBookings() {
         <Card className="hover:-translate-y-0.5 transition-all">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className="p-2 rounded-lg bg-green-100 text-green-600"><DollarSign className="h-5 w-5" /></span>
+              <span className="p-2 rounded-lg bg-red-100 text-red-600"><DollarSign className="h-5 w-5" /></span>
             </div>
             <p className="font-serif text-2xl font-extrabold mt-3">{formatVND(kpis.totalRevenue)}</p>
             <p className="text-sm text-muted-foreground">Doanh thu sân</p>
           </CardContent>
         </Card>
-        <Card className={cn("hover:-translate-y-0.5 transition-all", kpis.pendingCount > 0 && "border-amber-200 bg-amber-50")}>
+        <Card className={cn("hover:-translate-y-0.5 transition-all", kpis.pendingCount > 0 && "border-red-200 bg-red-50")}>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className={cn("p-2 rounded-lg", kpis.pendingCount > 0 ? "bg-amber-100 text-amber-600" : "bg-blue-50 text-blue-600")}><Clock className="h-5 w-5" /></span>
-              {kpis.pendingCount > 0 && <AlertTriangle className="h-4 w-4 text-amber-500" />}
+              <span className={cn("p-2 rounded-lg", kpis.pendingCount > 0 ? "bg-red-100 text-red-600" : "bg-red-50 text-red-600")}><Clock className="h-5 w-5" /></span>
+              {kpis.pendingCount > 0 && <AlertTriangle className="h-4 w-4 text-red-500" />}
             </div>
             <p className="font-serif text-2xl font-extrabold mt-3">{kpis.pendingCount}</p>
             <p className="text-sm text-muted-foreground">Chờ xác nhận</p>
           </CardContent>
         </Card>
-        <Card className={cn("hover:-translate-y-0.5 transition-all", kpis.playingCount > 0 && "border-green-200 bg-green-50")}>
+        <Card className={cn("hover:-translate-y-0.5 transition-all", kpis.playingCount > 0 && "border-red-200 bg-red-50")}>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className="p-2 rounded-lg bg-green-100 text-green-600"><Play className="h-5 w-5" /></span>
+              <span className="p-2 rounded-lg bg-red-100 text-red-600"><Play className="h-5 w-5" /></span>
             </div>
             <p className="font-serif text-2xl font-extrabold mt-3">{kpis.playingCount}</p>
             <p className="text-sm text-muted-foreground">Đang chơi</p>
@@ -2157,7 +2173,7 @@ export default function EmployeeBookings() {
                                 <span>{formatBookingDayLabel(row.date)}</span>
                                 <Badge variant="secondary" className="h-5 text-[10px]">{row.total} buổi</Badge>
                                 {row.fixedTotal > 0 && (
-                                  <Badge className="h-5 bg-blue-50 text-blue-700 border border-blue-200 text-[10px] hover:bg-blue-50">
+                                  <Badge className="h-5 bg-red-50 text-red-700 border border-red-200 text-[10px] hover:bg-red-50">
                                     {row.fixedTotal} buổi lịch cố định
                                   </Badge>
                                 )}
@@ -2193,7 +2209,7 @@ export default function EmployeeBookings() {
                             <div className="space-y-1">
                               <p className="font-mono text-xs text-primary font-semibold">{booking.bookingCode}</p>
                               {isFixedSchedule && (
-                                <Badge className="h-5 bg-blue-50 text-blue-700 border border-blue-200 text-[10px] hover:bg-blue-50">
+                                <Badge className="h-5 bg-red-50 text-red-700 border border-red-200 text-[10px] hover:bg-red-50">
                                   <Repeat className="mr-1 h-3 w-3" />
                                   Lịch cố định
                                 </Badge>
@@ -2214,15 +2230,15 @@ export default function EmployeeBookings() {
                           <TableCell>
                             <span className={cn(
                               "text-xs font-medium",
-                              booking.placedByRole === "admin" && "text-blue-600",
-                              booking.placedByRole === "employee" && "text-amber-600"
+                              booking.placedByRole === "admin" && "text-red-600",
+                              booking.placedByRole === "employee" && "text-red-600"
                             )}>{booking.placedBy || ""}</span>
                           </TableCell>
                           <TableCell>
                             <div>
                               <p className="text-sm">{booking.court}</p>
                               {isFixedSchedule && (
-                                <p className="mt-0.5 text-[11px] font-medium text-blue-600">
+                                <p className="mt-0.5 text-[11px] font-medium text-red-600">
                                   Buổi riêng của lịch cố định
                                 </p>
                               )}
@@ -2235,7 +2251,7 @@ export default function EmployeeBookings() {
                           <TableCell>
                             <div className="space-y-1">
                               {isFixedSchedule && booking.status === "confirmed" && displayStatus === "confirmed" ? (
-                                <Badge className="bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-50">
+                                <Badge className="bg-red-50 text-red-700 border border-red-200 hover:bg-red-50">
                                   Buổi cố định
                                 </Badge>
                               ) : (
@@ -2247,19 +2263,19 @@ export default function EmployeeBookings() {
                                 </p>
                               )}
                               {booking.status === "confirmed" && isCheckinBlocked && timing && (
-                                <p className="text-[11px] font-medium text-amber-600">
+                                <p className="text-[11px] font-medium text-red-600">
                                   Check-in sau {timing.minutesUntilCheckin} phút
                                 </p>
                               )}
                               {isFixedSchedule && booking.status === "confirmed" && !isMissedCheckin && (
-                                <p className="text-[11px] font-medium text-blue-600">
+                                <p className="text-[11px] font-medium text-red-600">
                                   Check-in riêng cho buổi này
                                 </p>
                               )}
                               {booking.status === "playing" && timing && (
                                 <p className={cn(
                                   "text-[11px] font-semibold tabular-nums",
-                                  timing.isEnded ? "text-red-600" : "text-green-700"
+                                  timing.isEnded ? "text-red-600" : "text-red-700"
                                 )}>
                                   {timing.isEnded ? "Da het gio" : `Con ${formatCountdown(timing.remainingMs)}`}
                                 </p>
@@ -2277,8 +2293,8 @@ export default function EmployeeBookings() {
                                         variant="ghost"
                                         size="icon"
                                         className={cn(
-                                          "h-7 w-7 hover:bg-green-50",
-                                          isCheckinBlocked ? "text-amber-600" : "text-green-600"
+                                          "h-7 w-7 hover:bg-red-50",
+                                          isCheckinBlocked ? "text-red-600" : "text-red-600"
                                         )}
                                         onClick={() => handleBookingAction(booking, nextStatus)}
                                       >
@@ -2395,16 +2411,16 @@ export default function EmployeeBookings() {
           </DialogHeader>
           {checkinWarning && (
             <div className="space-y-3 text-sm">
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
+              <div className="rounded-lg border border-red-200 bg-red-50 p-4">
                 <div className="flex items-start gap-3">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 text-amber-600" />
+                  <AlertTriangle className="mt-0.5 h-4 w-4 text-red-600" />
                   <div>
-                    <p className="font-medium text-amber-900">{checkinWarning.bookingCode}</p>
-                    <p className="mt-1 text-amber-800">{checkinWarning.court}</p>
-                    <p className="mt-2 text-amber-700">
+                    <p className="font-medium text-red-900">{checkinWarning.bookingCode}</p>
+                    <p className="mt-1 text-red-800">{checkinWarning.court}</p>
+                    <p className="mt-2 text-red-700">
                       Chỉ được check-in sớm tối đa {CHECKIN_EARLY_MINUTES} phút.
                     </p>
-                    <p className="mt-1 text-amber-700">
+                    <p className="mt-1 text-red-700">
                       Có thể check-in từ {checkinWarning.availableAt}. Còn {checkinWarning.minutesUntilCheckin} phút.
                     </p>
                   </div>
@@ -2429,16 +2445,16 @@ export default function EmployeeBookings() {
           </DialogHeader>
           {completionNotices[0] && (
             <div className="space-y-3 text-sm">
-              <div className="rounded-lg border border-green-200 bg-green-50 p-4">
+              <div className="rounded-lg border border-red-200 bg-red-50 p-4">
                 <div className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 text-green-600" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 text-red-600" />
                   <div>
-                    <p className="font-medium text-green-900">{completionNotices[0].bookingCode}</p>
-                    <p className="mt-1 text-green-800">{completionNotices[0].court}</p>
-                    <p className="mt-2 text-green-700">
+                    <p className="font-medium text-red-900">{completionNotices[0].bookingCode}</p>
+                    <p className="mt-1 text-red-800">{completionNotices[0].court}</p>
+                    <p className="mt-2 text-red-700">
                       Sân đã hết giờ lúc {completionNotices[0].endTime} và booking đã được chuyển sang hoàn thành.
                     </p>
-                    <p className="mt-1 text-green-700">Nhân viên đến dọn sân.</p>
+                    <p className="mt-1 text-red-700">Nhân viên đến dọn sân.</p>
                   </div>
                 </div>
               </div>

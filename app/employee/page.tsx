@@ -12,6 +12,7 @@ import { formatVND } from "@/lib/utils"
 import { inventoryApi, orderApi, bookingApi, apiFetch } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth-context"
+import { useBusinessDate, useLiveRefresh } from "@/hooks/use-live-refresh"
 
 export default function EmployeeDashboard() {
   const { user } = useAuth()
@@ -20,9 +21,10 @@ export default function EmployeeDashboard() {
   const [recentBookings, setRecentBookings] = useState<any[]>([])
   const [stats, setStats]                 = useState<any>(null)
   const [loading, setLoading]             = useState(true)
+  const today = useBusinessDate()
 
-  useEffect(() => {
-    Promise.all([
+  const loadDashboard = async () => {
+    await Promise.all([
       // Stats hôm nay
       apiFetch('/stats/dashboard?range=today').then(res => {
         if (res.success && res.data) setStats(res.data)
@@ -47,32 +49,36 @@ export default function EmployeeDashboard() {
         })))
       }).catch(() => {}),
     ]).finally(() => setLoading(false))
-  }, [])
+  }
+  useEffect(() => {
+    void loadDashboard()
+  }, [today])
+  useLiveRefresh(loadDashboard, 20000, !loading)
 
   const todayStats = [
     {
       title: "Đơn hàng shop hôm nay",
       value: loading ? "..." : String(stats?.kpis?.totalOrders ?? 0),
       icon: <ShoppingCart className="h-5 w-5" />,
-      color: "bg-blue-100 text-blue-600",
+      color: "bg-red-100 text-red-600",
     },
     {
       title: "Doanh thu hôm nay",
       value: loading ? "..." : formatVND(stats?.kpis?.totalRevenue ?? 0),
       icon: <DollarSign className="h-5 w-5" />,
-      color: "bg-green-100 text-green-600",
+      color: "bg-red-100 text-red-600",
     },
     {
       title: "Booking hôm nay",
       value: loading ? "..." : String(stats?.kpis?.totalBookings ?? 0),
       icon: <CalendarCheck className="h-5 w-5" />,
-      color: "bg-purple-100 text-purple-600",
+      color: "bg-red-100 text-red-600",
     },
     {
       title: "Sản phẩm sắp hết",
       value: loading ? "..." : String(lowStockItems.length),
       icon: <ArrowDownToLine className="h-5 w-5" />,
-      color: lowStockItems.length > 0 ? "bg-red-100 text-red-600" : "bg-orange-100 text-orange-600",
+      color: lowStockItems.length > 0 ? "bg-red-100 text-red-600" : "bg-red-100 text-red-600",
     },
   ]
 
@@ -117,7 +123,7 @@ export default function EmployeeDashboard() {
         <Card>
           <CardHeader>
             <CardTitle className="font-serif text-lg flex items-center gap-2">
-              <ShoppingCart className="h-5 w-5 text-blue-600" /> Đơn hàng gần đây
+              <ShoppingCart className="h-5 w-5 text-red-600" /> Đơn hàng gần đây
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
@@ -157,10 +163,10 @@ export default function EmployeeDashboard() {
         </Card>
 
         {/* Low Stock Alert */}
-        <Card className={lowStockItems.length > 0 ? "border-amber-200" : ""}>
+        <Card className={lowStockItems.length > 0 ? "border-red-200" : ""}>
           <CardHeader>
             <CardTitle className="font-serif text-lg flex items-center gap-2">
-              <Package className="h-5 w-5 text-amber-600" /> Cảnh báo tồn kho
+              <Package className="h-5 w-5 text-red-600" /> Cảnh báo tồn kho
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -171,7 +177,7 @@ export default function EmployeeDashboard() {
             ) : (
               <div className="space-y-3">
                 {lowStockItems.map(item => (
-                  <div key={item.id} className="flex items-center justify-between p-3 rounded-lg bg-amber-50 border border-amber-100">
+                  <div key={item.id} className="flex items-center justify-between p-3 rounded-lg bg-red-50 border border-red-100">
                     <div>
                       <p className="text-sm font-medium">{item.name}</p>
                       <p className="text-xs text-muted-foreground">{item.sku} • {item.warehouse}</p>

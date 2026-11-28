@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react"
 import { authApi, setToken, getToken } from "@/lib/api"
+import type { LoginPortal } from "@/lib/login-portals"
 
 export interface User {
   id: string
@@ -12,7 +13,7 @@ export interface User {
   address?: string
   gender?: "nam" | "nữ"
   dateOfBirth?: string
-  role: "user" | "admin" | "employee" | "guest"
+  role: "user" | "admin" | "employee" | "guest" | "coach" | "student"
   warehouse?: string
   warehouseId?: number | null
   branchId?: number | null
@@ -22,7 +23,7 @@ export interface User {
 interface AuthContextType {
   user: User | null
   isLoading: boolean
-  login: (username: string, password: string) => Promise<{ success: boolean; error?: string }>
+  login: (username: string, password: string, portal: LoginPortal) => Promise<{ success: boolean; error?: string }>
   register: (data: RegisterData) => Promise<{ success: boolean; error?: string }>
   loginAsGuest: () => void
   logout: () => void
@@ -107,8 +108,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     restore()
   }, [])
 
-  const login = useCallback(async (username: string, password: string) => {
-    const res = await authApi.login(username, password)
+  const login = useCallback(async (username: string, password: string, portal: LoginPortal) => {
+    const res = await authApi.login(username, password, portal)
     if (res.success && res.user) {
       const u = apiUserToUser(res.user)
       setUser(u)

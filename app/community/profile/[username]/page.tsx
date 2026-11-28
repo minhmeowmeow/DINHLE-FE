@@ -101,7 +101,7 @@ export default function ProfilePage() {
 
       <section className="overflow-hidden rounded-[2rem] border border-border bg-card shadow-[0_24px_80px_-48px_rgba(15,23,42,0.45)]">
         <div className="relative">
-          <div className="relative h-56 overflow-hidden border-b border-border bg-[linear-gradient(135deg,#fbf7ed,#f1ead9)] sm:h-72">
+          <div className="relative h-56 overflow-hidden border-b border-border bg-[linear-gradient(135deg,#ffffff,#ffe4e6)] sm:h-72">
             {player.cover ? (
               <Image
                 src={player.cover}
@@ -112,7 +112,7 @@ export default function ProfilePage() {
                 priority
               />
             ) : (
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(208,92,55,0.18),transparent_26%),radial-gradient(circle_at_80%_30%,rgba(15,47,36,0.16),transparent_24%),linear-gradient(135deg,#fbf7ed,#f4efe2)]" />
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(201,29,38,0.18),transparent_26%),radial-gradient(circle_at_80%_30%,rgba(153,27,27,0.16),transparent_24%),linear-gradient(135deg,#ffffff,#fff1f2)]" />
             )}
 
             {isOwner ? (
@@ -221,7 +221,7 @@ export default function ProfilePage() {
             <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_220px]">
               <div>
                 <p className="max-w-2xl text-pretty text-base leading-7 text-foreground/90">
-                  {player.bio || `${player.name} dang tham gia cong dong cau long BadmintonHub.`}
+                  {player.bio || `${player.name} dang tham gia cong dong cau long ĐĨNH LÊ BADMINTON.`}
                 </p>
 
                 <div className="mt-6 grid grid-cols-2 gap-3 rounded-[1.5rem] border border-border bg-background/70 p-4 sm:grid-cols-4">

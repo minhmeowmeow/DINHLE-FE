@@ -61,12 +61,12 @@ interface DocumentLine {
 const ADMIN_SLIPS_KEY = "bh_admin_slips"
 
 const auditCategoryMeta: Record<AuditDocCategory, { label: string; cls: string }> = {
-  invoice: { label: "Hóa đơn", cls: "bg-violet-100 text-violet-800 border-violet-200" },
-  export: { label: "Xuất kho", cls: "bg-orange-100 text-orange-800 border-orange-200" },
-  import: { label: "Nhập kho", cls: "bg-emerald-100 text-emerald-800 border-emerald-200" },
-  transfer: { label: "Điều chuyển", cls: "bg-cyan-100 text-cyan-800 border-cyan-200" },
-  purchase: { label: "PO", cls: "bg-indigo-100 text-indigo-800 border-indigo-200" },
-  other: { label: "Khác", cls: "bg-slate-100 text-slate-800 border-slate-200" },
+  invoice: { label: "Hóa đơn", cls: "bg-red-100 text-red-800 border-red-200" },
+  export: { label: "Xuất kho", cls: "bg-red-100 text-red-800 border-red-200" },
+  import: { label: "Nhập kho", cls: "bg-red-100 text-red-800 border-red-200" },
+  transfer: { label: "Điều chuyển", cls: "bg-red-100 text-red-800 border-red-200" },
+  purchase: { label: "PO", cls: "bg-red-100 text-red-800 border-red-200" },
+  other: { label: "Khác", cls: "bg-muted text-zinc-800 border-border" },
 }
 
 const auditKindLabel: Record<AuditDocKind, string> = {

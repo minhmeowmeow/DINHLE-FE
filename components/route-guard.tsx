@@ -3,10 +3,11 @@
 import { useEffect } from "react"
 import { useRouter, usePathname } from "next/navigation"
 import { useAuth } from "@/lib/auth-context"
+import { isTrainingPath } from "@/lib/login-portals"
 
 interface RouteGuardProps {
   children: React.ReactNode
-  requiredRole?: "user" | "admin" | "employee"
+  requiredRole?: "user" | "admin" | "employee" | "coach" | "student"
 }
 
 export function RouteGuard({ children, requiredRole }: RouteGuardProps) {
@@ -18,7 +19,7 @@ export function RouteGuard({ children, requiredRole }: RouteGuardProps) {
     if (isLoading) return
 
     if (!user) {
-      router.replace(`/login?redirect=${encodeURIComponent(pathname)}`)
+      router.replace(`/login?portal=${isTrainingPath(pathname) ? "training" : "sales"}&redirect=${encodeURIComponent(pathname)}`)
       return
     }
 
@@ -41,6 +42,16 @@ export function RouteGuard({ children, requiredRole }: RouteGuardProps) {
       router.replace("/")
       return
     }
+
+    if (requiredRole === "coach" && (user.role as string) !== "coach" && (user.role as string) !== "admin") {
+      router.replace("/")
+      return
+    }
+
+    if (requiredRole === "student" && (user.role as string) !== "student" && (user.role as string) !== "admin") {
+      router.replace("/")
+      return
+    }
   }, [user, isLoading, requiredRole, router, pathname])
 
   if (isLoading) {
@@ -58,6 +69,8 @@ export function RouteGuard({ children, requiredRole }: RouteGuardProps) {
   if ((user.role as string) === "guest" && requiredRole) return null
   if (requiredRole === "admin" && (user.role as string) !== "admin") return null
   if (requiredRole === "employee" && (user.role as string) !== "employee" && (user.role as string) !== "admin") return null
+  if (requiredRole === "coach" && (user.role as string) !== "coach" && (user.role as string) !== "admin") return null
+  if (requiredRole === "student" && (user.role as string) !== "student" && (user.role as string) !== "admin") return null
 
   return <>{children}</>
 }

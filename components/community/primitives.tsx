@@ -5,6 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { User } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { BrandLogo } from '@/components/brand'
 import type { CommunityLevel } from '@/lib/community-api'
 
 const levelDots: Record<CommunityLevel, number> = {
@@ -20,22 +21,13 @@ export function CommunityMark({ className }: { className?: string }) {
       href="/community"
       className={cn('group inline-flex items-center gap-2.5', className)}
     >
-      <span className="grid size-9 place-items-center rounded-full bg-primary text-primary-foreground transition-transform group-hover:-rotate-12">
-        <svg viewBox="0 0 24 24" className="size-5" fill="none" aria-hidden>
-          <path
-            d="M12 2 9 13l3 9 3-9-3-11Z"
-            fill="currentColor"
-            opacity="0.9"
-          />
-          <circle cx="12" cy="20" r="2" fill="currentColor" />
-        </svg>
-      </span>
+      <BrandLogo className="h-12 w-12" />
       <span className="flex flex-col leading-none">
         <span className="font-heading text-lg font-semibold tracking-tight">
           Sân Chơi
         </span>
-        <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
-          BadmintonHub Community
+        <span className="mt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          ĐĨNH LÊ BADMINTON
         </span>
       </span>
     </Link>

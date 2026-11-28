@@ -82,7 +82,7 @@ function RelatedProductCard({ product, index = 0 }: { product: ApiProduct; index
           <h3 className="text-sm font-semibold line-clamp-2 mt-0.5 leading-snug">{product.name}</h3>
           <div className="flex items-center gap-1 mt-1.5">
             {Array.from({ length: 5 }).map((_, i) => (
-              <Star key={i} className={cn("h-3 w-3", i < Math.floor(product.rating) ? "fill-amber-400 text-amber-400" : "text-muted")} />
+              <Star key={i} className={cn("h-3 w-3", i < Math.floor(product.rating) ? "fill-red-400 text-red-400" : "text-muted")} />
             ))}
             <span className="text-xs text-muted-foreground ml-1">({product.reviews})</span>
           </div>
@@ -125,7 +125,7 @@ function ImageGallery({ images, name, brand, badges, category, maxTensionLimit =
             size="sm" 
             variant="outline"
             onClick={() => setShow3D(false)}
-            className="h-8 gap-1.5 font-semibold text-xs border-2 hover:bg-slate-100"
+            className="h-8 gap-1.5 font-semibold text-xs border-2 hover:bg-muted"
           >
             📷 Quay lại xem ảnh
           </Button>
@@ -173,11 +173,11 @@ function ImageGallery({ images, name, brand, badges, category, maxTensionLimit =
           <div className="absolute bottom-4 left-4 z-10">
             <Button
               onClick={() => setShow3D(true)}
-              className="bg-slate-900/90 text-white border border-slate-700 hover:bg-slate-800 backdrop-blur-sm shadow-lg shadow-black/20 gap-2 font-bold px-4 py-2.5 text-xs rounded-xl hover:scale-105 active:scale-95 transition-all duration-200"
+              className="bg-zinc-900/90 text-white border border-zinc-700 hover:bg-zinc-800 backdrop-blur-sm shadow-lg shadow-black/20 gap-2 font-bold px-4 py-2.5 text-xs rounded-xl hover:scale-105 active:scale-95 transition-all duration-200"
             >
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF6B35] opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#FF6B35]" />
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
               </span>
               🏸 Xem 3D tương tác &amp; Đan lưới
             </Button>
@@ -356,10 +356,10 @@ export default function ProductDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col bg-[#F7F8FA]">
+      <div className="min-h-screen flex flex-col bg-background">
         <Navbar />
         <main className="flex-1 flex items-center justify-center py-12">
-          <ShuttlecockLoader size={80} textColor="text-slate-500 font-bold" />
+          <ShuttlecockLoader size={80} textColor="text-zinc-500 font-bold" />
         </main>
         <Footer />
       </div>
@@ -400,7 +400,7 @@ export default function ProductDetailPage() {
   const images = product.image ? [product.image] : []
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50/50">
+    <div className="min-h-screen flex flex-col bg-background">
       <Navbar />
 
       <main className="flex-1">
@@ -458,7 +458,7 @@ export default function ProductDetailPage() {
               <div className="flex items-center gap-3 mt-3 flex-wrap">
                 <div className="flex items-center gap-1">
                   {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} className={cn("h-4 w-4", i < Math.floor(product.rating) ? "fill-amber-400 text-amber-400" : "text-muted")} />
+                    <Star key={i} className={cn("h-4 w-4", i < Math.floor(product.rating) ? "fill-red-400 text-red-400" : "text-muted")} />
                   ))}
                 </div>
                 <span className="text-sm font-semibold">{product.rating}</span>
@@ -468,7 +468,7 @@ export default function ProductDetailPage() {
               </div>
 
               {/* Price */}
-              <div className="mt-5 p-4 rounded-xl bg-gradient-to-r from-primary/5 to-orange-50 border border-primary/10">
+              <div className="mt-5 p-4 rounded-xl bg-gradient-to-r from-primary/5 to-accent border border-primary/10">
                 <div className="flex items-baseline gap-3 flex-wrap">
                   <span className="font-serif text-3xl font-extrabold text-primary">{formatVND(product.price)}</span>
                   {product.originalPrice && (
@@ -479,7 +479,7 @@ export default function ProductDetailPage() {
                   )}
                 </div>
                 {discount > 0 && product.originalPrice && (
-                  <p className="text-sm text-green-700 font-medium mt-1">
+                  <p className="text-sm text-red-700 font-medium mt-1">
                     Tiết kiệm {formatVND(product.originalPrice - product.price)}
                   </p>
                 )}
@@ -499,10 +499,10 @@ export default function ProductDetailPage() {
                 {product.inStock ? (
                   <>
                     <span className="relative flex h-2.5 w-2.5">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-green-500" />
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
+                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
                     </span>
-                    <span className="text-green-700 font-semibold">Còn hàng</span>
+                    <span className="text-red-700 font-semibold">Còn hàng</span>
                     <span className="text-muted-foreground">— Giao hàng trong 2-5 ngày</span>
                   </>
                 ) : (
@@ -546,7 +546,7 @@ export default function ProductDetailPage() {
                   className={cn(
                     "flex-1 h-12 font-semibold gap-2 border-2 text-base transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]",
                     added
-                      ? "border-green-500 text-green-600 bg-green-50 hover:bg-green-50"
+                      ? "border-red-500 text-red-600 bg-red-50 hover:bg-red-50"
                       : "border-primary text-primary hover:bg-primary/5"
                   )}
                 >
@@ -644,8 +644,8 @@ export default function ProductDetailPage() {
                         <h3 className="font-serif text-lg font-bold mb-3">Đặc điểm nổi bật</h3>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           {features.map((f, i) => (
-                            <div key={i} className="flex items-start gap-3 p-3 rounded-xl bg-green-50 dark:bg-green-900/20 border border-green-100 dark:border-green-800 hover:border-green-300 transition-colors duration-150">
-                              <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0 mt-0.5" />
+                            <div key={i} className="flex items-start gap-3 p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800 hover:border-red-300 transition-colors duration-150">
+                              <CheckCircle2 className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
                               <span className="text-sm">{f}</span>
                             </div>
                           ))}
@@ -717,7 +717,7 @@ export default function ProductDetailPage() {
                         <p className="font-serif text-5xl font-extrabold text-primary">{product.rating}</p>
                         <div className="flex items-center gap-0.5 mt-1 justify-center">
                           {Array.from({ length: 5 }).map((_, i) => (
-                            <Star key={i} className={cn("h-4 w-4", i < Math.floor(product.rating) ? "fill-amber-400 text-amber-400" : "text-muted")} />
+                            <Star key={i} className={cn("h-4 w-4", i < Math.floor(product.rating) ? "fill-red-400 text-red-400" : "text-muted")} />
                           ))}
                         </div>
                         <p className="text-sm text-muted-foreground mt-1">{product.reviews} đánh giá</p>
@@ -730,7 +730,7 @@ export default function ProductDetailPage() {
                               <span className="text-xs font-medium w-6 text-right">{star}★</span>
                               <div className="flex-1 h-2.5 rounded-full bg-muted overflow-hidden">
                                 <div
-                                  className="h-full bg-amber-400 rounded-full transition-all duration-700"
+                                  className="h-full bg-red-400 rounded-full transition-all duration-700"
                                   style={{ width: `${pct}%`, transitionDelay: `${(5 - star) * 80}ms` }}
                                 />
                               </div>
@@ -760,7 +760,7 @@ export default function ProductDetailPage() {
                                 <p className="text-sm font-semibold">{review.author}</p>
                                 <div className="flex items-center gap-1">
                                   {Array.from({ length: 5 }).map((_, j) => (
-                                    <Star key={j} className={cn("h-3 w-3", j < review.rating ? "fill-amber-400 text-amber-400" : "text-muted")} />
+                                    <Star key={j} className={cn("h-3 w-3", j < review.rating ? "fill-red-400 text-red-400" : "text-muted")} />
                                   ))}
                                 </div>
                               </div>

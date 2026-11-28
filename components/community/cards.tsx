@@ -294,7 +294,7 @@ export function MatchCard({
               match.expired || match.status === 'expired'
                 ? 'bg-red-100 text-red-700'
                 : match.status === 'full'
-                  ? 'bg-amber-100 text-amber-700'
+                  ? 'bg-red-100 text-red-700'
                   : 'bg-accent text-accent-foreground',
             )}
           >

@@ -11,7 +11,7 @@ import {
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, useEffect, useRef } from "react"
-import { formatVND, isSlotPast } from "@/lib/utils"
+import { formatVND, isSlotPast, resolveLegacyBookingDate } from "@/lib/utils"
 import { bookingApi, getToken, paymentApi } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth-context"
@@ -22,6 +22,7 @@ interface PendingBooking {
   courtId: number; courtName: string; courtType: string; branch: string
   courtAddress?: string; courtLat?: number; courtLng?: number
   price: number; date: string; timeRange: string; slots: string[]
+  bookingDate?: string
   slotCount: number; totalPrice: number
 }
 
@@ -121,21 +122,21 @@ function Stepper({ step }: { step: number }) {
             <div className={cn(
               "h-9 w-9 rounded-full flex items-center justify-center text-sm font-bold ring-4 transition-all duration-300",
               i < step
-                ? "bg-[#1F6B3A] text-white ring-[#1F6B3A]/20"
+                ? "bg-primary text-white ring-primary/20"
                 : i === step
-                  ? "bg-[#FF6B35] text-white ring-[#FF6B35]/20"
+                  ? "bg-primary text-white ring-primary/20"
                   : "bg-gray-100 text-gray-400 ring-transparent",
             )}>
               {i < step ? <Check className="h-4 w-4" /> : i + 1}
             </div>
             <div className="text-center hidden sm:block">
-              <p className={cn("text-xs font-semibold leading-none", i === step ? "text-[#FF6B35]" : i < step ? "text-[#1F6B3A]" : "text-gray-400")}>{s.label}</p>
+              <p className={cn("text-xs font-semibold leading-none", i === step ? "text-primary" : i < step ? "text-primary" : "text-gray-400")}>{s.label}</p>
             </div>
           </div>
           {i < steps.length - 1 && (
             <div className={cn(
               "w-16 sm:w-24 h-0.5 mx-3 mb-5 sm:mb-5 rounded-full transition-all duration-300",
-              i < step ? "bg-[#1F6B3A]" : "bg-gray-200",
+              i < step ? "bg-primary" : "bg-gray-200",
             )} />
           )}
         </div>
@@ -175,7 +176,7 @@ function Countdown({ onExpire }: { onExpire?: () => void }) {
       "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold font-mono border",
       urgent
         ? "bg-red-50 text-red-600 border-red-200 animate-pulse"
-        : "bg-amber-50 text-amber-600 border-amber-200",
+        : "bg-red-50 text-red-600 border-red-200",
     )}>
       <Clock className="h-3.5 w-3.5" />
       {m}:{s}
@@ -190,8 +191,8 @@ function Section({
   return (
     <div className={cn("bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden", className)}>
       <div className="px-6 py-4 border-b border-gray-50 flex items-center gap-2.5">
-        {Icon && <Icon className="h-4 w-4 text-[#FF6B35]" />}
-        <h3 className="font-serif font-bold text-[#0A2416] text-base">{title}</h3>
+        {Icon && <Icon className="h-4 w-4 text-primary" />}
+        <h3 className="font-serif font-bold text-foreground text-base">{title}</h3>
       </div>
       <div className="px-6 py-5">{children}</div>
     </div>
@@ -215,7 +216,7 @@ function Field({
   return (
     <div className={cn("space-y-1.5", className)}>
       <label className="block text-sm font-semibold text-gray-700">
-        {label}{required && <span className="ml-0.5 text-[#FF6B35]">*</span>}
+        {label}{required && <span className="ml-0.5 text-primary">*</span>}
       </label>
       {children}
       {error && (
@@ -242,7 +243,7 @@ function TextInput({
       autoComplete={autoComplete}
       className={cn(
         "w-full rounded-xl border-2 bg-gray-50/50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition-all duration-200 font-medium",
-        "focus:border-[#FF6B35] focus:bg-orange-50/20 hover:border-gray-300",
+        "focus:border-primary focus:bg-primary/5 hover:border-gray-300",
         error ? "border-red-400" : "border-gray-200",
       )}
     />
@@ -255,7 +256,7 @@ const PAY_METHODS = [
   { value: "vnpay",  label: "VNPay",            icon: CreditCard,  desc: "Thanh toán qua cổng VNPay" },
   { value: "momo",   label: "MoMo",             icon: Smartphone,  desc: "Ví điện tử MoMo" },
   { value: "bank",   label: "Chuyển khoản",     icon: Building2,   desc: "Chuyển khoản ngân hàng" },
-  { value: "wallet", label: "Ví BadmintonHub",  icon: Wallet,      desc: "Số dư: 500.000đ" },
+  { value: "wallet", label: "Ví ĐĨNH LÊ BADMINTON",  icon: Wallet,      desc: "Số dư: 500.000đ" },
 ]
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -544,11 +545,11 @@ export default function BookingPage() {
   // Show loading while auth initialises or redirecting unauthenticated user
   if (authLoading || !user) {
     return (
-      <div className="min-h-screen flex flex-col bg-[#F7F8FA]">
+      <div className="min-h-screen flex flex-col bg-background">
         <Navbar />
         <main className="flex-1 flex items-center justify-center">
           <div className="text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-[#FF6B35] mx-auto" />
+            <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />
             <p className="text-gray-500 mt-3 text-sm">Đang kiểm tra đăng nhập...</p>
           </div>
         </main>
@@ -558,11 +559,11 @@ export default function BookingPage() {
 
   if (!booking) {
     return (
-      <div className="min-h-screen flex flex-col bg-[#F7F8FA]">
+      <div className="min-h-screen flex flex-col bg-background">
         <Navbar />
         <main className="flex-1 flex items-center justify-center">
           <div className="text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-[#FF6B35] mx-auto" />
+            <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />
             <p className="text-gray-500 mt-3 text-sm">Đang tải thông tin đặt sân...</p>
           </div>
         </main>
@@ -573,7 +574,7 @@ export default function BookingPage() {
   // ── Màn hình hết hạn phiên ────────────────────────────────────────────────
   if (sessionExpired) {
     return (
-      <div className="min-h-screen flex flex-col bg-[#F7F8FA]">
+      <div className="min-h-screen flex flex-col bg-background">
         <Navbar />
         <main className="flex-1 flex items-center justify-center px-4">
           <div className="text-center max-w-sm mx-auto">
@@ -587,7 +588,7 @@ export default function BookingPage() {
             </p>
             <button
               onClick={() => router.push('/courts')}
-              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#FF6B35] to-[#e85a28] px-8 py-3 text-sm font-bold text-white shadow-lg"
+              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-hover px-8 py-3 text-sm font-bold text-white shadow-lg"
             >
               Chọn sân mới
             </button>
@@ -658,15 +659,15 @@ export default function BookingPage() {
     const isUrgent = sepayCountdown <= 60 && sepayStatus === 'waiting'
 
     return (
-      <div className="min-h-screen flex flex-col bg-[#F7F8FA]">
+      <div className="min-h-screen flex flex-col bg-background">
         <Navbar />
         <main className="flex-1 px-4 py-10">
           <div className="mx-auto max-w-2xl space-y-5">
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 text-center">
-              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FF6B35]/10 text-[#FF6B35]">
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
                 <QrCode className="h-7 w-7" />
               </div>
-              <h1 className="font-serif text-2xl font-bold text-[#0A2416]">Thanh toán SePay</h1>
+              <h1 className="font-serif text-2xl font-bold text-foreground">Thanh toán SePay</h1>
               <p className="mt-2 text-sm text-gray-500">
                 Quét mã QR hoặc chuyển khoản đúng nội dung bên dưới. Hệ thống sẽ tự xác nhận khi SePay báo tiền về.
               </p>
@@ -675,7 +676,7 @@ export default function BookingPage() {
                   "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold font-mono border mt-3",
                   isUrgent
                     ? "bg-red-50 text-red-600 border-red-200 animate-pulse"
-                    : "bg-amber-50 text-amber-600 border-amber-200",
+                    : "bg-red-50 text-red-600 border-red-200",
                 )}>
                   <Clock className="h-3.5 w-3.5" />
                   Còn lại: {countdownMin}:{countdownSec}
@@ -696,11 +697,11 @@ export default function BookingPage() {
             )}
 
             {sepayStatus === 'expired' && (
-              <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4">
-                <Clock className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4">
+                <Clock className="h-5 w-5 text-red-500 shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-sm font-bold text-amber-800">Hết thời gian thanh toán</p>
-                  <p className="text-xs text-amber-700 mt-0.5">
+                  <p className="text-sm font-bold text-red-800">Hết thời gian thanh toán</p>
+                  <p className="text-xs text-red-700 mt-0.5">
                     Mã QR đã hết hạn sau 10 phút. Vui lòng thử lại thanh toán.
                   </p>
                 </div>
@@ -730,8 +731,8 @@ export default function BookingPage() {
                   <InfoRow label="Tài khoản" value={sepayPayment.accountNumber || "Theo cấu hình SePay"} />
                   <div>
                     <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold">Nội dung chuyển khoản</p>
-                    <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-orange-100 bg-orange-50 px-3 py-2">
-                      <span className="flex-1 break-all font-mono text-sm font-bold text-[#FF6B35]">
+                    <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-primary/15 bg-accent px-3 py-2">
+                      <span className="flex-1 break-all font-mono text-sm font-bold text-primary">
                         {sepayPayment.transferContent}
                       </span>
                       <button
@@ -740,8 +741,8 @@ export default function BookingPage() {
                         className={cn(
                           "inline-flex h-9 w-9 items-center justify-center rounded-lg shadow-sm transition-colors",
                           copied
-                            ? "bg-green-100 text-green-600"
-                            : "bg-white text-gray-600 hover:text-[#FF6B35]"
+                            ? "bg-red-100 text-red-600"
+                            : "bg-white text-gray-600 hover:text-primary"
                         )}
                         aria-label="Copy transfer content"
                       >
@@ -750,7 +751,7 @@ export default function BookingPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 rounded-xl border border-green-100 bg-green-50 px-4 py-3 text-sm text-green-700">
+                  <div className="flex items-center gap-3 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
                     <Loader2 className="h-4 w-4 animate-spin shrink-0" />
                     Đang chờ SePay xác thực thanh toán...
                   </div>
@@ -763,7 +764,7 @@ export default function BookingPage() {
                 <button
                   type="button"
                   onClick={handleRetryPayment}
-                  className="flex-1 flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#FF6B35] to-[#e85a28] py-3.5 text-sm font-bold text-white shadow-lg shadow-[#FF6B35]/30 hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
+                  className="flex-1 flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-hover py-3.5 text-sm font-bold text-white shadow-lg shadow-primary/30 hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
                 >
                   Đổi phương thức thanh toán
                 </button>
@@ -808,14 +809,9 @@ export default function BookingPage() {
   }
 
   const getBookingDateParts = () => {
-    const dates = booking.date.split(',').map((d: string) => d.trim())
-    const [dayStr, monthStr] = dates[0].split('/')
-    const year = new Date().getFullYear()
-    const bookingDate = `${year}-${monthStr.padStart(2, '0')}-${dayStr.padStart(2, '0')}`
+    const bookingDate = booking.bookingDate ?? resolveLegacyBookingDate(booking.date)
     const [timeStart, timeEnd] = booking.timeRange.split(' - ').map((t: string) => t.trim())
-    const slotDate = new Date(year, Number(monthStr) - 1, Number(dayStr))
-
-    return { bookingDate, timeStart, timeEnd, slotDate }
+    return { bookingDate, timeStart, timeEnd }
   }
 
   const buildCompletedData = (createdBooking: any): RegularBookingData => ({
@@ -899,8 +895,8 @@ export default function BookingPage() {
       localStorage.removeItem(PENDING_PAYMENT_SESSION_KEY)
     }
 
-    const { bookingDate, timeStart, timeEnd, slotDate } = getBookingDateParts()
-    if (isSlotPast(slotDate, timeStart)) {
+    const { bookingDate, timeStart, timeEnd } = getBookingDateParts()
+    if (!bookingDate || isSlotPast(bookingDate, timeStart)) {
       localStorage.removeItem('pendingBooking')
       localStorage.removeItem(BOOKING_FORM_DRAFT_KEY)
       return {
@@ -1234,7 +1230,7 @@ export default function BookingPage() {
           </div>
         )}
         {discountApplied && (
-          <div className="flex justify-between text-sm text-[#1F6B3A]">
+          <div className="flex justify-between text-sm text-primary">
             <span>Giảm giá (10%)</span>
             <span className="font-semibold">−{formatVND(discountAmount)}</span>
           </div>
@@ -1243,20 +1239,20 @@ export default function BookingPage() {
 
       <div className="border-t border-gray-200 pt-3 flex justify-between items-baseline">
         <span className="text-sm font-semibold text-gray-600">Tổng cộng</span>
-        <span className="font-serif font-extrabold text-xl text-[#FF6B35]">{formatVND(total)}</span>
+        <span className="font-serif font-extrabold text-xl text-primary">{formatVND(total)}</span>
       </div>
     </div>
   )
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7F8FA]">
+    <div className="min-h-screen flex flex-col bg-background">
         <Navbar />
 
         <main className="flex-1 pb-24 lg:pb-10">
           {/* Header strip */}
           <div className="bg-white border-b border-gray-100">
             <div className="mx-auto max-w-5xl px-4 py-6">
-              <h1 className="font-serif text-2xl font-extrabold text-[#0A2416] mb-1">Đặt sân cầu lông</h1>
+              <h1 className="font-serif text-2xl font-extrabold text-foreground mb-1">Đặt sân cầu lông</h1>
               <p className="text-sm text-gray-500">{booking.courtName} · {booking.branch}</p>
               <div className="mt-5">
                 <Stepper step={step} />
@@ -1274,13 +1270,13 @@ export default function BookingPage() {
                 <>
                   {/* Guest warning */}
                   {isGuest && (
-                    <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4">
-                      <AlertCircle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
+                    <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4">
+                      <AlertCircle className="h-5 w-5 text-red-500 shrink-0 mt-0.5" />
                       <div>
-                        <p className="text-sm font-bold text-amber-800">Bạn đang đặt sân với tư cách khách</p>
-                        <p className="text-xs text-amber-700 mt-0.5">
+                        <p className="text-sm font-bold text-red-800">Bạn đang đặt sân với tư cách khách</p>
+                        <p className="text-xs text-red-700 mt-0.5">
                           Nhập đầy đủ thông tin ở bước sau, hoặc{" "}
-                          <a href="/register" className="font-bold underline text-[#FF6B35]">đăng ký tài khoản</a>{" "}
+                          <a href="/register" className="font-bold underline text-primary">đăng ký tài khoản</a>{" "}
                           để đặt sân nhanh hơn.
                         </p>
                       </div>
@@ -1307,7 +1303,7 @@ export default function BookingPage() {
                         <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold mb-2">Slot đã chọn</p>
                         <div className="flex flex-wrap gap-1.5">
                           {booking.slots.map(s => (
-                            <span key={s} className="inline-flex items-center rounded-lg bg-[#0A2416]/5 border border-[#0A2416]/10 px-2.5 py-1 text-xs font-semibold text-[#0A2416]">{s}</span>
+                            <span key={s} className="inline-flex items-center rounded-lg bg-brand-surface/5 border border-brand-surface/10 px-2.5 py-1 text-xs font-semibold text-foreground">{s}</span>
                           ))}
                         </div>
                       </div>
@@ -1326,7 +1322,7 @@ export default function BookingPage() {
                         <button
                           type="button"
                           onClick={() => setPeople(Math.max(1, people - 1))}
-                          className="h-8 w-8 rounded-full border-2 border-gray-200 flex items-center justify-center text-gray-600 hover:border-[#FF6B35] hover:text-[#FF6B35] transition-colors"
+                          className="h-8 w-8 rounded-full border-2 border-gray-200 flex items-center justify-center text-gray-600 hover:border-primary hover:text-primary transition-colors"
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </button>
@@ -1334,7 +1330,7 @@ export default function BookingPage() {
                         <button
                           type="button"
                           onClick={() => setPeople(Math.min(6, people + 1))}
-                          className="h-8 w-8 rounded-full border-2 border-gray-200 flex items-center justify-center text-gray-600 hover:border-[#FF6B35] hover:text-[#FF6B35] transition-colors"
+                          className="h-8 w-8 rounded-full border-2 border-gray-200 flex items-center justify-center text-gray-600 hover:border-primary hover:text-primary transition-colors"
                         >
                           <Plus className="h-3.5 w-3.5" />
                         </button>
@@ -1351,7 +1347,7 @@ export default function BookingPage() {
                         <Checkbox
                           checked={racketRental}
                           onCheckedChange={(v) => setRacketRental(!!v)}
-                          className="data-[state=checked]:bg-[#FF6B35] data-[state=checked]:border-[#FF6B35]"
+                          className="data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                         />
                       </label>
                     </div>
@@ -1367,14 +1363,14 @@ export default function BookingPage() {
                         value={note}
                         onChange={(e) => setNote(e.target.value)}
                         rows={3}
-                        className="w-full rounded-xl border-2 border-gray-200 bg-gray-50/50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition-all duration-200 resize-none focus:border-[#FF6B35] focus:bg-orange-50/20"
+                        className="w-full rounded-xl border-2 border-gray-200 bg-gray-50/50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition-all duration-200 resize-none focus:border-primary focus:bg-primary/5"
                       />
                     </div>
                   </Section>
 
                   <button
                     onClick={() => setStep(1)}
-                    className="w-full flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#FF6B35] to-[#e85a28] py-4 text-sm font-bold text-white shadow-lg shadow-[#FF6B35]/30 hover:shadow-xl hover:shadow-[#FF6B35]/40 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
+                    className="w-full flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-hover py-4 text-sm font-bold text-white shadow-lg shadow-primary/30 hover:shadow-xl hover:shadow-primary/40 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
                   >
                     Tiếp tục <ChevronRight className="h-4 w-4" />
                   </button>
@@ -1388,17 +1384,17 @@ export default function BookingPage() {
                   <div className={cn(
                     "flex items-start gap-3 rounded-2xl border px-5 py-4",
                     isGuest
-                      ? "border-amber-200 bg-amber-50"
-                      : "border-blue-100 bg-blue-50/60",
+                      ? "border-red-200 bg-red-50"
+                      : "border-red-100 bg-red-50/60",
                   )}>
-                    <AlertCircle className={cn("h-5 w-5 shrink-0 mt-0.5", isGuest ? "text-amber-500" : "text-blue-500")} />
+                    <AlertCircle className={cn("h-5 w-5 shrink-0 mt-0.5", isGuest ? "text-red-500" : "text-red-500")} />
                     <div>
-                      <p className={cn("text-sm font-bold", isGuest ? "text-amber-800" : "text-blue-800")}>
+                      <p className={cn("text-sm font-bold", isGuest ? "text-red-800" : "text-red-800")}>
                         {isGuest ? "Nhập thông tin để xác nhận đặt sân" : "Kiểm tra thông tin liên hệ"}
                       </p>
-                      <p className={cn("text-xs mt-0.5", isGuest ? "text-amber-700" : "text-blue-700")}>
+                      <p className={cn("text-xs mt-0.5", isGuest ? "text-red-700" : "text-red-700")}>
                         {isGuest
-                          ? <>Hoặc <a href="/register" className="font-bold underline text-[#FF6B35]">đăng ký tài khoản</a> để lưu thông tin và đặt sân nhanh hơn</>
+                          ? <>Hoặc <a href="/register" className="font-bold underline text-primary">đăng ký tài khoản</a> để lưu thông tin và đặt sân nhanh hơn</>
                           : "Đảm bảo thông tin chính xác để nhận thông báo đặt sân"
                         }
                       </p>
@@ -1439,7 +1435,7 @@ export default function BookingPage() {
                       <Field label="Địa chỉ" required error={errors.contactAddress} className="sm:col-span-2">
                         <div className={cn(
                           "rounded-xl border-2 transition-all duration-200",
-                          errors.contactAddress ? "border-red-400" : "border-gray-200 hover:border-gray-300 focus-within:border-[#FF6B35]",
+                          errors.contactAddress ? "border-red-400" : "border-gray-200 hover:border-gray-300 focus-within:border-primary",
                         )}>
                           <AddressInput
                             value={contactAddress}
@@ -1466,7 +1462,7 @@ export default function BookingPage() {
                     </div>
 
                     {bookForOther && (
-                      <div className="mt-4 pl-4 border-l-2 border-[#FF6B35]/30 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div className="mt-4 pl-4 border-l-2 border-primary/30 grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <Field label="Họ tên người chơi" required error={errors.otherName}>
                           <TextInput
                             value={otherName}
@@ -1499,7 +1495,7 @@ export default function BookingPage() {
                         <label key={o.value} className={cn(
                           "flex-1 flex items-center justify-center gap-2 rounded-xl border-2 py-3 text-sm font-semibold cursor-pointer transition-all",
                           notifPref === o.value
-                            ? "border-[#FF6B35] bg-[#FF6B35]/5 text-[#FF6B35]"
+                            ? "border-primary bg-primary/5 text-primary"
                             : "border-gray-200 text-gray-600 hover:border-gray-300",
                         )}>
                           <RadioGroupItem value={o.value} className="sr-only" />
@@ -1526,7 +1522,7 @@ export default function BookingPage() {
                     <button
                       onClick={proceedToPaymentStep}
                       disabled={holdingSlot}
-                      className="flex-1 flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#FF6B35] to-[#e85a28] py-3.5 text-sm font-bold text-white shadow-lg shadow-[#FF6B35]/30 hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
+                      className="flex-1 flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-hover py-3.5 text-sm font-bold text-white shadow-lg shadow-primary/30 hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
                     >
                       {holdingSlot ? <><Loader2 className="h-4 w-4 animate-spin" /> Đang giữ chỗ...</> : <>Tiếp tục <ChevronRight className="h-4 w-4" /></>}
                     </button>
@@ -1538,11 +1534,11 @@ export default function BookingPage() {
               {step === 2 && (
                 <>
                   {isGuest && (
-                    <div className="flex items-start gap-3 rounded-2xl border border-blue-100 bg-blue-50/60 px-5 py-4">
-                      <CreditCard className="h-5 w-5 text-blue-500 shrink-0 mt-0.5" />
+                    <div className="flex items-start gap-3 rounded-2xl border border-red-100 bg-red-50/60 px-5 py-4">
+                      <CreditCard className="h-5 w-5 text-red-500 shrink-0 mt-0.5" />
                       <div>
-                        <p className="text-sm font-bold text-blue-800">Thanh toán 100% trước khi sử dụng sân</p>
-                        <p className="text-xs text-blue-700 mt-0.5">Tạo tài khoản để được thanh toán sau và nhận ưu đãi thành viên.</p>
+                        <p className="text-sm font-bold text-red-800">Thanh toán 100% trước khi sử dụng sân</p>
+                        <p className="text-xs text-red-700 mt-0.5">Tạo tài khoản để được thanh toán sau và nhận ưu đãi thành viên.</p>
                       </div>
                     </div>
                   )}
@@ -1553,8 +1549,8 @@ export default function BookingPage() {
                       <div className={cn(
                         "flex-1 flex items-center rounded-xl border-2 transition-all duration-200 bg-gray-50/50",
                         discountApplied
-                          ? "border-[#1F6B3A] bg-green-50/30"
-                          : "border-gray-200 focus-within:border-[#FF6B35]",
+                          ? "border-primary bg-red-50/30"
+                          : "border-gray-200 focus-within:border-primary",
                       )}>
                         <Tag className="h-4 w-4 ml-3 text-gray-400 shrink-0" />
                         <input
@@ -1564,7 +1560,7 @@ export default function BookingPage() {
                           disabled={discountApplied}
                           className="flex-1 bg-transparent px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none font-medium"
                         />
-                        {discountApplied && <Check className="h-4 w-4 mr-3 text-[#1F6B3A] shrink-0" />}
+                        {discountApplied && <Check className="h-4 w-4 mr-3 text-primary shrink-0" />}
                       </div>
                       <button
                         onClick={handleApplyDiscount}
@@ -1572,15 +1568,15 @@ export default function BookingPage() {
                         className={cn(
                           "rounded-xl px-4 text-sm font-bold transition-all",
                           discountApplied
-                            ? "bg-[#1F6B3A]/10 text-[#1F6B3A] cursor-default"
-                            : "bg-[#0A2416] text-white hover:bg-[#0A2416]/80 disabled:opacity-40",
+                            ? "bg-primary/10 text-primary cursor-default"
+                            : "bg-brand-surface text-white hover:bg-brand-surface/80 disabled:opacity-40",
                         )}
                       >
                         {discountApplied ? "Đã áp dụng" : "Áp dụng"}
                       </button>
                     </div>
                     {discountApplied && (
-                      <p className="mt-2 text-xs font-semibold text-[#1F6B3A]">
+                      <p className="mt-2 text-xs font-semibold text-primary">
                         🎉 Giảm 10% · Tiết kiệm {formatVND(discountAmount)}
                       </p>
                     )}
@@ -1596,23 +1592,23 @@ export default function BookingPage() {
                           <label key={m.value} className={cn(
                             "flex items-center gap-4 rounded-2xl border-2 px-4 py-3.5 cursor-pointer transition-all duration-150",
                             selected
-                              ? "border-[#FF6B35] bg-[#FF6B35]/5"
+                              ? "border-primary bg-primary/5"
                               : "border-gray-100 bg-gray-50/50 hover:border-gray-200",
                           )}>
                             <RadioGroupItem value={m.value} className="sr-only" />
                             <div className={cn(
                               "h-10 w-10 rounded-xl flex items-center justify-center shrink-0 transition-colors",
-                              selected ? "bg-[#FF6B35] text-white" : "bg-white border border-gray-200 text-gray-500",
+                              selected ? "bg-primary text-white" : "bg-white border border-gray-200 text-gray-500",
                             )}>
                               <Icon className="h-5 w-5" />
                             </div>
                             <div className="flex-1">
-                              <p className={cn("text-sm font-bold", selected ? "text-[#FF6B35]" : "text-gray-800")}>{m.label}</p>
+                              <p className={cn("text-sm font-bold", selected ? "text-primary" : "text-gray-800")}>{m.label}</p>
                               <p className="text-xs text-gray-400">{m.desc}</p>
                             </div>
                             <div className={cn(
                               "h-5 w-5 rounded-full border-2 flex items-center justify-center transition-colors",
-                              selected ? "border-[#FF6B35] bg-[#FF6B35]" : "border-gray-300",
+                              selected ? "border-primary bg-primary" : "border-gray-300",
                             )}>
                               {selected && <Check className="h-3 w-3 text-white" />}
                             </div>
@@ -1622,13 +1618,13 @@ export default function BookingPage() {
                     </RadioGroup>
 
                     {paymentMethod === 'bank' && (
-                      <div className="mt-4 rounded-xl bg-[#0A2416]/5 border border-[#0A2416]/10 p-4 text-sm space-y-1.5">
-                        <p className="font-bold text-[#0A2416]">Thông tin chuyển khoản</p>
+                      <div className="mt-4 rounded-xl bg-brand-surface/5 border border-brand-surface/10 p-4 text-sm space-y-1.5">
+                        <p className="font-bold text-foreground">Thông tin chuyển khoản</p>
                         <div className="text-gray-600 space-y-1 text-xs">
                           <p>Ngân hàng: <span className="font-semibold text-gray-800">Vietcombank</span></p>
                           <p>Số TK: <span className="font-mono font-semibold text-gray-800">1234567890</span></p>
                           <p>Chủ TK: <span className="font-semibold text-gray-800">CÔNG TY TNHH BADMINTONHUB</span></p>
-                          <p>Nội dung: <span className="font-mono font-bold text-[#FF6B35]">Đặt sân {booking.courtName}</span></p>
+                          <p>Nội dung: <span className="font-mono font-bold text-primary">Đặt sân {booking.courtName}</span></p>
                         </div>
                       </div>
                     )}
@@ -1639,13 +1635,13 @@ export default function BookingPage() {
                     <Checkbox
                       checked={agreed}
                       onCheckedChange={(v) => setAgreed(!!v)}
-                      className="mt-0.5 data-[state=checked]:bg-[#FF6B35] data-[state=checked]:border-[#FF6B35]"
+                      className="mt-0.5 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                     />
                     <span className="text-sm text-gray-500 leading-relaxed">
                       Tôi đồng ý với{" "}
-                      <span className="text-[#FF6B35] font-semibold underline cursor-pointer">điều khoản sử dụng</span>
+                      <span className="text-primary font-semibold underline cursor-pointer">điều khoản sử dụng</span>
                       {" "}và{" "}
-                      <span className="text-[#FF6B35] font-semibold underline cursor-pointer">chính sách hoàn tiền</span>
+                      <span className="text-primary font-semibold underline cursor-pointer">chính sách hoàn tiền</span>
                     </span>
                   </label>
 
@@ -1669,8 +1665,8 @@ export default function BookingPage() {
                       disabled={!agreed || submitting}
                       className={cn(
                         "flex-1 flex items-center justify-center gap-2.5 rounded-2xl py-3.5 text-sm font-bold text-white transition-all duration-200",
-                        "bg-gradient-to-r from-[#FF6B35] to-[#e85a28] shadow-lg shadow-[#FF6B35]/30",
-                        "hover:shadow-xl hover:shadow-[#FF6B35]/40 hover:-translate-y-0.5 active:translate-y-0",
+                        "bg-gradient-to-r from-primary to-primary-hover shadow-lg shadow-primary/30",
+                        "hover:shadow-xl hover:shadow-primary/40 hover:-translate-y-0.5 active:translate-y-0",
                         "disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0",
                       )}
                     >
@@ -1688,7 +1684,7 @@ export default function BookingPage() {
             <div className="hidden lg:block">
               <div className="sticky top-24">
                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                  <div className="bg-[#0A2416] px-6 py-4">
+                  <div className="bg-brand-surface px-6 py-4">
                     <h3 className="font-serif font-bold text-white text-base">Tóm tắt đơn đặt</h3>
                   </div>
                   <div className="px-6 py-5">
@@ -1705,7 +1701,7 @@ export default function BookingPage() {
           <div className="flex items-center justify-between gap-4">
             <div>
               <p className="text-xs text-gray-400">{booking.slotCount} slot · {booking.courtName}</p>
-              <p className="font-serif font-extrabold text-lg text-[#FF6B35]">{formatVND(total)}</p>
+              <p className="font-serif font-extrabold text-lg text-primary">{formatVND(total)}</p>
             </div>
             {step < 2 ? (
               <button
@@ -1714,7 +1710,7 @@ export default function BookingPage() {
                   else if (step === 1) proceedToPaymentStep()
                 }}
                 disabled={holdingSlot}
-                className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#FF6B35] to-[#e85a28] px-5 py-2.5 text-sm font-bold text-white shadow-md"
+                className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-hover px-5 py-2.5 text-sm font-bold text-white shadow-md"
               >
                 {holdingSlot ? <Loader2 className="h-4 w-4 animate-spin" /> : <>Tiếp <ChevronRight className="h-4 w-4" /></>}
               </button>
@@ -1722,7 +1718,7 @@ export default function BookingPage() {
               <button
                 onClick={handleSubmit}
                 disabled={!agreed || submitting}
-                className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#FF6B35] to-[#e85a28] px-5 py-2.5 text-sm font-bold text-white shadow-md disabled:opacity-60"
+                className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-hover px-5 py-2.5 text-sm font-bold text-white shadow-md disabled:opacity-60"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
                 Thanh toán
@@ -1733,14 +1729,14 @@ export default function BookingPage() {
 
         {/* Processing overlay */}
         {submitting && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+          <div className="fixed inset-0 z-50 flex items-center justify-center modal-backdrop backdrop-blur-sm">
             <div className="bg-white rounded-3xl p-10 flex flex-col items-center gap-5 shadow-2xl mx-4">
               <div className="relative">
-                <div className="h-16 w-16 rounded-full border-4 border-gray-100 border-t-[#FF6B35] animate-spin" />
-                <Lock className="absolute inset-0 m-auto h-6 w-6 text-[#FF6B35]" />
+                <div className="h-16 w-16 rounded-full border-4 border-gray-100 border-t-primary animate-spin" />
+                <Lock className="absolute inset-0 m-auto h-6 w-6 text-primary" />
               </div>
               <div className="text-center">
-                <p className="font-serif font-bold text-[#0A2416] text-lg">Đang xử lý thanh toán</p>
+                <p className="font-serif font-bold text-foreground text-lg">Đang xử lý thanh toán</p>
                 <p className="text-sm text-gray-400 mt-1">Vui lòng không đóng trang này</p>
               </div>
             </div>

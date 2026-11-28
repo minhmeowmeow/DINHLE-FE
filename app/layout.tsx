@@ -11,7 +11,7 @@ import './globals.css'
 const _montserrat = Montserrat({
   subsets: ['latin', 'vietnamese'],
   variable: '--font-montserrat',
-  weight: ['700', '800'],
+  weight: ['700', '800', '900'],
 })
 
 const _plusJakarta = Plus_Jakarta_Sans({
@@ -21,12 +21,15 @@ const _plusJakarta = Plus_Jakarta_Sans({
 })
 
 export const metadata: Metadata = {
-  title: 'BadmintonHub - Đặt Sân Cầu Lông Online',
-  description: 'Hệ thống đặt sân cầu lông và cung cấp phụ kiện thể thao hàng đầu Việt Nam',
+  title: 'ĐĨNH LÊ BADMINTON | Đặt sân, học cầu lông & phụ kiện',
+  applicationName: 'ĐĨNH LÊ BADMINTON',
+  description: 'ĐĨNH LÊ BADMINTON — đặt sân cầu lông, đăng ký lớp học và mua phụ kiện thể thao.',
+  icons: { icon: '/brand/dinh-le-logo.png', apple: '/brand/dinh-le-logo.png' },
+  openGraph: { title: 'ĐĨNH LÊ BADMINTON', description: 'Đặt sân, học cầu lông và phụ kiện thể thao.', images: [{ url: '/brand/dinh-le-logo.png', width: 500, height: 500, alt: 'ĐĨNH LÊ BADMINTON' }] },
 }
 
 export const viewport: Viewport = {
-  themeColor: '#FF6B35',
+  themeColor: '#bc1823',
   width: 'device-width',
   initialScale: 1,
 }
@@ -44,7 +47,7 @@ export default function RootLayout({
             <CartProvider>
               {children}
               <AiChatbox />
-              <Toaster richColors position="top-right" />
+              <Toaster theme="light" position="top-right" />
             </CartProvider>
           </InventoryProvider>
         </AuthProvider>

@@ -46,7 +46,7 @@ export default function SepayCancelPage() {
   }, [router]);
 
   return (
-    <main className="min-h-screen bg-gray-50 flex items-center justify-center">
+    <main className="min-h-screen bg-background flex items-center justify-center">
       <p className="text-sm text-gray-500">Đang quay lại chọn thanh toán...</p>
     </main>
   );

@@ -284,7 +284,7 @@ export default function HubBalancePage() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="font-serif text-2xl font-extrabold flex items-center gap-2">
-            <Scale className="h-6 w-6 text-purple-600" /> Cân bằng tồn kho
+            <Scale className="h-6 w-6 text-red-600" /> Cân bằng tồn kho
           </h1>
           <p className="text-sm text-muted-foreground">
             So sánh tồn kho các chi nhánh và điều chuyển từ Hub để cân bằng
@@ -294,7 +294,7 @@ export default function HubBalancePage() {
           <Button
             variant="default"
             size="sm"
-            className="gap-1.5 bg-purple-600 hover:bg-purple-700"
+            className="gap-1.5 bg-red-600 hover:bg-red-700"
             onClick={handleAutoBalance}
             disabled={needsRestockCount === 0}
           >
@@ -305,17 +305,17 @@ export default function HubBalancePage() {
 
       {/* Success messages */}
       {balanceSuccess && (
-        <div className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200 mb-4">
-          <CheckCircle2 className="h-5 w-5 text-green-600" />
-          <p className="text-sm font-medium text-green-800">
+        <div className="flex items-center gap-3 p-3 bg-red-50 rounded-lg border border-red-200 mb-4">
+          <CheckCircle2 className="h-5 w-5 text-red-600" />
+          <p className="text-sm font-medium text-red-800">
             Cân bằng tồn kho thành công! Các phiếu điều chuyển đã được tạo và xuất kho từ Hub.
           </p>
         </div>
       )}
       {manualSuccess && (
-        <div className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200 mb-4">
-          <CheckCircle2 className="h-5 w-5 text-green-600" />
-          <p className="text-sm font-medium text-green-800">
+        <div className="flex items-center gap-3 p-3 bg-red-50 rounded-lg border border-red-200 mb-4">
+          <CheckCircle2 className="h-5 w-5 text-red-600" />
+          <p className="text-sm font-medium text-red-800">
             Điều chuyển thủ công thành công! Hàng đã xuất từ Hub.
           </p>
         </div>
@@ -326,16 +326,16 @@ export default function HubBalancePage() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-2">
-              <span className="p-2 rounded-lg bg-purple-100 text-purple-600"><Package className="h-5 w-5" /></span>
+              <span className="p-2 rounded-lg bg-red-100 text-red-600"><Package className="h-5 w-5" /></span>
             </div>
             <p className="font-serif text-2xl font-extrabold mt-3">{balanceData.length}</p>
             <p className="text-sm text-muted-foreground">SKU theo dõi</p>
           </CardContent>
         </Card>
-        <Card className={needsRestockCount > 0 ? "border-amber-200" : ""}>
+        <Card className={needsRestockCount > 0 ? "border-red-200" : ""}>
           <CardContent className="p-4">
             <div className="flex items-center gap-2">
-              <span className="p-2 rounded-lg bg-amber-100 text-amber-600"><AlertTriangle className="h-5 w-5" /></span>
+              <span className="p-2 rounded-lg bg-red-100 text-red-600"><AlertTriangle className="h-5 w-5" /></span>
             </div>
             <p className="font-serif text-2xl font-extrabold mt-3">{needsRestockCount}</p>
             <p className="text-sm text-muted-foreground">SKU cần bổ sung</p>
@@ -384,7 +384,7 @@ export default function HubBalancePage() {
                 <TableHead className="text-xs">SKU</TableHead>
                 <TableHead className="text-xs">Sản phẩm</TableHead>
                 <TableHead className="text-xs">Danh mục</TableHead>
-                <TableHead className="text-xs text-center bg-purple-50">
+                <TableHead className="text-xs text-center bg-red-50">
                   <div className="flex items-center justify-center gap-1">
                     <Warehouse className="h-3 w-3" /> Hub
                   </div>
@@ -403,14 +403,14 @@ export default function HubBalancePage() {
                 <TableRow key={item.sku} className={cn(
                   "hover:bg-muted/50",
                   idx % 2 !== 0 && "bg-muted/20",
-                  item.totalDeficit > 0 && "bg-amber-50/30",
+                  item.totalDeficit > 0 && "bg-red-50/30",
                   item.branches.some(b => b.status === "out") && "bg-red-50/30",
                 )}>
                   <TableCell className="font-mono text-xs text-primary">{item.sku}</TableCell>
                   <TableCell className="text-sm font-medium">{item.name}</TableCell>
                   <TableCell><Badge variant="outline" className="text-xs">{item.category}</Badge></TableCell>
-                  <TableCell className="text-center bg-purple-50/50">
-                    <span className="font-semibold text-purple-700">{item.hubAvailable}</span>
+                  <TableCell className="text-center bg-red-50/50">
+                    <span className="font-semibold text-red-700">{item.hubAvailable}</span>
                   </TableCell>
                   {item.branches.map(branch => (
                     <TableCell key={branch.warehouse} className="text-center">
@@ -418,8 +418,8 @@ export default function HubBalancePage() {
                         <Badge className={cn(
                           "text-xs min-w-[36px] justify-center",
                           branch.status === "out" ? "bg-red-100 text-red-700" :
-                          branch.status === "low" ? "bg-amber-100 text-amber-700" :
-                          "bg-green-100 text-green-700"
+                          branch.status === "low" ? "bg-red-100 text-red-700" :
+                          "bg-red-100 text-red-700"
                         )}>
                           {branch.available}
                         </Badge>
@@ -433,7 +433,7 @@ export default function HubBalancePage() {
                     {item.totalDeficit > 0 ? (
                       <Badge className="bg-red-100 text-red-700 text-xs">-{item.totalDeficit}</Badge>
                     ) : (
-                      <Badge className="bg-green-100 text-green-700 text-xs">Đủ</Badge>
+                      <Badge className="bg-red-100 text-red-700 text-xs">Đủ</Badge>
                     )}
                   </TableCell>
                   <TableCell className="text-center">
@@ -450,7 +450,7 @@ export default function HubBalancePage() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-7 w-7 p-0 text-purple-600 hover:text-purple-700"
+                          className="h-7 w-7 p-0 text-red-600 hover:text-red-700"
                           onClick={() => openManualFromSku(item.sku)}
                         >
                           <Send className="h-3.5 w-3.5" />
@@ -470,7 +470,7 @@ export default function HubBalancePage() {
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle className="font-serif flex items-center gap-2">
-              <Package className="h-5 w-5 text-purple-600" />
+              <Package className="h-5 w-5 text-red-600" />
               Chi tiết tồn kho — {selectedDetail?.name}
             </DialogTitle>
           </DialogHeader>
@@ -495,15 +495,15 @@ export default function HubBalancePage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  <TableRow className="bg-purple-50/50">
-                    <TableCell className="text-sm font-semibold text-purple-700">
+                  <TableRow className="bg-red-50/50">
+                    <TableCell className="text-sm font-semibold text-red-700">
                       <div className="flex items-center gap-1"><Warehouse className="h-3.5 w-3.5" /> Kho Hub</div>
                     </TableCell>
                     <TableCell className="text-center font-semibold">{selectedDetail.hubAvailable}</TableCell>
-                    <TableCell className="text-center font-semibold text-purple-700">{selectedDetail.hubAvailable}</TableCell>
+                    <TableCell className="text-center font-semibold text-red-700">{selectedDetail.hubAvailable}</TableCell>
                     <TableCell className="text-center text-muted-foreground">—</TableCell>
                     <TableCell className="text-center text-muted-foreground">—</TableCell>
-                    <TableCell className="text-center"><Badge className="bg-purple-100 text-purple-700 text-xs">Hub</Badge></TableCell>
+                    <TableCell className="text-center"><Badge className="bg-red-100 text-red-700 text-xs">Hub</Badge></TableCell>
                     <TableCell className="text-center text-muted-foreground">—</TableCell>
                   </TableRow>
                   {selectedDetail.branches.map(branch => (
@@ -517,8 +517,8 @@ export default function HubBalancePage() {
                         <Badge className={cn(
                           "text-xs",
                           branch.status === "out" ? "bg-red-100 text-red-700" :
-                          branch.status === "low" ? "bg-amber-100 text-amber-700" :
-                          "bg-green-100 text-green-700"
+                          branch.status === "low" ? "bg-red-100 text-red-700" :
+                          "bg-red-100 text-red-700"
                         )}>
                           {branch.status === "out" ? "Hết hàng" : branch.status === "low" ? "Sắp hết" : "Ổn"}
                         </Badge>
@@ -527,7 +527,7 @@ export default function HubBalancePage() {
                         {branch.deficit > 0 ? (
                           <span className="text-sm font-semibold text-red-600">+{branch.deficit}</span>
                         ) : (
-                          <span className="text-sm text-green-600">0</span>
+                          <span className="text-sm text-red-600">0</span>
                         )}
                       </TableCell>
                     </TableRow>
@@ -546,7 +546,7 @@ export default function HubBalancePage() {
             {selectedDetail && selectedDetail.totalDeficit > 0 && selectedDetail.hubAvailable > 0 && (
               <Button
                 variant="default"
-                className="gap-1.5 bg-purple-600 hover:bg-purple-700"
+                className="gap-1.5 bg-red-600 hover:bg-red-700"
                 onClick={() => {
                   setDetailOpen(false)
                   openManualFromSku(selectedDetail.sku)
@@ -567,7 +567,7 @@ export default function HubBalancePage() {
         <DialogContent className="sm:max-w-2xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-serif flex items-center gap-2">
-              <Zap className="h-5 w-5 text-purple-600" /> Xác nhận cân bằng tồn kho tự động
+              <Zap className="h-5 w-5 text-red-600" /> Xác nhận cân bằng tồn kho tự động
             </DialogTitle>
           </DialogHeader>
 
@@ -585,9 +585,9 @@ export default function HubBalancePage() {
                 <Card key={wh}>
                   <CardHeader className="py-3">
                     <CardTitle className="text-sm flex items-center gap-2">
-                      <ArrowRight className="h-4 w-4 text-purple-600" />
+                      <ArrowRight className="h-4 w-4 text-red-600" />
                       Kho Hub → {wh}
-                      <Badge className="ml-auto bg-purple-100 text-purple-700 text-xs">{items.length} SKU</Badge>
+                      <Badge className="ml-auto bg-red-100 text-red-700 text-xs">{items.length} SKU</Badge>
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="p-0">
@@ -648,10 +648,10 @@ export default function HubBalancePage() {
               )
             })}
 
-            <div className="p-3 bg-purple-50 rounded-lg">
+            <div className="p-3 bg-red-50 rounded-lg">
               <div className="flex items-center justify-between text-sm">
                 <span className="font-medium">Tổng giá trị điều chuyển:</span>
-                <span className="font-serif text-lg font-extrabold text-purple-700">
+                <span className="font-serif text-lg font-extrabold text-red-700">
                   {formatVND(balancePlan.reduce((s, p) => s + p.qty * p.unitCost, 0))}
                 </span>
               </div>
@@ -672,7 +672,7 @@ export default function HubBalancePage() {
               <Button variant="outline">Hủy</Button>
             </DialogClose>
             <Button
-              className="gap-1.5 bg-purple-600 hover:bg-purple-700"
+              className="gap-1.5 bg-red-600 hover:bg-red-700"
               onClick={handleConfirmBalance}
               disabled={balancePlan.length === 0}
             >
@@ -687,7 +687,7 @@ export default function HubBalancePage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-serif flex items-center gap-2">
-              <Send className="h-5 w-5 text-purple-600" /> Xuất điều chuyển thủ công
+              <Send className="h-5 w-5 text-red-600" /> Xuất điều chuyển thủ công
             </DialogTitle>
           </DialogHeader>
 
@@ -755,7 +755,7 @@ export default function HubBalancePage() {
               <Button variant="outline">Hủy</Button>
             </DialogClose>
             <Button
-              className="gap-1.5 bg-purple-600 hover:bg-purple-700"
+              className="gap-1.5 bg-red-600 hover:bg-red-700"
               onClick={handleManualTransfer}
               disabled={!manualSku || !manualWarehouse || manualQty <= 0}
             >

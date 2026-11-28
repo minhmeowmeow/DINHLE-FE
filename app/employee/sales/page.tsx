@@ -116,19 +116,19 @@ interface ExistingCustomer {
 }
 
 const orderStatusConfig: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
-  pending: { label: "Chờ duyệt", color: "bg-amber-100 text-amber-800", icon: <Clock className="h-3.5 w-3.5" /> },
-  approved: { label: "Đã duyệt", color: "bg-blue-100 text-blue-800", icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
+  pending: { label: "Chờ duyệt", color: "bg-red-100 text-red-800", icon: <Clock className="h-3.5 w-3.5" /> },
+  approved: { label: "Đã duyệt", color: "bg-red-100 text-red-800", icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
   rejected: { label: "Từ chối", color: "bg-red-100 text-red-800", icon: <XCircle className="h-3.5 w-3.5" /> },
-  exported: { label: "Đã xuất kho", color: "bg-green-100 text-green-800", icon: <Package className="h-3.5 w-3.5" /> },
-  processing: { label: "Đang xử lý", color: "bg-blue-100 text-blue-800", icon: <Package className="h-3.5 w-3.5" /> },
-  shipping: { label: "Đang giao", color: "bg-purple-100 text-purple-800", icon: <Truck className="h-3.5 w-3.5" /> },
-  delivered: { label: "Đã giao", color: "bg-green-100 text-green-800", icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
+  exported: { label: "Đã xuất kho", color: "bg-red-100 text-red-800", icon: <Package className="h-3.5 w-3.5" /> },
+  processing: { label: "Đang xử lý", color: "bg-red-100 text-red-800", icon: <Package className="h-3.5 w-3.5" /> },
+  shipping: { label: "Đang giao", color: "bg-red-100 text-red-800", icon: <Truck className="h-3.5 w-3.5" /> },
+  delivered: { label: "Đã giao", color: "bg-red-100 text-red-800", icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
   cancelled: { label: "Đã hủy", color: "bg-red-100 text-red-800", icon: <XCircle className="h-3.5 w-3.5" /> },
 }
 
 const slipStatusConfig: Record<string, { label: string; color: string }> = {
-  pending: { label: "Chờ xuất", color: "bg-amber-100 text-amber-800" },
-  completed: { label: "Đã xuất", color: "bg-green-100 text-green-800" },
+  pending: { label: "Chờ xuất", color: "bg-red-100 text-red-800" },
+  completed: { label: "Đã xuất", color: "bg-red-100 text-red-800" },
 }
 
 const paymentLabels: Record<string, string> = {
@@ -686,13 +686,13 @@ export default function EmployeeSales() {
       </div>
 
       {saleSuccess && lastSale && (
-        <div className="flex items-center gap-3 p-4 bg-green-50 rounded-lg border border-green-200 mb-6">
-          <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0" />
+        <div className="flex items-center gap-3 p-4 bg-red-50 rounded-lg border border-red-200 mb-6">
+          <CheckCircle2 className="h-5 w-5 text-red-600 shrink-0" />
           <div className="flex-1">
-            <p className="text-sm font-medium text-green-800">
+            <p className="text-sm font-medium text-red-800">
               Tạo đơn thành công! Mã hóa đơn: <strong>{lastSale.id}</strong> — đang chờ duyệt
             </p>
-            <p className="text-xs text-green-700 mt-0.5">
+            <p className="text-xs text-red-700 mt-0.5">
               Tổng tiền: {formatVND(lastSale.finalTotal)} • Khách hàng: {lastSale.customer} • {lastSale.paymentMethod}
             </p>
           </div>
@@ -711,13 +711,13 @@ export default function EmployeeSales() {
           <TabsTrigger value="orders" className="gap-1.5">
             <ClipboardList className="h-3.5 w-3.5" /> Danh sách đơn
             {pendingOrdersCount > 0 && (
-              <Badge className="ml-1 h-5 min-w-[20px] rounded-full bg-amber-500 text-white text-[10px] px-1.5">{pendingOrdersCount}</Badge>
+              <Badge className="ml-1 h-5 min-w-[20px] rounded-full bg-red-500 text-white text-[10px] px-1.5">{pendingOrdersCount}</Badge>
             )}
           </TabsTrigger>
           <TabsTrigger value="slips" className="gap-1.5">
             <FileText className="h-3.5 w-3.5" /> Phiếu xuất kho
             {pendingSlipsCount > 0 && (
-              <Badge className="ml-1 h-5 min-w-[20px] rounded-full bg-orange-500 text-white text-[10px] px-1.5">{pendingSlipsCount}</Badge>
+              <Badge className="ml-1 h-5 min-w-[20px] rounded-full bg-red-500 text-white text-[10px] px-1.5">{pendingSlipsCount}</Badge>
             )}
           </TabsTrigger>
           <TabsTrigger value="history" className="gap-1.5"><Receipt className="h-3.5 w-3.5" /> Lịch sử bán</TabsTrigger>
@@ -730,7 +730,7 @@ export default function EmployeeSales() {
               <Card>
                 <CardHeader className="pb-3">
                   <CardTitle className="font-serif text-lg flex items-center gap-2">
-                    <Warehouse className="h-5 w-5 text-blue-600" />
+                    <Warehouse className="h-5 w-5 text-red-600" />
                     {selectedWarehouse === "__all__" ? "Tất cả kho" : selectedWarehouse?.replace("Kho ", "") || "Kho"} — Chọn sản phẩm
                     <Badge variant="secondary" className="ml-auto text-xs font-normal">
                       {filteredInventory.length} SKU
@@ -749,7 +749,7 @@ export default function EmployeeSales() {
                         {allWarehouses.map(wh => (
                           <SelectItem key={wh} value={wh} className="text-xs">
                             {wh}
-                            {wh === user?.warehouse && <span className="ml-1 text-blue-600">(Kho bạn)</span>}
+                            {wh === user?.warehouse && <span className="ml-1 text-red-600">(Kho bạn)</span>}
                           </SelectItem>
                         ))}
                         {allWarehouses.length > 1 && (
@@ -835,7 +835,7 @@ export default function EmployeeSales() {
                           return (
                             <TableRow key={`${item.sku}-${item.warehouse}`} className={cn(
                               "hover:bg-muted/50",
-                              inCart && "bg-blue-50/50",
+                              inCart && "bg-red-50/50",
                               isOut && "opacity-50"
                             )}>
                               <TableCell>
@@ -865,7 +865,7 @@ export default function EmployeeSales() {
                               <TableCell className="text-center">
                                 <span className={cn(
                                   "text-sm font-semibold",
-                                  isOut ? "text-red-500" : isLow ? "text-amber-600" : "text-green-600"
+                                  isOut ? "text-red-500" : isLow ? "text-red-600" : "text-red-600"
                                 )}>
                                   {item.available}
                                 </span>
@@ -907,9 +907,9 @@ export default function EmployeeSales() {
               <Card className="sticky top-20">
                 <CardHeader className="pb-3">
                   <CardTitle className="font-serif text-lg flex items-center gap-2">
-                    <Receipt className="h-5 w-5 text-green-600" /> Hóa đơn
+                    <Receipt className="h-5 w-5 text-red-600" /> Hóa đơn
                     {cart.length > 0 && (
-                      <Badge className="ml-auto bg-blue-600">{cart.length} SP</Badge>
+                      <Badge className="ml-auto bg-red-600">{cart.length} SP</Badge>
                     )}
                   </CardTitle>
                 </CardHeader>
@@ -994,7 +994,7 @@ export default function EmployeeSales() {
                                           </span>
                                         </div>
                                         {selectedCustomer?.id === option.id && (
-                                          <Check className="h-3.5 w-3.5 text-blue-600" />
+                                          <Check className="h-3.5 w-3.5 text-red-600" />
                                         )}
                                       </CommandItem>
                                     ))}
@@ -1119,7 +1119,7 @@ export default function EmployeeSales() {
                               key={pm.value}
                               variant={paymentMethod === pm.value ? "default" : "outline"}
                               size="sm"
-                              className={cn("h-8 text-xs gap-1.5", paymentMethod === pm.value && "bg-blue-600 hover:bg-blue-700")}
+                              className={cn("h-8 text-xs gap-1.5", paymentMethod === pm.value && "bg-red-600 hover:bg-red-700")}
                               onClick={() => setPaymentMethod(pm.value)}
                             >
                               {pm.icon}
@@ -1176,7 +1176,7 @@ export default function EmployeeSales() {
                         </Button>
                         <Dialog>
                           <DialogTrigger asChild>
-                            <Button className="flex-1 bg-blue-600 hover:bg-blue-700" disabled={cart.length === 0}>
+                            <Button className="flex-1 bg-red-600 hover:bg-red-700" disabled={cart.length === 0}>
                               <DollarSign className="h-4 w-4 mr-1" /> Thanh toán
                             </Button>
                           </DialogTrigger>
@@ -1185,8 +1185,8 @@ export default function EmployeeSales() {
                               <DialogTitle className="font-serif">Xác nhận thanh toán</DialogTitle>
                             </DialogHeader>
                             <div className="space-y-3">
-                              <div className="flex items-start gap-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
-                                <Receipt className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
+                              <div className="flex items-start gap-3 p-3 bg-red-50 rounded-lg border border-red-200">
+                                <Receipt className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
                                 <div className="text-sm space-y-1">
                                   <p>Khách hàng: <strong>{customerName || "Khách lẻ"}</strong></p>
                                   <p>Số sản phẩm: <strong>{cart.reduce((s, i) => s + i.qty, 0)}</strong></p>
@@ -1205,7 +1205,7 @@ export default function EmployeeSales() {
                                 <Button variant="outline">Huỷ</Button>
                               </DialogClose>
                               <DialogClose asChild>
-                                <Button className="bg-blue-600 hover:bg-blue-700" onClick={handleConfirmSale}>
+                                <Button className="bg-red-600 hover:bg-red-700" onClick={handleConfirmSale}>
                                   <CheckCircle2 className="h-4 w-4 mr-1" /> Xác nhận
                                 </Button>
                               </DialogClose>
@@ -1251,7 +1251,7 @@ export default function EmployeeSales() {
                 <ClipboardList className="h-4 w-4" />
                 <span>{filteredSalesOrders.length} đơn</span>
                 {pendingOrdersCount > 0 && (
-                  <Badge className="bg-amber-100 text-amber-700 text-xs">{pendingOrdersCount} chờ duyệt</Badge>
+                  <Badge className="bg-red-100 text-red-700 text-xs">{pendingOrdersCount} chờ duyệt</Badge>
                 )}
               </div>
             </div>
@@ -1286,9 +1286,9 @@ export default function EmployeeSales() {
                         return (
                           <TableRow key={order.id} className={cn(
                             "hover:bg-muted/50",
-                            order.status === "pending" && "bg-amber-50/30"
+                            order.status === "pending" && "bg-red-50/30"
                           )}>
-                            <TableCell className="font-mono text-xs text-blue-600 font-bold">{order.id}</TableCell>
+                            <TableCell className="font-mono text-xs text-red-600 font-bold">{order.id}</TableCell>
                             <TableCell className="text-sm">{order.date} {order.time}</TableCell>
                             <TableCell>
                               <p className="text-sm font-medium">{order.customer}</p>
@@ -1324,8 +1324,8 @@ export default function EmployeeSales() {
               <Card>
                 <CardHeader>
                   <CardTitle className="font-serif text-lg flex items-center gap-2">
-                    <Truck className="h-5 w-5 text-purple-600" /> Đơn hàng online
-                    <Badge className="ml-auto bg-purple-100 text-purple-700 text-xs">{onlineOrders.length} đơn</Badge>
+                    <Truck className="h-5 w-5 text-red-600" /> Đơn hàng online
+                    <Badge className="ml-auto bg-red-100 text-red-700 text-xs">{onlineOrders.length} đơn</Badge>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
@@ -1347,7 +1347,7 @@ export default function EmployeeSales() {
                         const statusCfg = orderStatusConfig[order.status] || orderStatusConfig.pending
                         return (
                           <TableRow key={order.id} className="hover:bg-muted/50">
-                            <TableCell className="font-mono text-xs text-purple-600 font-bold">{order.id}</TableCell>
+                            <TableCell className="font-mono text-xs text-red-600 font-bold">{order.id}</TableCell>
                             <TableCell className="text-sm">{new Date(order.createdAt).toLocaleDateString("vi-VN")}</TableCell>
                             <TableCell>
                               <p className="text-sm font-medium">{order.customer.name}</p>
@@ -1446,9 +1446,9 @@ export default function EmployeeSales() {
                       </div>
                     </div>
                     {selectedOrderDetail.exportSlipId && (
-                      <div className="flex items-center gap-2 p-2 bg-green-50 rounded-lg border border-green-200 text-sm">
-                        <FileText className="h-4 w-4 text-green-600" />
-                        <span>Phiếu xuất kho: <strong className="text-green-700 font-mono">{formatPXKReference(selectedOrderDetail.exportSlipId, selectedOrderDetail.date)}</strong></span>
+                      <div className="flex items-center gap-2 p-2 bg-red-50 rounded-lg border border-red-200 text-sm">
+                        <FileText className="h-4 w-4 text-red-600" />
+                        <span>Phiếu xuất kho: <strong className="text-red-700 font-mono">{formatPXKReference(selectedOrderDetail.exportSlipId, selectedOrderDetail.date)}</strong></span>
                       </div>
                     )}
                     {selectedOrderDetail.rejectReason && (
@@ -1481,7 +1481,7 @@ export default function EmployeeSales() {
                 <>
                   <DialogHeader>
                     <DialogTitle className="font-serif flex items-center gap-2">
-                      <Truck className="h-5 w-5 text-purple-600" /> Đơn online {selectedOnlineOrder.id}
+                      <Truck className="h-5 w-5 text-red-600" /> Đơn online {selectedOnlineOrder.id}
                     </DialogTitle>
                   </DialogHeader>
                   <div className="space-y-4">
@@ -1621,7 +1621,7 @@ export default function EmployeeSales() {
                 <FileText className="h-4 w-4" />
                 <span>{filteredExportSlips.length} phiếu</span>
                 {pendingSlipsCount > 0 && (
-                  <Badge className="bg-orange-100 text-orange-700 text-xs">{pendingSlipsCount} chờ xuất</Badge>
+                  <Badge className="bg-red-100 text-red-700 text-xs">{pendingSlipsCount} chờ xuất</Badge>
                 )}
               </div>
             </div>
@@ -1656,10 +1656,10 @@ export default function EmployeeSales() {
                         return (
                           <TableRow key={slip.id} className={cn(
                             "hover:bg-muted/50",
-                            slip.status === "pending" && "bg-orange-50/30"
+                            slip.status === "pending" && "bg-red-50/30"
                           )}>
-                            <TableCell className="font-mono text-xs text-orange-600 font-bold">{formatExportSlipReference(slip)}</TableCell>
-                            <TableCell className="font-mono text-xs text-blue-600">{slip.orderId}</TableCell>
+                            <TableCell className="font-mono text-xs text-red-600 font-bold">{formatExportSlipReference(slip)}</TableCell>
+                            <TableCell className="font-mono text-xs text-red-600">{slip.orderId}</TableCell>
                             <TableCell className="text-sm">{slip.date}</TableCell>
                             <TableCell className="text-sm">{slip.customer}</TableCell>
                             <TableCell className="text-center text-sm">{slip.items.length}</TableCell>
@@ -1690,12 +1690,12 @@ export default function EmployeeSales() {
                 <>
                   <DialogHeader>
                     <DialogTitle className="font-serif flex items-center gap-2">
-                      <FileText className="h-5 w-5 text-orange-600" /> Phiếu xuất kho {selectedSlipDetail.id}
+                      <FileText className="h-5 w-5 text-red-600" /> Phiếu xuất kho {selectedSlipDetail.id}
                     </DialogTitle>
                   </DialogHeader>
                   <div className="space-y-4">
                     <div className="grid grid-cols-2 gap-3 text-sm">
-                      <div><span className="text-muted-foreground">Đơn hàng:</span> <strong className="font-mono text-blue-600">{selectedSlipDetail.orderId}</strong></div>
+                      <div><span className="text-muted-foreground">Đơn hàng:</span> <strong className="font-mono text-red-600">{selectedSlipDetail.orderId}</strong></div>
                       <div><span className="text-muted-foreground">Ngày tạo:</span> {selectedSlipDetail.date}</div>
                       <div><span className="text-muted-foreground">Khách hàng:</span> <strong>{selectedSlipDetail.customer}</strong></div>
                       <div><span className="text-muted-foreground">Người tạo:</span> {selectedSlipDetail.createdBy}</div>
@@ -1757,7 +1757,7 @@ export default function EmployeeSales() {
           <Card>
             <CardHeader>
               <CardTitle className="font-serif text-lg flex items-center gap-2">
-                <Receipt className="h-5 w-5 text-blue-600" /> Lịch sử bán hàng
+                <Receipt className="h-5 w-5 text-red-600" /> Lịch sử bán hàng
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -1785,7 +1785,7 @@ export default function EmployeeSales() {
                   <TableBody>
                     {salesHistoryRecords.map(sale => (
                       <TableRow key={sale.id}>
-                        <TableCell className="font-mono text-xs text-blue-600">{sale.id}</TableCell>
+                        <TableCell className="font-mono text-xs text-red-600">{sale.id}</TableCell>
                         <TableCell className="text-sm">{sale.date} {sale.time}</TableCell>
                         <TableCell className="text-sm font-medium">{sale.customer}</TableCell>
                         <TableCell className="text-center text-sm">{sale.items.reduce((s, i) => s + i.qty, 0)}</TableCell>

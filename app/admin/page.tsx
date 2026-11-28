@@ -12,6 +12,7 @@ import { formatVND } from "@/lib/utils"
 import { bookingApi, inventoryApi, apiFetch, ApiBooking } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useState, useEffect } from "react"
+import { useLiveRefresh } from "@/hooks/use-live-refresh"
 import { AreaChart, Area, PieChart, Pie, Cell, ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts"
 
 // ─── Types ───────────────────────────────────
@@ -30,7 +31,7 @@ interface DashboardStats {
   paymentMethods: { name: string; value: number; color: string }[]
 }
 
-const COURT_COLORS = ["#FF6B35", "#1F6B3A", "#0F172A", "#0d6efd", "#d63384"]
+const COURT_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"]
 
 export default function AdminDashboard() {
   const [stats, setStats]               = useState<DashboardStats | null>(null)
@@ -38,8 +39,8 @@ export default function AdminDashboard() {
   const [stockAlerts, setStockAlerts]   = useState<any[]>([])
   const [loading, setLoading]           = useState(true)
 
-  useEffect(() => {
-    Promise.all([
+  const loadDashboard = async () => {
+    await Promise.all([
       // Stats thật từ BE
       apiFetch('/stats/dashboard?range=7d').then(res => {
         if (res.success && res.data) setStats(res.data as DashboardStats)
@@ -55,7 +56,11 @@ export default function AdminDashboard() {
         if (res.success && res.data) setStockAlerts(res.data)
       }).catch(() => {}),
     ]).finally(() => setLoading(false))
+  }
+  useEffect(() => {
+    void loadDashboard()
   }, [])
+  useLiveRefresh(loadDashboard, 20000, !loading)
 
   // ─── KPI Cards từ data thật ───────────────
   const kpis = stats ? [
@@ -109,7 +114,7 @@ export default function AdminDashboard() {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <span className="p-2 rounded-lg bg-primary/10 text-primary">{kpi.icon}</span>
-                <span className={cn("flex items-center gap-0.5 text-xs font-semibold", kpi.up ? "text-green-600" : "text-red-600")}>
+                <span className={cn("flex items-center gap-0.5 text-xs font-semibold", kpi.up ? "text-red-600" : "text-red-600")}>
                   {kpi.up ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
                   {kpi.change}
                 </span>
@@ -139,8 +144,8 @@ export default function AdminDashboard() {
                     contentStyle={{ backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '8px', fontSize: '12px' }}
                     formatter={(value: number) => [formatVND(value), '']}
                   />
-                  <Area type="monotone" dataKey="booking" stackId="1" stroke="#FF6B35" fill="#FF6B35" fillOpacity={0.3} name="Đặt sân" />
-                  <Area type="monotone" dataKey="shop" stackId="1" stroke="#1F6B3A" fill="#1F6B3A" fillOpacity={0.3} name="Cửa hàng" />
+                  <Area type="monotone" dataKey="booking" stackId="1" stroke="var(--chart-1)" fill="var(--chart-1)" fillOpacity={0.3} name="Đặt sân" />
+                  <Area type="monotone" dataKey="shop" stackId="1" stroke="var(--chart-2)" fill="var(--chart-2)" fillOpacity={0.3} name="Cửa hàng" />
                 </AreaChart>
               </ResponsiveContainer>
             )}
@@ -197,8 +202,8 @@ export default function AdminDashboard() {
             <div className="flex items-center justify-between">
               <CardTitle className="font-serif text-lg flex items-center gap-2">
                 Booking gần đây
-                <Badge className="bg-green-100 text-green-700 border-green-200 text-[10px]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse mr-1" /> Live
+                <Badge className="bg-red-100 text-red-700 border-red-200 text-[10px]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse mr-1" /> Live
                 </Badge>
               </CardTitle>
             </div>
@@ -250,10 +255,10 @@ export default function AdminDashboard() {
                 </TableHeader>
                 <TableBody>
                   {stockAlerts.map((item: any, idx: number) => (
-                    <TableRow key={`${item.sku}-${idx}`} className="bg-amber-50/50">
+                    <TableRow key={`${item.sku}-${idx}`} className="bg-red-50/50">
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
+                          <AlertTriangle className="h-4 w-4 text-red-500 shrink-0" />
                           <div>
                             <p className="text-sm font-medium">{item.product_name || item.name}</p>
                             <p className="text-xs text-muted-foreground">{item.sku}</p>
@@ -261,7 +266,7 @@ export default function AdminDashboard() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <span className={cn("text-sm font-semibold", (item.quantity || 0) === 0 ? "text-red-600" : "text-amber-600")}>
+                        <span className={cn("text-sm font-semibold", (item.quantity || 0) === 0 ? "text-red-600" : "text-red-600")}>
                           {item.quantity ?? item.available ?? 0}
                         </span>
                       </TableCell>

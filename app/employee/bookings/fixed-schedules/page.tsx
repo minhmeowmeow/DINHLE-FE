@@ -33,6 +33,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { apiFetch, courtApi, fixedScheduleApi, paymentApi, type ApiCourt } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
+import { useBusinessDate } from "@/hooks/use-live-refresh"
 import { cn, formatVND, formatFixedScheduleReference } from "@/lib/utils"
 
 type AdjustType = "skip" | "reschedule" | "change_court"
@@ -133,11 +134,11 @@ const scheduleStatusLabels: Record<string, string> = {
 }
 
 const scheduleStatusClass: Record<string, string> = {
-  active: "bg-green-50 text-green-700 border-green-200",
-  confirmed: "bg-green-50 text-green-700 border-green-200",
-  deposited: "bg-blue-50 text-blue-700 border-blue-200",
-  pending: "bg-amber-50 text-amber-700 border-amber-200",
-  completed: "bg-blue-50 text-blue-700 border-blue-200",
+  active: "bg-red-50 text-red-700 border-red-200",
+  confirmed: "bg-red-50 text-red-700 border-red-200",
+  deposited: "bg-red-50 text-red-700 border-red-200",
+  pending: "bg-red-50 text-red-700 border-red-200",
+  completed: "bg-red-50 text-red-700 border-red-200",
   cancelled: "bg-red-50 text-red-700 border-red-200",
 }
 
@@ -151,9 +152,9 @@ const occurrenceStatusLabels: Record<string, string> = {
 }
 
 const occurrenceStatusClass: Record<string, string> = {
-  scheduled: "bg-green-50 text-green-700 border-green-200",
-  rescheduled: "bg-blue-50 text-blue-700 border-blue-200",
-  completed: "bg-slate-50 text-slate-700 border-slate-200",
+  scheduled: "bg-red-50 text-red-700 border-red-200",
+  rescheduled: "bg-red-50 text-red-700 border-red-200",
+  completed: "bg-muted text-zinc-700 border-border",
   missed_checkin: "bg-red-50 text-red-700 border-red-200",
   skipped: "bg-zinc-50 text-zinc-600 border-zinc-200",
   cancelled: "bg-red-50 text-red-700 border-red-200",
@@ -301,6 +302,7 @@ function formatCycle(cycle: string) {
 
 export default function EmployeeFixedSchedulesPage() {
   const { user } = useAuth()
+  const today = useBusinessDate()
   const [loading, setLoading] = useState(true)
   const [schedules, setSchedules] = useState<FixedSchedule[]>([])
   const [query, setQuery] = useState("")
@@ -888,8 +890,8 @@ export default function EmployeeFixedSchedulesPage() {
                           variant="secondary"
                           className={cn(
                             (schedule.adjustmentLimit || 0) > (schedule.adjustmentUsed || 0)
-                              ? "bg-green-50 text-green-700"
-                              : "bg-slate-100 text-slate-600",
+                              ? "bg-red-50 text-red-700"
+                              : "bg-muted text-zinc-600",
                           )}
                         >
                           {schedule.adjustmentUsed || 0}/{schedule.adjustmentLimit || 0}
@@ -902,7 +904,7 @@ export default function EmployeeFixedSchedulesPage() {
                         <div className="flex flex-col items-start gap-1">
                           <FixedScheduleStatusBadge schedule={schedule} />
                           {(schedule.pendingAdjustmentCount || 0) > 0 && (
-                            <Badge className="border-blue-200 bg-blue-50 text-blue-700">
+                            <Badge className="border-red-200 bg-red-50 text-red-700">
                               {schedule.pendingAdjustmentCount} yêu cầu đổi lịch
                             </Badge>
                           )}
@@ -969,7 +971,7 @@ export default function EmployeeFixedSchedulesPage() {
                 <Info icon={<RefreshCw className="h-4 w-4" />} label="Lượt sửa" value={`${selected.adjustmentUsed || 0}/${selected.adjustmentLimit || 0} đã dùng`} />
               </div>
 
-              <Card className="border-blue-100 bg-blue-50/40">
+              <Card className="border-red-100 bg-red-50/40">
                 <CardContent className="flex flex-col gap-3 p-4 md:flex-row md:items-end md:justify-between">
                   <div className="space-y-1">
                     <Label htmlFor="fixed-adjustment-limit">Số lượt đổi lịch cố định</Label>
@@ -1027,7 +1029,7 @@ export default function EmployeeFixedSchedulesPage() {
               <div className={cn(
                 "rounded-xl border p-3 text-sm",
                 adjustmentLeft > 0
-                  ? "border-blue-100 bg-blue-50 text-blue-700"
+                  ? "border-red-100 bg-red-50 text-red-700"
                   : "border-red-100 bg-red-50 text-red-700",
               )}>
                 {adjustmentLeft > 0
@@ -1089,7 +1091,7 @@ export default function EmployeeFixedSchedulesPage() {
                               return (
                                 <TableRow
                                   key={occ.id}
-                                  className={cn(canAdjust && "cursor-pointer", active && "bg-blue-50/60")}
+                                  className={cn(canAdjust && "cursor-pointer", active && "bg-red-50/60")}
                                   onClick={() => canAdjust && selectOccurrence(occ)}
                                 >
                                   <TableCell>
@@ -1202,7 +1204,7 @@ export default function EmployeeFixedSchedulesPage() {
                               <Input
                                 type="date"
                                 value={newDate}
-                                min={new Date().toISOString().slice(0, 10)}
+                                min={today}
                                 onChange={(event) => {
                                   setNewDate(event.target.value)
                                   setSlotAvailable(null)
@@ -1491,24 +1493,24 @@ function FixedScheduleCalendarView({
                                 className={cn(
                                   "rounded-lg p-2 text-left border text-[11px] leading-snug shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-all hover:scale-[1.01]",
                                   isCompleted
-                                    ? "border-blue-200 bg-blue-50/70 text-blue-800"
+                                    ? "border-red-200 bg-red-50/70 text-red-800"
                                     : isMissedCheckin
                                       ? "border-red-200 bg-red-50/80 text-red-800"
                                       : isSkipped
                                         ? "border-gray-200 bg-gray-50 text-gray-400 line-through opacity-75"
                                         : isRescheduled
-                                          ? "border-amber-200 bg-amber-50/70 text-amber-800"
-                                          : "border-green-200 bg-green-50/70 text-green-800"
+                                          ? "border-red-200 bg-red-50/70 text-red-800"
+                                          : "border-red-200 bg-red-50/70 text-red-800"
                                 )}
                               >
                                 <div className="font-bold flex items-center justify-between gap-1">
                                   <span className="truncate">{occ.courtName || "Sân"}</span>
                                   <span className={cn(
                                     "text-[9px] px-1 py-0.2 rounded font-semibold shrink-0 uppercase tracking-wider scale-90 origin-right",
-                                    isCompleted ? "bg-blue-100 text-blue-700" :
+                                    isCompleted ? "bg-red-100 text-red-700" :
                                     isMissedCheckin ? "bg-red-100 text-red-700" :
                                     isSkipped ? "bg-gray-200 text-gray-500" :
-                                    isRescheduled ? "bg-amber-100 text-amber-700" : "bg-green-100 text-green-700"
+                                    isRescheduled ? "bg-red-100 text-red-700" : "bg-red-100 text-red-700"
                                   )}>
                                     {occurrenceStatusLabels[displayStatus] || displayStatus}
                                   </span>
@@ -1569,11 +1571,11 @@ function PendingAdjustmentRequests({
   }
 
   return (
-    <Card className="border-blue-200 bg-blue-50/50">
+    <Card className="border-red-200 bg-red-50/50">
       <CardContent className="space-y-3 p-4">
         <div>
-          <h3 className="font-bold text-blue-950">Yêu cầu điều chỉnh từ khách</h3>
-          <p className="text-xs text-blue-800">
+          <h3 className="font-bold text-red-950">Yêu cầu điều chỉnh từ khách</h3>
+          <p className="text-xs text-red-800">
             Khách chỉ gửi yêu cầu. Nhân viên duyệt thì hệ thống mới áp dụng thay đổi.
           </p>
         </div>
@@ -1586,7 +1588,7 @@ function PendingAdjustmentRequests({
                 <p><span className="font-semibold text-foreground">Giờ mới:</span> {request.newTimeStart || "—"} – {request.newTimeEnd || "—"}</p>
                 <p><span className="font-semibold text-foreground">Sân mới:</span> {request.newCourtId || "—"}</p>
               </div>
-              <p className="mt-2 text-xs text-slate-600">
+              <p className="mt-2 text-xs text-zinc-600">
                 {request.note?.replace("[CUSTOMER_ADJUST_REQUEST_PENDING]", "").trim() || "Không có ghi chú"}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -1707,7 +1709,7 @@ function FixedPaymentPanel({
   onCheckPaymentStatus: () => void
 }) {
   return (
-    <Card className={cn("border", selectedPaid ? "border-green-200 bg-green-50/50" : "border-amber-200 bg-amber-50/60")}>
+    <Card className={cn("border", selectedPaid ? "border-red-200 bg-red-50/50" : "border-red-200 bg-red-50/60")}>
       <CardContent className="space-y-4 p-4">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
           <div>
@@ -1738,7 +1740,7 @@ function FixedPaymentPanel({
               <p>Phương thức: <span className="font-semibold text-foreground">{paymentLabels[selected.invoice?.paymentMethod || selected.paymentMethod || ""] || selected.invoice?.paymentMethod || selected.paymentMethod || "—"}</span></p>
             </div>
             {!selectedPaid && (
-              <p className="mt-2 text-xs font-medium text-amber-700">
+              <p className="mt-2 text-xs font-medium text-red-700">
                 Gói chưa thanh toán nên chưa được sửa/dời buổi. Nhân viên cần xác nhận thanh toán hoặc tạo phiên thanh toán trước.
               </p>
             )}
@@ -1784,7 +1786,7 @@ function FixedPaymentPanel({
               )}
 
               {fixedPaymentInfo && !fixedPaymentInfo.qrImageUrl && !fixedPaymentInfo.payUrl && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
                   Đã tạo phiên thanh toán nhưng backend không trả về QR hoặc link thanh toán. Với SePay, hãy kiểm tra cấu hình VietQR/checkout trong file env; với VNPay/MoMo, kiểm tra cấu hình cổng thanh toán.
                 </div>
               )}
@@ -1917,7 +1919,7 @@ function SlotCheckButton({
         <div
           className={cn(
             "flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium",
-            available ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700",
+            available ? "bg-red-50 text-red-700" : "bg-red-50 text-red-700",
           )}
         >
           {available ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}

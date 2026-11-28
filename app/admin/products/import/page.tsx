@@ -433,7 +433,7 @@ export default function AdminProductImportPage() {
           </CardHeader>
           <CardContent className="space-y-2">
             <div className="flex items-center gap-4 text-sm">
-              <span className="inline-flex items-center gap-1 text-green-700">
+              <span className="inline-flex items-center gap-1 text-red-700">
                 <CheckCircle2 className="h-4 w-4" /> Thành công: {importResult.success}
               </span>
               <span className="inline-flex items-center gap-1 text-red-700">
@@ -505,7 +505,7 @@ export default function AdminProductImportPage() {
                   <TableCell>
                     <Badge
                       variant="outline"
-                      className={p.inStock ? "bg-green-50 text-green-700 border-green-200" : "bg-red-50 text-red-700 border-red-200"}
+                      className={p.inStock ? "bg-red-50 text-red-700 border-red-200" : "bg-red-50 text-red-700 border-red-200"}
                     >
                       {p.inStock ? "Đang bán" : "Ẩn"}
                     </Badge>

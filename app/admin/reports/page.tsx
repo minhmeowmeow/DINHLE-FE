@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
+import { useBusinessDate, useLiveRefresh } from "@/hooks/use-live-refresh"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -65,18 +66,17 @@ const datePresets = [
 ]
 
 function getHeatmapColor(occupancy: number) {
-  if (occupancy <= 30) return "bg-green-200 text-green-900"
-  if (occupancy <= 60) return "bg-amber-200 text-amber-900"
-  if (occupancy <= 85) return "bg-orange-300 text-orange-900"
+  if (occupancy <= 30) return "bg-red-200 text-red-900"
+  if (occupancy <= 60) return "bg-red-200 text-red-900"
+  if (occupancy <= 85) return "bg-red-300 text-red-900"
   return "bg-red-400 text-red-50"
 }
 
-function generateHeatmapData() {
-  const data: { day: number; weekday: number; occupancy: number }[] = []
-  for (let d = 1; d <= 28; d++) {
-    data.push({ day: d, weekday: (d - 1) % 7, occupancy: Math.floor(Math.random() * 100) })
-  }
-  return data
+interface CourtOccupancyDay {
+  date: string
+  bookedSlots: number
+  totalSlots: number
+  occupancy: number
 }
 
 function KPISkeleton() {
@@ -96,33 +96,45 @@ export default function AdminReports() {
   const [branches, setBranches] = useState<ApiBranch[]>([])
   const [selectedBranch, setSelectedBranch] = useState("all")
   const [loading, setLoading] = useState(true)
-  const heatmapData = generateHeatmapData()
+  const [occupancy, setOccupancy] = useState<CourtOccupancyDay[]>([])
+  const today = useBusinessDate()
+  const requestSeq = useRef(0)
+  const firstDay = occupancy[0]?.date
+  const calendarOffset = firstDay ? (new Date(firstDay).getUTCDay() + 6) % 7 : 0
 
-  useEffect(() => {
-    const load = async () => {
-      setLoading(true)
+  const load = async (background = false) => {
+      const request = ++requestSeq.current
+      if (!background) setLoading(true)
       try {
         const reportRange = activePreset === "7d" ? "week" : activePreset
         const branchParams = new URLSearchParams({ range: reportRange })
         if (selectedBranch !== "all") branchParams.set("branchId", selectedBranch)
-        const [res, reportRes, branchList] = await Promise.all([
+        const occupancyQuery = selectedBranch === "all" ? "" : `?branchId=${selectedBranch}`
+        const [res, reportRes, branchList, occupancyRes] = await Promise.all([
           apiFetch(`/stats/dashboard?range=${activePreset}`),
           apiFetch<BranchReport>(`/stats/employee-report?${branchParams.toString()}`),
           branches.length ? Promise.resolve(branches) : branchApi.getAll(),
+          apiFetch<CourtOccupancyDay[]>(`/stats/court-occupancy${occupancyQuery}`),
         ])
+        if (request !== requestSeq.current) return
         if (res.success && res.data) {
           setStats(res.data as DashboardStats)
         }
         if (reportRes.success && reportRes.data) setBranchReport(reportRes.data)
         if (!branches.length) setBranches(branchList)
+        if (occupancyRes.success && occupancyRes.data) setOccupancy(occupancyRes.data)
+        else if (!background) setOccupancy([])
       } catch (e) {
         console.error('Failed to load stats:', e)
       } finally {
-        setLoading(false)
+        if (request === requestSeq.current) setLoading(false)
       }
-    }
-    load()
-  }, [activePreset, selectedBranch])
+  }
+
+  useEffect(() => {
+    void load()
+  }, [activePreset, selectedBranch, today])
+  useLiveRefresh(() => load(true), 30000, !loading)
 
   const kpis = stats ? [
     {
@@ -225,7 +237,7 @@ export default function AdminReports() {
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between">
                       <span className="p-2 rounded-lg bg-primary/10 text-primary">{kpi.icon}</span>
-                      <span className={cn("flex items-center gap-0.5 text-xs font-semibold", kpi.up ? "text-green-600" : "text-red-600")}>
+                      <span className={cn("flex items-center gap-0.5 text-xs font-semibold", kpi.up ? "text-red-600" : "text-red-600")}>
                         {kpi.up ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
                         {kpi.change}
                       </span>
@@ -320,8 +332,8 @@ export default function AdminReports() {
                       formatter={(value: number) => [formatVND(value), '']}
                     />
                     <Legend />
-                    <Area type="monotone" dataKey="booking" stackId="1" stroke="#FF6B35" fill="#FF6B35" fillOpacity={0.3} name="Đặt sân" />
-                    <Area type="monotone" dataKey="shop" stackId="1" stroke="#1F6B3A" fill="#1F6B3A" fillOpacity={0.3} name="Cửa hàng" />
+                    <Area type="monotone" dataKey="booking" stackId="1" stroke="var(--chart-1)" fill="var(--chart-1)" fillOpacity={0.3} name="Đặt sân" />
+                    <Area type="monotone" dataKey="shop" stackId="1" stroke="var(--chart-2)" fill="var(--chart-2)" fillOpacity={0.3} name="Cửa hàng" />
                   </ComposedChart>
                 </ResponsiveContainer>
               )}
@@ -345,7 +357,7 @@ export default function AdminReports() {
                         <XAxis type="number" tick={{ fontSize: 11 }} tickFormatter={(v) => `${(v / 1000000).toFixed(0)}M`} />
                         <YAxis dataKey="name" type="category" tick={{ fontSize: 11 }} width={120} />
                         <Tooltip formatter={(value: number) => [formatVND(value), 'Doanh thu']} contentStyle={{ fontSize: '12px', borderRadius: '8px' }} />
-                        <Bar dataKey="revenue" fill="#FF6B35" radius={[0, 4, 4, 0]} />
+                        <Bar dataKey="revenue" fill="var(--chart-1)" radius={[0, 4, 4, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   )
@@ -436,9 +448,9 @@ export default function AdminReports() {
               <div className="flex items-center justify-between">
                 <CardTitle className="font-serif text-lg">Công suất sân - Tháng hiện tại</CardTitle>
                 <div className="flex items-center gap-3 text-xs">
-                  <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-green-200" /> 0-30%</span>
-                  <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-amber-200" /> 31-60%</span>
-                  <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-orange-300" /> 61-85%</span>
+                  <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-red-200" /> 0-30%</span>
+                  <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-red-200" /> 31-60%</span>
+                  <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-red-300" /> 61-85%</span>
                   <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-red-400" /> 86%+</span>
                 </div>
               </div>
@@ -449,18 +461,23 @@ export default function AdminReports() {
                   <div key={d} className="text-center text-xs font-medium text-muted-foreground py-1">{d}</div>
                 ))}
               </div>
+              {loading ? <Skeleton className="h-48 w-full" /> : occupancy.length === 0 ? (
+                <p className="py-6 text-sm text-muted-foreground">Chưa tải được công suất sân.</p>
+              ) : (
               <div className="grid grid-cols-7 gap-1.5">
-                {heatmapData.map((d, i) => (
+                {Array.from({ length: calendarOffset }, (_, index) => <div key={index} aria-hidden />)}
+                {occupancy.map((day) => (
                   <div
-                    key={i}
-                    className={cn("aspect-square rounded-md flex flex-col items-center justify-center cursor-pointer transition-transform hover:scale-105", getHeatmapColor(d.occupancy))}
-                    title={`Ngày ${d.day}: ${d.occupancy}% công suất`}
+                    key={day.date}
+                    className={cn("aspect-square rounded-md flex flex-col items-center justify-center", getHeatmapColor(day.occupancy))}
+                    title={`${day.date} · ${day.bookedSlots}/${day.totalSlots} giờ sân đã đặt`}
                   >
-                    <span className="text-xs font-bold">{d.day}</span>
-                    <span className="text-[10px]">{d.occupancy}%</span>
+                    <span className="text-xs font-bold">{Number(day.date.slice(-2))}</span>
+                    <span className="text-[10px]">{day.occupancy.toLocaleString("vi-VN")}%</span>
                   </div>
                 ))}
               </div>
+              )}
             </CardContent>
           </Card>
 
@@ -478,7 +495,7 @@ export default function AdminReports() {
                     <Tooltip contentStyle={{ fontSize: '12px', borderRadius: '8px' }} />
                     <Bar dataKey="bookings" name="Bookings" radius={[4, 4, 0, 0]}>
                       {(stats?.hourlyDistribution || []).map((entry, i) => (
-                        <Cell key={i} fill={entry.bookings >= 10 ? "#FF6B35" : "#e2e8f0"} />
+                        <Cell key={i} fill={entry.bookings >= 10 ? "var(--chart-1)" : "#e2e8f0"} />
                       ))}
                     </Bar>
                   </BarChart>

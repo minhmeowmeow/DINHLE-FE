@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessDate } from "@/hooks/use-live-refresh";
+
 /**
  * page.tsx — Fixed Schedule booking page
  *
@@ -9,7 +11,7 @@
  * 3. CheckSlotResponse type mới có price, isOriginal, hasAvailable
  */
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -45,7 +47,7 @@ import { Button } from "@/components/ui/button";
 import { cn, formatSlotRange, generateTimeSlots } from "@/lib/utils";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
-import { courtApi, paymentApi } from "@/lib/api";
+import { courtApi, paymentApi, type CourtSlotStatus } from "@/lib/api";
 import { useFixedSchedule } from "./hooks/useFixedSchedule";
 import { FIXED_CHECKOUT_STORAGE_KEY } from "./types";
 import { TutorialProvider, useTutorial } from "@/components/tutorial/TutorialProvider";
@@ -180,19 +182,19 @@ const SESSION_COLORS: Record<
   { slot: string; active: string; badge: string }
 > = {
   amber: {
-    slot: "hover:border-amber-400 hover:bg-amber-50",
-    active: "border-amber-500 bg-amber-50 text-amber-700",
-    badge: "bg-amber-100 text-amber-700",
+    slot: "hover:border-red-400 hover:bg-red-50",
+    active: "border-red-500 bg-red-50 text-red-700",
+    badge: "bg-red-100 text-red-700",
   },
   blue: {
-    slot: "hover:border-blue-400 hover:bg-blue-50",
-    active: "border-blue-500 bg-blue-50 text-blue-700",
-    badge: "bg-blue-100 text-blue-700",
+    slot: "hover:border-red-400 hover:bg-red-50",
+    active: "border-red-500 bg-red-50 text-red-700",
+    badge: "bg-red-100 text-red-700",
   },
   purple: {
-    slot: "hover:border-purple-400 hover:bg-purple-50",
-    active: "border-purple-500 bg-purple-50 text-purple-700",
-    badge: "bg-purple-100 text-purple-700",
+    slot: "hover:border-red-400 hover:bg-red-50",
+    active: "border-red-500 bg-red-50 text-red-700",
+    badge: "bg-red-100 text-red-700",
   },
 };
 
@@ -431,10 +433,10 @@ const startOfUtcWeek = (date: Date) => {
 
 function getOccurrenceTone(occ: OccurrenceUIState) {
   if (occ.action === "skip") return "bg-gray-100 text-gray-400 border-gray-200";
-  if (occ.action === "custom") return "bg-purple-100 text-purple-700 border-purple-200";
-  if (!occ.hasConflict) return "bg-green-100 text-green-700 border-green-200";
+  if (occ.action === "custom") return "bg-red-100 text-red-700 border-red-200";
+  if (!occ.hasConflict) return "bg-red-100 text-red-700 border-red-200";
   if (occ.suggestedReplacement || occ.action === "replace") {
-    return "bg-amber-100 text-amber-700 border-amber-200";
+    return "bg-red-100 text-red-700 border-red-200";
   }
   return "bg-red-100 text-red-700 border-red-200";
 }
@@ -1617,7 +1619,7 @@ export default function FixedSchedulePage() {
     }
   };
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = useBusinessDate();
 
   return (
     <TutorialProvider
@@ -1628,14 +1630,14 @@ export default function FixedSchedulePage() {
     <FixedScheduleTutorialDemoController onStepChange={setStep} />
     <div
       data-cycle-label={formatCycleLabel(cycle)}
-      className="min-h-screen bg-gradient-to-br from-slate-50 via-green-50/20 to-emerald-50/30"
+      className="min-h-screen bg-gradient-to-br from-zinc-50 via-red-50/20 to-red-50/30"
     >
       {/* ── Top bar ── */}
       <div className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-gray-100 shadow-sm">
         <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-4 xl:px-6">
           <button
             onClick={() => router.push("/")}
-            className="flex items-center gap-2 text-sm text-gray-500 hover:text-green-600 transition-colors group"
+            className="flex items-center gap-2 text-sm text-gray-500 hover:text-red-600 transition-colors group"
           >
             <Home className="h-4 w-4 group-hover:scale-110 transition-transform" />
             <span className="hidden sm:inline">Trang chủ</span>
@@ -1651,9 +1653,9 @@ export default function FixedSchedulePage() {
                     className={cn(
                       "w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-all",
                       i + 1 === step
-                        ? "bg-green-600 text-white shadow-md shadow-green-600/30"
+                        ? "bg-red-600 text-white shadow-md shadow-red-600/30"
                         : i + 1 < step
-                          ? "bg-green-100 text-green-600"
+                          ? "bg-red-100 text-red-600"
                           : "bg-gray-100 text-gray-400",
                     )}
                   >
@@ -1666,7 +1668,7 @@ export default function FixedSchedulePage() {
                   <span
                     className={cn(
                       "text-xs font-medium hidden sm:inline",
-                      i + 1 === step ? "text-green-600" : "text-gray-400",
+                      i + 1 === step ? "text-red-600" : "text-gray-400",
                     )}
                   >
                     {label}
@@ -1679,7 +1681,7 @@ export default function FixedSchedulePage() {
           {step === 2 ? (
             <button
               onClick={() => setStep(1)}
-              className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-green-600 transition-colors"
+              className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-red-600 transition-colors"
             >
               <ArrowLeft className="h-4 w-4" />
               <span className="hidden sm:inline">Quay lại</span>
@@ -1702,7 +1704,7 @@ export default function FixedSchedulePage() {
           animate={{ opacity: 1, y: 0 }}
           className="text-center"
         >
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-green-100 text-green-700 rounded-full text-sm font-medium mb-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-red-100 text-red-700 rounded-full text-sm font-medium mb-3">
             <Sparkles className="h-3.5 w-3.5" /> Đặt sân cố định
           </div>
           <h1 className="text-3xl font-bold text-gray-900 tracking-tight">
@@ -1731,14 +1733,14 @@ export default function FixedSchedulePage() {
               <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
                 <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-center">
                 <div>
-                  <div className="inline-flex h-7 items-center gap-2 rounded-full bg-green-50 px-3 text-xs font-bold uppercase tracking-wide text-green-700">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-green-600 text-[11px] text-white">
+                  <div className="inline-flex h-7 items-center gap-2 rounded-full bg-red-50 px-3 text-xs font-bold uppercase tracking-wide text-red-700">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[11px] text-white">
                       1
                     </span>
                     Sân chơi
                   </div>
                   <h2 className="mt-2 flex items-center gap-2 font-semibold text-gray-900">
-                    <MapPin className="h-4 w-4 text-green-600" /> Chọn sân
+                    <MapPin className="h-4 w-4 text-red-600" /> Chọn sân
                   </h2>
                 </div>
                 {loadingCourts ? (
@@ -1748,7 +1750,7 @@ export default function FixedSchedulePage() {
                     data-tutorial="fixed-court-select"
                     value={courtId}
                     onChange={(e) => setCourtId(e.target.value)}
-                    className="w-full h-11 px-3.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 transition-all"
+                    className="w-full h-11 px-3.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 transition-all"
                   >
                     <option value="">-- Chọn sân cầu lông --</option>
                     {courts.map((c) => (
@@ -1766,14 +1768,14 @@ export default function FixedSchedulePage() {
               <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div className="inline-flex h-7 items-center gap-2 rounded-full bg-green-50 px-3 text-xs font-bold uppercase tracking-wide text-green-700">
-                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-green-600 text-[11px] text-white">
+                    <div className="inline-flex h-7 items-center gap-2 rounded-full bg-red-50 px-3 text-xs font-bold uppercase tracking-wide text-red-700">
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[11px] text-white">
                         2
                       </span>
                       Thời gian
                     </div>
                     <h2 className="mt-2 flex items-center gap-2 font-semibold text-gray-900">
-                      <Calendar className="h-4 w-4 text-green-600" /> Thiết lập lịch
+                      <Calendar className="h-4 w-4 text-red-600" /> Thiết lập lịch
                     </h2>
                   </div>
                   <div className="rounded-full bg-gray-50 px-3 py-1 text-xs font-semibold text-gray-500">
@@ -1801,8 +1803,8 @@ export default function FixedSchedulePage() {
                       className={cn(
                         "rounded-xl border p-3 text-left transition-all",
                         cycle === option.value
-                          ? "border-green-600 bg-white text-green-700 shadow-sm"
-                          : "border-gray-200 bg-white text-gray-500 hover:border-green-300",
+                          ? "border-red-600 bg-white text-red-700 shadow-sm"
+                          : "border-gray-200 bg-white text-gray-500 hover:border-red-300",
                       )}
                     >
                       <p className="text-sm font-bold">{option.label}</p>
@@ -1838,8 +1840,8 @@ export default function FixedSchedulePage() {
                           className={cn(
                             "h-11 rounded-xl border text-sm font-semibold transition-all",
                             isSelected
-                              ? "border-green-600 bg-green-600 text-white shadow-sm shadow-green-600/20"
-                              : "border-gray-200 bg-white text-gray-500 hover:border-green-300 hover:text-green-700",
+                              ? "border-red-600 bg-red-600 text-white shadow-sm shadow-red-600/20"
+                              : "border-gray-200 bg-white text-gray-500 hover:border-red-300 hover:text-red-700",
                           )}
                         >
                           {day.short}
@@ -1880,8 +1882,8 @@ export default function FixedSchedulePage() {
                               duplicated
                                 ? "border-red-400 bg-red-50 text-red-700 shadow-sm shadow-red-500/10"
                                 : active
-                                ? "border-green-600 bg-green-600 text-white shadow-md shadow-green-600/20"
-                                : "border-gray-200 bg-white text-gray-600 hover:border-green-300 hover:text-green-700 hover:shadow-sm",
+                                ? "border-red-600 bg-red-600 text-white shadow-md shadow-red-600/20"
+                                : "border-gray-200 bg-white text-gray-600 hover:border-red-300 hover:text-red-700 hover:shadow-sm",
                             )}
                           >
                             <span className="font-bold">
@@ -1891,7 +1893,7 @@ export default function FixedSchedulePage() {
                                   ? "Mỗi ngày"
                                   : day.short}
                             </span>
-                            <span className={cn("text-[11px]", active ? "text-green-100" : "text-gray-400")}>
+                            <span className={cn("text-[11px]", active ? "text-red-100" : "text-gray-400")}>
                               {timeLabel}
                             </span>
                             <span
@@ -1900,8 +1902,8 @@ export default function FixedSchedulePage() {
                                 active
                                   ? "bg-white/20 text-white"
                                   : rule.repeat
-                                    ? "bg-green-50 text-green-600"
-                                    : "bg-purple-50 text-purple-600",
+                                    ? "bg-red-50 text-red-600"
+                                    : "bg-red-50 text-red-600",
                               )}
                             >
                               {rule.repeat ? `${ruleWeeks}w` : "Lẻ"}
@@ -1912,7 +1914,7 @@ export default function FixedSchedulePage() {
                               className={cn(
                                 "ml-0.5 flex h-4 w-4 items-center justify-center rounded-full text-[10px] transition-colors",
                                 active
-                                  ? "text-green-200 hover:bg-white/20 hover:text-white"
+                                  ? "text-red-200 hover:bg-white/20 hover:text-white"
                                   : "text-gray-300 hover:bg-red-50 hover:text-red-500",
                               )}
                               title="Xóa"
@@ -1927,7 +1929,7 @@ export default function FixedSchedulePage() {
 
                   {/* Active rule detail panel — expands inline */}
                   {activeRule && (
-                    <div className="mt-3 rounded-xl border border-green-200 bg-green-50/50 p-3 space-y-3 text-xs">
+                    <div className="mt-3 rounded-xl border border-red-200 bg-red-50/50 p-3 space-y-3 text-xs">
                       {(() => {
                         const rule = activeRule;
                         const groupRules = scheduleRules.filter((r) =>
@@ -1971,7 +1973,7 @@ export default function FixedSchedulePage() {
                           <>
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2">
-                                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-green-600 text-[10px] font-bold text-white">
+                                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white">
                                   {!rule.repeat && displayDate
                                     ? displayDate.slice(0, 5)
                                     : cycle === "daily"
@@ -1986,7 +1988,7 @@ export default function FixedSchedulePage() {
                                       : getRuleDayMeta(rule.dayOfWeek).label}
                                 </span>
                               </div>
-                              <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-green-700">
+                              <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-red-700">
                                 {groupRules.length} buổi · {ruleWeeks} tuần · {totalGroupOccurrences} lượt
                               </span>
                             </div>
@@ -2002,8 +2004,8 @@ export default function FixedSchedulePage() {
                                     className={cn(
                                       "rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors",
                                       activeRuleId === timeRule.id
-                                        ? "border-green-500 bg-white text-green-700 shadow-sm"
-                                        : "border-green-200 bg-white/80 text-gray-600 hover:border-green-400",
+                                        ? "border-red-500 bg-white text-red-700 shadow-sm"
+                                        : "border-red-200 bg-white/80 text-gray-600 hover:border-red-400",
                                     )}
                                   >
                                     Buổi {index + 1}:{" "}
@@ -2028,9 +2030,9 @@ export default function FixedSchedulePage() {
                                       if (!e.target.value) return;
                                       setRuleAnchorDate(rule.id, e.target.value);
                                     }}
-                                    className="h-7 w-full rounded-md border border-gray-200 bg-white px-2 text-[11px] font-semibold text-gray-700 focus:border-green-500 focus:outline-none"
+                                    className="h-7 w-full rounded-md border border-gray-200 bg-white px-2 text-[11px] font-semibold text-gray-700 focus:border-red-500 focus:outline-none"
                                   />
-                                  <p className="text-[10px] font-semibold text-green-700">
+                                  <p className="text-[10px] font-semibold text-red-700">
                                     {isValidDayOfWeek(rule.dayOfWeek)
                                       ? `Trùng ${getRuleDayMeta(rule.dayOfWeek).label}`
                                       : "Chọn ngày để tự xác định thứ"}
@@ -2048,7 +2050,7 @@ export default function FixedSchedulePage() {
                                     className={cn(
                                       "h-7 rounded-md text-[11px] font-semibold transition-all",
                                       rule.repeat
-                                        ? "bg-white text-green-700 shadow-sm"
+                                        ? "bg-white text-red-700 shadow-sm"
                                         : "text-gray-400 hover:text-gray-600",
                                     )}
                                   >
@@ -2060,7 +2062,7 @@ export default function FixedSchedulePage() {
                                     className={cn(
                                       "h-7 rounded-md text-[11px] font-semibold transition-all",
                                       !rule.repeat
-                                        ? "bg-white text-purple-700 shadow-sm"
+                                        ? "bg-white text-red-700 shadow-sm"
                                         : "text-gray-400 hover:text-gray-600",
                                     )}
                                   >
@@ -2076,7 +2078,7 @@ export default function FixedSchedulePage() {
                                   <button
                                     type="button"
                                     onClick={() => setRuleRepeatWeeks(rule.id, rule.repeatWeeks - 1)}
-                                    className="h-7 w-7 shrink-0 rounded-md border border-gray-200 bg-white text-sm font-bold text-gray-400 hover:text-green-700 disabled:opacity-30"
+                                    className="h-7 w-7 shrink-0 rounded-md border border-gray-200 bg-white text-sm font-bold text-gray-400 hover:text-red-700 disabled:opacity-30"
                                     disabled={weekControlLocked || rule.repeatWeeks <= minRuleWeeks}
                                   >-</button>
                                   <input
@@ -2086,12 +2088,12 @@ export default function FixedSchedulePage() {
                                     value={weekControlLocked ? ruleWeeks : rule.repeatWeeks}
                                     onChange={(e) => setRuleRepeatWeeks(rule.id, Number(e.target.value))}
                                     disabled={weekControlLocked}
-                                    className="h-7 min-w-0 flex-1 rounded-md border border-gray-200 px-1 text-center text-xs font-bold text-gray-700 focus:border-green-500 focus:outline-none"
+                                    className="h-7 min-w-0 flex-1 rounded-md border border-gray-200 px-1 text-center text-xs font-bold text-gray-700 focus:border-red-500 focus:outline-none"
                                   />
                                   <button
                                     type="button"
                                     onClick={() => setRuleRepeatWeeks(rule.id, rule.repeatWeeks + 1)}
-                                    className="h-7 w-7 shrink-0 rounded-md border border-gray-200 bg-white text-sm font-bold text-gray-400 hover:text-green-700 disabled:opacity-30"
+                                    className="h-7 w-7 shrink-0 rounded-md border border-gray-200 bg-white text-sm font-bold text-gray-400 hover:text-red-700 disabled:opacity-30"
                                     disabled={weekControlLocked || rule.repeatWeeks >= 52}
                                   >+</button>
                                 </div>
@@ -2106,7 +2108,7 @@ export default function FixedSchedulePage() {
                                     value={rule.specificDate || ""}
                                     min={today}
                                     onChange={(e) => setRuleSpecificDate(rule.id, e.target.value)}
-                                    className="h-7 w-full rounded-md border border-gray-200 bg-white px-2 text-[11px] font-semibold text-gray-700 focus:border-green-500 focus:outline-none"
+                                    className="h-7 w-full rounded-md border border-gray-200 bg-white px-2 text-[11px] font-semibold text-gray-700 focus:border-red-500 focus:outline-none"
                                   />
                                 </div>
                               )}
@@ -2122,7 +2124,7 @@ export default function FixedSchedulePage() {
                                       className={cn(
                                         "h-7 rounded-md text-[10px] font-semibold transition-all",
                                         rule.repeatUntil === "weeks"
-                                          ? "bg-white text-green-700 shadow-sm"
+                                          ? "bg-white text-red-700 shadow-sm"
                                           : "text-gray-400 hover:text-gray-600",
                                       )}
                                     >
@@ -2134,7 +2136,7 @@ export default function FixedSchedulePage() {
                                       className={cn(
                                         "h-7 rounded-md text-[10px] font-semibold transition-all",
                                         rule.repeatUntil === "month_end"
-                                          ? "bg-white text-green-700 shadow-sm"
+                                          ? "bg-white text-red-700 shadow-sm"
                                           : "text-gray-400 hover:text-gray-600",
                                       )}
                                     >
@@ -2148,15 +2150,15 @@ export default function FixedSchedulePage() {
                             {/* Odd rule dates preview */}
                             {!rule.repeat && rule.specificDate && visibleOddRuleDates.length > 0 && (
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-purple-500">Ngày đặt:</span>
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-red-500">Ngày đặt:</span>
                                 {visibleOddRuleDates.map((date, index) => (
                                   <span
                                     key={`${rule.id}-${date}`}
                                     className={cn(
                                       "rounded-full border px-2 py-0.5 text-[10px] font-semibold",
                                       index === 0
-                                        ? "border-purple-300 bg-white text-purple-700"
-                                        : "border-purple-100 bg-white/80 text-gray-500",
+                                        ? "border-red-300 bg-white text-red-700"
+                                        : "border-red-100 bg-white/80 text-gray-500",
                                     )}
                                   >
                                     {formatDisplayDate(date)}
@@ -2178,7 +2180,7 @@ export default function FixedSchedulePage() {
                                     mergeSuggestion.oddRuleId,
                                   )
                                 }
-                                className="h-8 w-full rounded-lg border border-amber-200 bg-amber-50 text-xs font-bold text-amber-700 hover:bg-amber-100"
+                                className="h-8 w-full rounded-lg border border-red-200 bg-red-50 text-xs font-bold text-red-700 hover:bg-red-100"
                               >
                                 Hợp lịch lẻ vào lịch cố định
                               </button>
@@ -2203,7 +2205,7 @@ export default function FixedSchedulePage() {
                       className={cn(
                         "flex items-start gap-3 rounded-xl border px-3 py-3 text-sm",
                         hasMergeSuggestion
-                          ? "border-amber-200 bg-amber-50 text-amber-800"
+                          ? "border-red-200 bg-red-50 text-red-800"
                           : "border-red-200 bg-red-50 text-red-700",
                       )}
                     >
@@ -2235,7 +2237,7 @@ export default function FixedSchedulePage() {
                                 mergeSuggestions[0].oddRuleId,
                               )
                             }
-                            className="h-9 rounded-lg border border-amber-300 bg-white px-3 text-xs font-bold text-amber-700 transition-colors hover:bg-amber-100"
+                            className="h-9 rounded-lg border border-red-300 bg-white px-3 text-xs font-bold text-red-700 transition-colors hover:bg-red-100"
                           >
                             Hợp lịch lẻ vào lịch cố định
                           </button>
@@ -2246,7 +2248,7 @@ export default function FixedSchedulePage() {
                   <button
                     type="button"
                     onClick={addBlankRule}
-                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-green-300 bg-green-50 px-4 py-3 text-sm font-bold text-green-700 transition-all hover:border-green-500 hover:bg-green-100"
+                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-red-300 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 transition-all hover:border-red-500 hover:bg-red-100"
                   >
                     <Plus className="h-4 w-4" />
                     Thêm lịch trống để tự thiết lập
@@ -2255,12 +2257,12 @@ export default function FixedSchedulePage() {
 
                 <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm space-y-3" data-tutorial="fixed-time-slots">
                   {/* Context header — prominent banner */}
-                  <div className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-green-600 to-emerald-600 px-4 py-3 text-white shadow-md shadow-green-600/20">
+                  <div className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-red-600 to-red-600 px-4 py-3 text-white shadow-md shadow-red-600/20">
                     <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 backdrop-blur-sm">
                       <Clock className="h-4 w-4" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium text-green-100">Đang chỉnh khung giờ cho</p>
+                      <p className="text-xs font-medium text-red-100">Đang chỉnh khung giờ cho</p>
                       <p className="text-sm font-bold truncate">
                         {activeRule
                           ? !activeRule.repeat && activeRule.specificDate
@@ -2289,7 +2291,7 @@ export default function FixedSchedulePage() {
                   </div>
 
                   {slotSelectionNotice && (
-                    <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+                    <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
                       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                       <span>{slotSelectionNotice}</span>
                     </div>
@@ -2323,7 +2325,7 @@ export default function FixedSchedulePage() {
                           {hasSelectedSlots && (
                             <span className={cn(
                               "h-1.5 w-1.5 rounded-full",
-                              isActive ? "bg-green-500" : "bg-green-400",
+                              isActive ? "bg-red-500" : "bg-red-400",
                             )} />
                           )}
                         </button>
@@ -2433,7 +2435,7 @@ export default function FixedSchedulePage() {
                                   handleSelectCustomRuleTime(activeRule?.id, start, activeRule?.timeEnd || "");
                                 }
                               }}
-                              className="w-full h-9 px-3 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500"
+                              className="w-full h-9 px-3 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500"
                             >
                               <option value="">-- Bắt đầu --</option>
                               {Array.from({ length: 16 }, (_, i) => {
@@ -2456,7 +2458,7 @@ export default function FixedSchedulePage() {
                                 if (!end) return;
                                 handleSelectCustomRuleTime(activeRule?.id, activeRule?.timeStart || "", end);
                               }}
-                              className="w-full h-9 px-3 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500"
+                              className="w-full h-9 px-3 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500"
                             >
                               <option value="">-- Kết thúc --</option>
                               {Array.from({ length: 17 }, (_, i) => {
@@ -2482,13 +2484,13 @@ export default function FixedSchedulePage() {
 
                 <div
                   className={cn(
-                    "rounded-2xl border border-green-200 bg-green-50/30 p-3 space-y-3",
+                    "rounded-2xl border border-red-200 bg-red-50/30 p-3 space-y-3",
                     cycle === "daily" && "hidden",
                   )}
                 >
                   <div className="flex items-center justify-between gap-3 text-xs">
                     <div className="flex items-center gap-2">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-green-600 font-bold text-white">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-red-600 font-bold text-white">
                         {occurrenceCount}
                       </span>
                       <div>
@@ -2501,7 +2503,7 @@ export default function FixedSchedulePage() {
                     <button
                       type="button"
                       onClick={() => setShowSummaryDetail(!showSummaryDetail)}
-                      className="flex items-center gap-1 rounded-lg border border-green-200 bg-white px-2 py-1 text-[11px] font-bold text-green-700 hover:bg-green-50 transition-colors"
+                      className="flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50 transition-colors"
                     >
                       <Settings2 className="h-3 w-3" />
                       {showSummaryDetail ? "Thu gọn" : "Cấu hình lặp"}
@@ -2509,7 +2511,7 @@ export default function FixedSchedulePage() {
                   </div>
 
                   {showSummaryDetail && (
-                    <div className="space-y-3 border-t border-green-200/50 pt-3 text-xs">
+                    <div className="space-y-3 border-t border-red-200/50 pt-3 text-xs">
                       {repeatingRules.length > 0 && (
                         <div className="rounded-xl border border-gray-100 bg-white p-3 space-y-2.5">
                           <div className="flex items-start justify-between gap-3">
@@ -2517,7 +2519,7 @@ export default function FixedSchedulePage() {
                               <p className="font-bold text-gray-700">Cách lặp lịch cố định</p>
                               <p className="text-[10px] text-gray-400">Chọn lặp chung số tuần hoặc lặp riêng từng thứ.</p>
                             </div>
-                            <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 font-bold text-green-700">
+                            <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 font-bold text-red-700">
                               {fixedRepeatMode === "shared" ? `${sharedRepeatWeeks}w chung` : "Lặp riêng"}
                             </span>
                           </div>
@@ -2529,7 +2531,7 @@ export default function FixedSchedulePage() {
                               className={cn(
                                 "h-8 rounded-md text-[11px] font-semibold transition-all",
                                 fixedRepeatMode === "shared"
-                                  ? "bg-white text-green-700 shadow-sm"
+                                  ? "bg-white text-red-700 shadow-sm"
                                   : "text-gray-500 hover:text-gray-700",
                               )}
                             >
@@ -2541,7 +2543,7 @@ export default function FixedSchedulePage() {
                               className={cn(
                                 "h-8 rounded-md text-[11px] font-semibold transition-all",
                                 fixedRepeatMode === "custom"
-                                  ? "bg-white text-green-700 shadow-sm"
+                                  ? "bg-white text-red-700 shadow-sm"
                                   : "text-gray-500 hover:text-gray-700",
                               )}
                             >
@@ -2557,7 +2559,7 @@ export default function FixedSchedulePage() {
                                   type="button"
                                   onClick={() => setSharedFixedRepeatWeeks(sharedRepeatWeeks - 1)}
                                   disabled={sharedRepeatWeeks <= minimumWeeks}
-                                  className="h-8 w-8 shrink-0 rounded-lg border border-gray-200 bg-white text-sm font-bold text-gray-400 hover:text-green-700 disabled:opacity-30"
+                                  className="h-8 w-8 shrink-0 rounded-lg border border-gray-200 bg-white text-sm font-bold text-gray-400 hover:text-red-700 disabled:opacity-30"
                                 >
                                   -
                                 </button>
@@ -2567,13 +2569,13 @@ export default function FixedSchedulePage() {
                                   max={52}
                                   value={sharedRepeatWeeks}
                                   onChange={(e) => setSharedFixedRepeatWeeks(Number(e.target.value))}
-                                  className="h-8 min-w-0 flex-1 rounded-lg border border-gray-200 px-2 text-center text-xs font-bold text-gray-700 focus:border-green-500 focus:outline-none"
+                                  className="h-8 min-w-0 flex-1 rounded-lg border border-gray-200 px-2 text-center text-xs font-bold text-gray-700 focus:border-red-500 focus:outline-none"
                                 />
                                 <button
                                   type="button"
                                   onClick={() => setSharedFixedRepeatWeeks(sharedRepeatWeeks + 1)}
                                   disabled={sharedRepeatWeeks >= 52}
-                                  className="h-8 w-8 shrink-0 rounded-lg border border-gray-200 bg-white text-sm font-bold text-gray-400 hover:text-green-700 disabled:opacity-30"
+                                  className="h-8 w-8 shrink-0 rounded-lg border border-gray-200 bg-white text-sm font-bold text-gray-400 hover:text-red-700 disabled:opacity-30"
                                 >
                                   +
                                 </button>
@@ -2586,15 +2588,15 @@ export default function FixedSchedulePage() {
                       <div className="grid grid-cols-3 gap-2 text-center">
                         <div className="rounded-xl border border-gray-100 bg-white px-2 py-1.5">
                           <p className="text-[10px] font-medium text-gray-400">Cố định</p>
-                          <p className="font-bold text-green-700">{repeatingRules.length} khung</p>
+                          <p className="font-bold text-red-700">{repeatingRules.length} khung</p>
                         </div>
                         <div className="rounded-xl border border-gray-100 bg-white px-2 py-1.5">
                           <p className="text-[10px] font-medium text-gray-400">Lịch lẻ</p>
-                          <p className="font-bold text-blue-700">{oddRules.length} khung</p>
+                          <p className="font-bold text-red-700">{oddRules.length} khung</p>
                         </div>
                         <div className="rounded-xl border border-gray-100 bg-white px-2 py-1.5">
                           <p className="text-[10px] font-medium text-gray-400">Tuần lặp</p>
-                          <p className="font-bold text-purple-700">{longestRepeatWeeks} tuần</p>
+                          <p className="font-bold text-red-700">{longestRepeatWeeks} tuần</p>
                         </div>
                       </div>
                     </div>
@@ -2611,7 +2613,7 @@ export default function FixedSchedulePage() {
                       value={startDate}
                       min={today}
                       onChange={(e) => handleStartDateChange(e.target.value)}
-                      className="w-full h-11 px-3.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 transition-all"
+                      className="w-full h-11 px-3.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 transition-all"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -2624,7 +2626,7 @@ export default function FixedSchedulePage() {
                       min={startDate || today}
                       onChange={(e) => setEndDate(e.target.value)}
                       disabled={cycle !== "daily"}
-                      className="w-full h-11 px-3.5 border border-gray-200 rounded-xl text-sm bg-white disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 transition-all"
+                      className="w-full h-11 px-3.5 border border-gray-200 rounded-xl text-sm bg-white disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 transition-all"
                     />
                     {cycle !== "daily" ? (
                       <p className="text-xs text-gray-400">Tự tính theo số tuần và khung giờ đã chọn.</p>
@@ -2633,7 +2635,7 @@ export default function FixedSchedulePage() {
                 </div>
                 <p className="text-xs text-gray-500">
                   Khoảng lịch:{" "}
-                  <strong className="text-green-700">
+                  <strong className="text-red-700">
                     {startDate || "Chưa chọn"} → {estimatedEndDate || "Chưa tính"}
                   </strong>
                   {occurrenceCount > 0 ? ` · ${occurrenceCount} buổi` : ""}
@@ -2641,11 +2643,11 @@ export default function FixedSchedulePage() {
               </div>
 
               {/* Info note */}
-              <div className="flex items-start gap-3 p-4 bg-blue-50 border border-blue-100 rounded-2xl text-sm text-blue-700">
-                <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-blue-500" />
+              <div className="flex items-start gap-3 p-4 bg-red-50 border border-red-100 rounded-2xl text-sm text-red-700">
+                <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-red-500" />
                 <div className="space-y-1">
                   <p className="font-semibold">Lưu ý về gói đặt sân cố định</p>
-                  <ul className="text-xs space-y-0.5 text-blue-600 list-disc ml-3">
+                  <ul className="text-xs space-y-0.5 text-red-600 list-disc ml-3">
                     <li>
                       Tối thiểu <strong>4 tuần</strong> và tối đa 52 tuần
                     </li>
@@ -2665,7 +2667,7 @@ export default function FixedSchedulePage() {
                 data-tutorial="fixed-preview-button"
                 onClick={handlePreview}
                 disabled={!isStep1Valid || loadingPreview}
-                className="w-full h-12 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-xl shadow-lg shadow-green-600/25 transition-all hover:-translate-y-0.5 disabled:opacity-50 disabled:translate-y-0"
+                className="w-full h-12 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl shadow-lg shadow-red-600/25 transition-all hover:-translate-y-0.5 disabled:opacity-50 disabled:translate-y-0"
               >
                 {loadingPreview ? (
                   <span className="flex items-center gap-2">
@@ -2705,18 +2707,18 @@ export default function FixedSchedulePage() {
                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden" data-tutorial="fixed-occurrences">
                   <div className="px-6 py-4 border-b border-gray-50">
                     <h2 className="font-semibold text-gray-800 flex items-center gap-2">
-                      <Calendar className="h-4 w-4 text-green-600" /> Danh sách
+                      <Calendar className="h-4 w-4 text-red-600" /> Danh sách
                       buổi
                     </h2>
                     <div className="flex flex-wrap gap-2 mt-2">
-                      <span className="text-xs px-2 py-0.5 bg-green-50 text-green-700 rounded-full border border-green-100">
+                      <span className="text-xs px-2 py-0.5 bg-red-50 text-red-700 rounded-full border border-red-100">
                         ✅ {occurrences.filter((o) => !o.hasConflict).length}{" "}
                         khả dụng
                       </span>
                       {occurrences.filter(
                         (o) => o.hasConflict && o.suggestedReplacement,
                       ).length > 0 && (
-                        <span className="text-xs px-2 py-0.5 bg-amber-50 text-amber-700 rounded-full border border-amber-100">
+                        <span className="text-xs px-2 py-0.5 bg-red-50 text-red-700 rounded-full border border-red-100">
                           ⚠️{" "}
                           {
                             occurrences.filter(
@@ -2741,7 +2743,7 @@ export default function FixedSchedulePage() {
                       )}
                       {occurrences.filter((o) => o.action === "replace")
                         .length > 0 && (
-                        <span className="text-xs px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full border border-blue-100">
+                        <span className="text-xs px-2 py-0.5 bg-red-50 text-red-700 rounded-full border border-red-100">
                           🔄{" "}
                           {
                             occurrences.filter((o) => o.action === "replace")
@@ -2752,7 +2754,7 @@ export default function FixedSchedulePage() {
                       )}
                       {occurrences.filter((o) => o.action === "custom").length >
                         0 && (
-                        <span className="text-xs px-2 py-0.5 bg-purple-50 text-purple-700 rounded-full border border-purple-100">
+                        <span className="text-xs px-2 py-0.5 bg-red-50 text-red-700 rounded-full border border-red-100">
                           ✏️{" "}
                           {
                             occurrences.filter((o) => o.action === "custom")
@@ -2783,26 +2785,26 @@ export default function FixedSchedulePage() {
                             title: "Buổi 1",
                             date: "Thứ Ba, 18:00 - 20:00",
                             status: "Khả dụng",
-                            tone: "bg-green-50 text-green-700 border-green-100",
+                            tone: "bg-red-50 text-red-700 border-red-100",
                             note: "Giữ nguyên lịch này trong gói cố định.",
                           },
                           {
                             title: "Buổi 2",
                             date: "Thứ Ba tuần kế tiếp, 18:00 - 20:00",
                             status: "Có sân bù",
-                            tone: "bg-amber-50 text-amber-700 border-amber-100",
+                            tone: "bg-red-50 text-red-700 border-red-100",
                             note: "Nếu trùng lịch, hệ thống gợi ý sân thay thế.",
                           },
                           {
                             title: "Buổi 3",
                             date: "Thứ Ba tuần sau nữa, 18:00 - 20:00",
                             status: "Đã chọn",
-                            tone: "bg-blue-50 text-blue-700 border-blue-100",
+                            tone: "bg-red-50 text-red-700 border-red-100",
                             note: "User có thể giữ, đổi sân, đổi giờ hoặc bỏ qua.",
                           },
                         ].map((item) => (
                           <div key={item.title} className="flex items-center gap-3 px-6 py-4">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-100 text-sm font-bold text-green-700">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-100 text-sm font-bold text-red-700">
                               {item.title.replace("Buổi ", "")}
                             </div>
                             <div className="min-w-0 flex-1">
@@ -2835,10 +2837,10 @@ export default function FixedSchedulePage() {
                 {/* Customer info */}
                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4" data-tutorial="fixed-payment-info">
                   <h2 className="font-semibold text-gray-800 flex items-center gap-2">
-                    <User className="h-4 w-4 text-green-600" />
+                    <User className="h-4 w-4 text-red-600" />
                     Thông tin khách hàng
                     {user && user.role !== "guest" && (
-                      <span className="ml-auto text-xs text-green-600 flex items-center gap-1">
+                      <span className="ml-auto text-xs text-red-600 flex items-center gap-1">
                         <BadgeCheck className="h-3.5 w-3.5" /> Tự động điền từ
                         tài khoản
                       </span>
@@ -2854,7 +2856,7 @@ export default function FixedSchedulePage() {
                         value={customerName}
                         onChange={(e) => setCustomerName(e.target.value)}
                         placeholder="Nguyễn Văn A"
-                        className="w-full h-10 px-3.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 transition-all"
+                        className="w-full h-10 px-3.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 transition-all"
                       />
                     </div>
                     <div className="space-y-1.5">
@@ -2875,7 +2877,7 @@ export default function FixedSchedulePage() {
                           customerPhone &&
                             !/^(0[3|5|7|8|9])+([0-9]{8})$/.test(customerPhone)
                             ? "border-red-300 focus:ring-red-500/20"
-                            : "border-gray-200 focus:ring-green-500/30 focus:border-green-500",
+                            : "border-gray-200 focus:ring-red-500/30 focus:border-red-500",
                         )}
                       />
                       {customerPhone &&
@@ -2894,12 +2896,12 @@ export default function FixedSchedulePage() {
                         value={customerEmail}
                         onChange={(e) => setCustomerEmail(e.target.value)}
                         placeholder="email@example.com"
-                        className="w-full h-10 px-3.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 transition-all"
+                        className="w-full h-10 px-3.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 transition-all"
                       />
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-2 rounded-xl bg-green-50 p-3 text-xs text-green-700">
+                  <div className="flex items-start gap-2 rounded-xl bg-red-50 p-3 text-xs text-red-700">
                     <Shield className="h-4 w-4 mt-0.5 shrink-0" />
                     Gói cố định được điều chỉnh tối đa 1 buổi trước khi thanh
                     toán.
@@ -2909,7 +2911,7 @@ export default function FixedSchedulePage() {
                 {/* Payment */}
                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-3">
                   <h2 className="font-semibold text-gray-800 flex items-center gap-2">
-                    <CreditCard className="h-4 w-4 text-green-600" /> Phương
+                    <CreditCard className="h-4 w-4 text-red-600" /> Phương
                     thức thanh toán
                   </h2>
                   <div className="grid grid-cols-2 gap-2.5">
@@ -2921,7 +2923,7 @@ export default function FixedSchedulePage() {
                         className={cn(
                           "flex items-center gap-3 p-3 rounded-xl border-2 text-left transition-all",
                           paymentMethod === opt.value
-                            ? "border-green-600 bg-green-50"
+                            ? "border-red-600 bg-red-50"
                             : "border-gray-100 hover:border-gray-200 bg-white",
                         )}
                       >
@@ -2943,8 +2945,8 @@ export default function FixedSchedulePage() {
                 {preview && (
                   <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
                     <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-green-100 flex items-center justify-center shrink-0">
-                        <MapPin className="h-5 w-5 text-green-600" />
+                      <div className="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center shrink-0">
+                        <MapPin className="h-5 w-5 text-red-600" />
                       </div>
                       <div>
                         <p className="font-semibold text-gray-900">
@@ -2999,13 +3001,13 @@ export default function FixedSchedulePage() {
 
                     <div className="border-t border-gray-100 pt-3 flex justify-between items-center">
                       <span className="font-bold text-gray-900">Ước tính</span>
-                      <span className="text-xl font-bold text-green-600">
+                      <span className="text-xl font-bold text-red-600">
                         {liveTotal.toLocaleString("vi-VN")}đ
                       </span>
                     </div>
 
                     {occurrences.some((o) => o.action === "replace") && (
-                      <div className="flex items-start gap-2 p-3 bg-blue-50 rounded-xl text-xs text-blue-600">
+                      <div className="flex items-start gap-2 p-3 bg-red-50 rounded-xl text-xs text-red-600">
                         <RefreshCw className="h-3.5 w-3.5 mt-0.5 shrink-0" />
                         Sân thay thế tính theo giá sân gốc (bù miễn phí)
                       </div>
@@ -3025,7 +3027,7 @@ export default function FixedSchedulePage() {
                     unresolvedOccurrences.length > 0 ||
                     loadingConfirm
                   }
-                  className="w-full h-12 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-xl shadow-lg shadow-green-600/25 transition-all hover:-translate-y-0.5 disabled:opacity-50"
+                  className="w-full h-12 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl shadow-lg shadow-red-600/25 transition-all hover:-translate-y-0.5 disabled:opacity-50"
                 >
                   {loadingConfirm ? (
                     <span className="flex items-center gap-2">
@@ -3054,10 +3056,10 @@ export default function FixedSchedulePage() {
 
       {/* Loading overlay */}
       {loadingConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center modal-backdrop backdrop-blur-sm">
           <div className="bg-white rounded-2xl p-8 flex flex-col items-center gap-4 shadow-2xl">
-            <div className="w-14 h-14 rounded-full bg-green-100 flex items-center justify-center">
-              <Loader2 className="h-7 w-7 text-green-600 animate-spin" />
+            <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center">
+              <Loader2 className="h-7 w-7 text-red-600 animate-spin" />
             </div>
             <p className="font-semibold text-gray-900">
               Đang xử lý đặt lịch...
@@ -3172,14 +3174,14 @@ function ConflictCalendarMap({
     <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-gray-800 flex items-center gap-2">
-          <Calendar className="h-4 w-4 text-green-600" />
+          <Calendar className="h-4 w-4 text-red-600" />
           Sơ đồ lịch tổng quan
         </h3>
         <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
-          <span className="rounded-full bg-green-50 px-2 py-1 text-green-700">OK</span>
-          <span className="rounded-full bg-amber-50 px-2 py-1 text-amber-700">B: sân bù</span>
+          <span className="rounded-full bg-red-50 px-2 py-1 text-red-700">OK</span>
+          <span className="rounded-full bg-red-50 px-2 py-1 text-red-700">B: sân bù</span>
           <span className="rounded-full bg-red-50 px-2 py-1 text-red-700">!: trùng</span>
-          <span className="rounded-full bg-purple-50 px-2 py-1 text-purple-700">D: đã đổi</span>
+          <span className="rounded-full bg-red-50 px-2 py-1 text-red-700">D: đã đổi</span>
           <span className="rounded-full bg-gray-50 px-2 py-1 text-gray-500">-: bỏ</span>
         </div>
       </div>
@@ -3227,9 +3229,9 @@ function ConflictCalendarMap({
                             className={cn(
                               "h-9 w-full rounded-lg border text-[11px] font-bold transition-all hover:-translate-y-0.5",
                               entry.isMoveTarget
-                                ? "border-purple-300 bg-purple-200 text-purple-800 shadow-sm shadow-purple-100"
+                                ? "border-red-300 bg-red-200 text-red-800 shadow-sm shadow-red-100"
                                 : getOccurrenceTone(occ),
-                              active && "ring-2 ring-green-500/30",
+                              active && "ring-2 ring-red-500/30",
                             )}
                           >
                             {entry.isMoveTarget ? "D" : getOccurrenceSymbol(occ)}
@@ -3265,7 +3267,7 @@ function ConflictCalendarMap({
             className={cn(
               "flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-xs font-semibold",
               entry.isMoveTarget
-                ? "border-purple-300 bg-purple-200 text-purple-800"
+                ? "border-red-300 bg-red-200 text-red-800"
                 : getOccurrenceTone(occ),
             )}
           >
@@ -3274,11 +3276,11 @@ function ConflictCalendarMap({
                 ? `${entry.date} · ${occ.customTimeStart || occ.timeStart}-${occ.customTimeEnd || occ.timeEnd}`
                 : `${occ.date} · ${occ.timeStart}-${occ.timeEnd}`}
               {entry.isMoveTarget ? (
-                <span className="mt-1 block text-[11px] text-purple-800">
+                <span className="mt-1 block text-[11px] text-red-800">
                   Lịch mới từ {formatDisplayDate(occ.date)}
                 </span>
               ) : getOccurrenceMoveLabel(occ) && (
-                <span className="mt-1 block text-[11px] text-purple-700">
+                <span className="mt-1 block text-[11px] text-red-700">
                   {getOccurrenceMoveLabel(occ)}
                 </span>
               )}
@@ -3303,7 +3305,7 @@ function ConflictCalendarMap({
                   : ""}
               </p>
               {getOccurrenceMoveLabel(selectedOcc) && (
-                <p className="mt-1 text-xs font-semibold text-purple-700">
+                <p className="mt-1 text-xs font-semibold text-red-700">
                   {getOccurrenceMoveLabel(selectedOcc)}
                 </p>
               )}
@@ -3390,8 +3392,6 @@ function ConflictCalendarMap({
   );
 }
 
-type FixedWeekSlotStatus = "available" | "booked" | "hold" | "past";
-
 function addHoursToTime(time: string, hours: number) {
   const next = toMinutes(time) + hours * 60;
   return `${String(Math.floor(next / 60)).padStart(2, "0")}:00`;
@@ -3424,11 +3424,11 @@ function FixedWeekSlotGrid({
 }) {
   const durationHours = Math.max(1, Math.round((toMinutes(occ.timeEnd) - toMinutes(occ.timeStart)) / 60));
   const [weekStart, setWeekStart] = useState(() => startOfUtcWeek(toUtcDate(customDate || occ.date)));
-  const [slotsByDate, setSlotsByDate] = useState<Record<string, Record<string, FixedWeekSlotStatus>>>({});
+  const [slotsByDate, setSlotsByDate] = useState<Record<string, Record<string, CourtSlotStatus>>>({});
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
   const timeSlots = generateTimeSlots();
-  const days = Array.from({ length: 7 }, (_, index) => addUtcDays(weekStart, index));
+  const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addUtcDays(weekStart, index)), [weekStart]);
   const weekEnd = days[6];
 
   useEffect(() => {
@@ -3446,31 +3446,25 @@ function FixedWeekSlotGrid({
     const loadSlots = async () => {
       setLoading(true);
       setLoadError("");
-      const next: Record<string, Record<string, FixedWeekSlotStatus>> = {};
+      const next: Record<string, Record<string, CourtSlotStatus>> = {};
       let hadLoadError = false;
 
       for (const day of days) {
         const dateKey = formatUtcDate(day);
-        const dayMap: Record<string, FixedWeekSlotStatus> = {};
-        timeSlots.forEach((time) => { dayMap[time] = "available"; });
-
         try {
           const slots = await courtApi.getSlots(courtId, dateKey);
-          slots.forEach((slot: { time: string; status: FixedWeekSlotStatus }) => {
-            if (dayMap[slot.time]) dayMap[slot.time] = slot.status;
-          });
+          next[dateKey] = Object.fromEntries(slots.map(({ time, status }) => [time, status]));
         } catch {
           hadLoadError = true;
         }
 
-        next[dateKey] = dayMap;
       }
 
       if (!cancelled) {
         setSlotsByDate(next);
         setLoadError(
           hadLoadError
-            ? "Một số ngày chưa tải được từ server; các slot tải được vẫn hiển thị trạng thái thật."
+            ? "Một số ngày chưa tải được lịch trống."
             : "",
         );
         setLoading(false);
@@ -3479,7 +3473,7 @@ function FixedWeekSlotGrid({
 
     void loadSlots();
     return () => { cancelled = true; };
-  }, [courtId, weekStart]);
+  }, [courtId, days]);
 
   const isOriginal = (dateKey: string, time: string) =>
     dateKey === occ.date && isSlotInRange(time, occ.timeStart, occ.timeEnd);
@@ -3493,14 +3487,15 @@ function FixedWeekSlotGrid({
 
     for (let minutes = toMinutes(start); minutes < toMinutes(end); minutes += 60) {
       const time = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:00`;
-      const status = slotsByDate[dateKey]?.[time] || "available";
+      const status = slotsByDate[dateKey]?.[time];
+      if (!status || status === "training") return false;
       if (!isOriginal(dateKey, time) && status !== "available") return false;
     }
     return true;
   };
 
   return (
-    <div className="rounded-2xl border border-green-100 bg-green-50/40 p-4">
+    <div className="rounded-2xl border border-red-100 bg-red-50/40 p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Lịch trống theo tuần</p>
@@ -3526,12 +3521,13 @@ function FixedWeekSlotGrid({
         </div>
       </div>
 
-      <div className="mb-3 flex flex-wrap gap-3 text-[11px] text-gray-500">
-        <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded bg-green-100 ring-1 ring-green-200" /> Trống</span>
-        <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded bg-red-100 ring-1 ring-red-200" /> Đã đặt</span>
-        <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded bg-amber-100 ring-1 ring-amber-200" /> Giữ chỗ</span>
-        <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded bg-blue-100 ring-1 ring-blue-200" /> Lịch gốc</span>
-        <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded bg-orange-500" /> Đã chọn</span>
+      <div className="mb-3 flex flex-wrap gap-3 text-[11px] text-gray-600 font-medium">
+        <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-court-available ring-1 ring-zinc-900/35" /> Trống</span>
+        <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-court-booked ring-1 ring-red-400" /> Đã đặt</span>
+        <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-court-hold ring-1 ring-amber-400" /> Giữ chỗ</span>
+        <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-teal-100 ring-1 ring-teal-400" /> Lịch học</span>
+        <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-sky-100 ring-1 ring-sky-400" /> Lịch gốc</span>
+        <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-primary" /> Đã chọn</span>
       </div>
 
       {loadError && (
@@ -3548,7 +3544,7 @@ function FixedWeekSlotGrid({
               return (
                 <div key={dateKey} className="rounded-lg py-1 text-center text-xs font-semibold text-gray-600">
                   <div>{meta.short}</div>
-                  <div className={cn(dateKey === customDate ? "text-green-700" : "text-gray-900")}>{dateShortLabel(day)}</div>
+                  <div className={cn(dateKey === customDate ? "text-red-700" : "text-gray-900")}>{dateShortLabel(day)}</div>
                 </div>
               );
             })}
@@ -3561,7 +3557,7 @@ function FixedWeekSlotGrid({
               </div>
               {days.map((day) => {
                 const dateKey = formatUtcDate(day);
-                const status = slotsByDate[dateKey]?.[time] || "available";
+                const status = slotsByDate[dateKey]?.[time];
                 const original = isOriginal(dateKey, time);
                 const selected = isSelected(dateKey, time);
                 const selectable = canSelect(dateKey, time);
@@ -3573,22 +3569,24 @@ function FixedWeekSlotGrid({
                     disabled={loading || !selectable}
                     onClick={() => onSelect(dateKey, time, addHoursToTime(time, durationHours))}
                     className={cn(
-                      "h-8 rounded-md text-[10px] font-semibold transition-colors",
-                      selected
-                        ? "bg-orange-500 text-white shadow-sm"
+                      "h-8 rounded-md border text-[10px] font-semibold transition-colors",
+                      status === "training"
+                        ? "bg-teal-50 border-teal-300 text-teal-900 cursor-not-allowed"
+                        : selected
+                        ? "bg-primary border-primary-hover text-white shadow-sm"
                         : original
-                          ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
+                          ? "bg-sky-100 border-sky-400 text-sky-800"
                           : status === "available" && selectable
-                            ? "bg-green-100 text-green-700 hover:bg-green-200"
+                            ? "bg-court-available border-zinc-900/25 text-foreground hover:bg-red-50 hover:border-primary/60"
                             : status === "hold"
-                              ? "bg-amber-100 text-amber-700"
+                              ? "bg-court-hold border-amber-400 text-amber-900"
                               : status === "past"
-                                ? "bg-gray-100 text-gray-400"
-                              : "bg-red-50 text-red-400",
-                      (loading || !selectable) && !selected && !original && "cursor-not-allowed opacity-60",
+                                ? "bg-zinc-200/80 border-zinc-300 text-zinc-500"
+                              : "bg-court-booked border-red-300 text-red-800",
+                      (loading || !selectable) && !selected && !original && "cursor-not-allowed",
                     )}
                   >
-                    {selected ? "Chọn" : original ? "Gốc" : status === "hold" ? "Giữ" : ""}
+                    {status === "training" ? "Lịch học" : selected ? "Chọn" : original ? "Gốc" : status === "hold" ? "Giữ" : ""}
                   </button>
                 );
               })}
@@ -3598,7 +3596,7 @@ function FixedWeekSlotGrid({
       </div>
 
       {loading && (
-        <div className="mt-3 flex items-center gap-2 text-xs font-medium text-green-700">
+        <div className="mt-3 flex items-center gap-2 text-xs font-medium text-red-700">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
           Đang tải lịch trống...
         </div>
@@ -3642,9 +3640,7 @@ function AdjustSlotModal({
   const [selectedCourtId, setSelectedCourtId] = useState<number | null>(null);
   const [slotSelectionNotice, setSlotSelectionNotice] = useState("");
   const [localSession, setLocalSession] = useState<SessionColor>("purple"); // default buổi tối
-  const minDate = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
-    .toISOString()
-    .split("T")[0];
+  const minDate = useBusinessDate();
 
   // Reset kết quả khi đổi khung giờ
   const handleSelectSlot = (start: string, end: string) => {
@@ -3728,7 +3724,7 @@ function AdjustSlotModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center modal-backdrop backdrop-blur-sm p-4">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[92vh] overflow-y-auto">
         {/* Header */}
         <div className="px-6 pt-5 pb-4 border-b border-gray-100">
@@ -3761,10 +3757,10 @@ function AdjustSlotModal({
               value={customDate}
               min={minDate}
               onChange={(event) => handleChangeDate(event.target.value)}
-              className="w-full h-10 rounded-xl border border-gray-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500"
+              className="w-full h-10 rounded-xl border border-gray-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500"
             />
             {customDate !== occ.date && (
-              <p className="text-xs text-purple-600">
+              <p className="text-xs text-red-600">
                 Buổi này sẽ được chuyển từ {occ.date} sang {customDate}.
               </p>
             )}
@@ -3795,7 +3791,7 @@ function AdjustSlotModal({
             </p>
 
             {selectedSlot && (
-              <div className="flex items-center gap-2 px-3 py-2 bg-green-50 border border-green-200 rounded-xl text-sm text-green-700">
+              <div className="flex items-center gap-2 px-3 py-2 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>
                   Đã chọn:{" "}
@@ -3818,7 +3814,7 @@ function AdjustSlotModal({
             )}
 
             {slotSelectionNotice && (
-              <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+              <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{slotSelectionNotice}</span>
               </div>
@@ -3849,7 +3845,7 @@ function AdjustSlotModal({
                     <SessionIcon className="h-3.5 w-3.5" />
                     <span>{session.label.replace(/^[^\s]+\s/, "")}</span>
                     {hasSelectedSlots && (
-                      <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
                     )}
                   </button>
                 );
@@ -3870,7 +3866,7 @@ function AdjustSlotModal({
                   className={cn(
                     "rounded-xl border p-3 transition-all",
                     isActiveSession
-                      ? "border-green-200 bg-green-50/40"
+                      ? "border-red-200 bg-red-50/40"
                       : "border-gray-100 bg-gray-50/50",
                   )}
                 >
@@ -3919,7 +3915,7 @@ function AdjustSlotModal({
           </div>
 
           {selectedSlot && checking && (
-            <div className="flex items-center justify-center gap-2 rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-600">
+            <div className="flex items-center justify-center gap-2 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               Đang tự kiểm tra sân trống...
             </div>
@@ -3951,8 +3947,8 @@ function AdjustSlotModal({
                       !court.available
                         ? "opacity-40 cursor-not-allowed border-gray-100 bg-gray-50"
                         : selectedCourtId === court.id
-                          ? "border-green-600 bg-green-50"
-                          : "border-gray-200 hover:border-green-300 bg-white",
+                          ? "border-red-600 bg-red-50"
+                          : "border-gray-200 hover:border-red-300 bg-white",
                     )}
                   >
                     <div className="flex items-center gap-2.5">
@@ -3960,7 +3956,7 @@ function AdjustSlotModal({
                         className={cn(
                           "w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0",
                           selectedCourtId === court.id
-                            ? "border-green-600 bg-green-600"
+                            ? "border-red-600 bg-red-600"
                             : "border-gray-300",
                         )}
                       >
@@ -3984,7 +3980,7 @@ function AdjustSlotModal({
                       </div>
                     </div>
                     {court.available ? (
-                      <span className="text-xs px-2 py-0.5 bg-green-50 text-green-600 border border-green-100 rounded-full">
+                      <span className="text-xs px-2 py-0.5 bg-red-50 text-red-600 border border-red-100 rounded-full">
                         Trống
                       </span>
                     ) : (
@@ -4019,7 +4015,7 @@ function AdjustSlotModal({
               !(checkResult?.courts || []).find((c) => c.id === selectedCourtId)
                 ?.available
             }
-            className="flex-1 h-10 bg-green-600 hover:bg-green-700 disabled:bg-gray-300 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2"
+            className="flex-1 h-10 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2"
           >
             <CheckCircle2 className="h-4 w-4" /> Xác nhận đổi
           </button>
@@ -4112,13 +4108,13 @@ function OccurrenceRow({
             occ.action === "skip"
               ? "bg-gray-200 text-gray-400"
               : occ.action === "custom"
-                ? "bg-purple-100 text-purple-600"
+                ? "bg-red-100 text-red-600"
                 : occ.action === "replace"
-                  ? "bg-blue-100 text-blue-600"
+                  ? "bg-red-100 text-red-600"
                   : !occ.hasConflict
-                    ? "bg-green-100 text-green-700"
+                    ? "bg-red-100 text-red-700"
                     : occ.suggestedReplacement
-                      ? "bg-amber-100 text-amber-600"
+                      ? "bg-red-100 text-red-600"
                       : "bg-red-100 text-red-500",
           )}
         >
@@ -4138,10 +4134,10 @@ function OccurrenceRow({
             <span className="text-xs text-gray-400">{occ.date}</span>
             {/* Status icon */}
             {!occ.hasConflict ? (
-              <CheckCircle2 className="h-3 w-3 text-green-500" />
+              <CheckCircle2 className="h-3 w-3 text-red-500" />
             ) : occ.suggestedReplacement ? (
               <span title="Có sân bù">
-                <RefreshCw className="h-3 w-3 text-amber-500" />
+                <RefreshCw className="h-3 w-3 text-red-500" />
               </span>
             ) : (
               <span title="Không có sân bù">
@@ -4258,17 +4254,17 @@ function ActionBtn({
   children: React.ReactNode;
 }) {
   const activeClass = {
-    green: "bg-green-600 text-white border-green-600",
-    blue: "bg-blue-600 text-white border-blue-600",
-    purple: "bg-purple-600 text-white border-purple-600",
+    green: "bg-red-600 text-white border-red-600",
+    blue: "bg-red-600 text-white border-red-600",
+    purple: "bg-red-600 text-white border-red-600",
     gray: "bg-gray-400 text-white border-gray-400",
   }[color];
   const inactiveClass = {
     green:
-      "border-gray-200 text-gray-500 hover:border-green-400 hover:text-green-600",
-    blue: "border-gray-200 text-gray-500 hover:border-blue-400 hover:text-blue-500",
+      "border-gray-200 text-gray-500 hover:border-red-400 hover:text-red-600",
+    blue: "border-gray-200 text-gray-500 hover:border-red-400 hover:text-red-500",
     purple:
-      "border-gray-200 text-gray-500 hover:border-purple-400 hover:text-purple-600",
+      "border-gray-200 text-gray-500 hover:border-red-400 hover:text-red-600",
     gray: "border-gray-200 text-gray-400 hover:border-gray-400",
   }[color];
   return (

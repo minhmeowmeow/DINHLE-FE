@@ -789,7 +789,7 @@ export default function EmployeeCourtServicesPage() {
         <Card>
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground">Chi nhanh</p>
-            <p className="text-sm font-semibold mt-1">{employeeBranch.replace("BadmintonHub ", "")}</p>
+            <p className="text-sm font-semibold mt-1">{employeeBranch.replace(/^(?:BadmintonHub|ĐĨNH LÊ BADMINTON)\s+/, "")}</p>
           </CardContent>
         </Card>
         <Card>
@@ -822,12 +822,12 @@ export default function EmployeeCourtServicesPage() {
         <Card>
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground">Tong dich vu cuoi buoi</p>
-            <p className="text-xl font-bold mt-1 text-emerald-600">{formatVND(endSessionServiceTotal)}</p>
+            <p className="text-xl font-bold mt-1 text-red-600">{formatVND(endSessionServiceTotal)}</p>
           </CardContent>
         </Card>
       </div>
 
-      <div className="text-xs text-sky-700 bg-sky-50 border border-sky-200 rounded-lg px-3 py-2">
+      <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
         Goi y: chuot phai truc tiep len anh san dang co khach de them dich vu. Khi san co nguoi choi o gio hien tai, icon nguoi choi se hien o giua san.
       </div>
       <div className="text-xs text-muted-foreground border rounded-lg px-3 py-2">
@@ -937,7 +937,7 @@ export default function EmployeeCourtServicesPage() {
                       <ContextMenuTrigger asChild>
                         <div className={cn(
                           "relative mx-auto w-full max-w-[220px] aspect-[7/12] rounded-lg border overflow-hidden cursor-context-menu",
-                          activeBooking ? "border-emerald-400" : "border-border"
+                          activeBooking ? "border-red-400" : "border-border"
                         )}>
                           <Image
                             src="/anhsancaulongicon.png"
@@ -1005,14 +1005,14 @@ export default function EmployeeCourtServicesPage() {
                       <div className="flex items-center justify-between gap-2">
                         <span className={cn(
                           "font-medium",
-                          activeBooking.status === "hold" ? "text-amber-700" : "text-emerald-700"
+                          activeBooking.status === "hold" ? "text-red-700" : "text-red-700"
                         )}>
                           {activeBooking.status === "hold" ? "Giu cho" : "Dang choi"}
                         </span>
                         <span className="text-muted-foreground">{activeBooking.timeStart} - {activeBooking.timeEnd}</span>
                       </div>
                       {activeServices.length > 0 ? (
-                        <div className="text-emerald-700">
+                        <div className="text-red-700">
                           <p className="text-foreground">Tien san: {formatVND(activeBooking.amount || 0)}</p>
                           <p>Tong dich vu: {formatVND(serviceTotal)}</p>
                           <p className="text-[11px]">

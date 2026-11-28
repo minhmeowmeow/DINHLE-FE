@@ -49,7 +49,7 @@ const paymentLabels: Record<string, string> = {
   sepay: 'SePay',
   bank_transfer: 'Chuyển khoản',
   bank: 'Chuyển khoản',
-  wallet: 'Ví BadmintonHub',
+  wallet: 'Ví ĐĨNH LÊ BADMINTON',
 };
 
 const fixedRetryPaymentOptions = [
@@ -77,22 +77,22 @@ function submitPaymentForm(checkoutUrl: string, formFields: Record<string, unkno
 // ─── Regular Booking Success ──────────────────────────────────────────────────
 function RegularSuccess({ data }: { data: RegularBookingData }) {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-50/40 via-white to-emerald-50/30 py-10 px-4">
+    <div className="min-h-screen bg-gradient-to-br from-red-50/40 via-white to-red-50/30 py-10 px-4">
       <div className="max-w-xl mx-auto space-y-4">
 
         {/* Success header */}
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center">
-          <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4 animate-bounce">
-            <CheckCircle2 className="h-11 w-11 text-green-600" />
+          <div className="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4 animate-bounce">
+            <CheckCircle2 className="h-11 w-11 text-red-600" />
           </div>
           <div className="flex items-center justify-center gap-2 mb-1">
-            <div className="h-1 w-8 rounded bg-green-200" />
-            <span className="text-xs text-green-600 font-semibold uppercase tracking-widest">Thành công</span>
-            <div className="h-1 w-8 rounded bg-green-200" />
+            <div className="h-1 w-8 rounded bg-red-200" />
+            <span className="text-xs text-red-600 font-semibold uppercase tracking-widest">Thành công</span>
+            <div className="h-1 w-8 rounded bg-red-200" />
           </div>
           <h1 className="text-2xl font-bold text-gray-900 mb-1">Đặt sân thành công!</h1>
           <p className="text-gray-500 text-sm mb-4">
-            Cảm ơn bạn đã đặt sân tại BadmintonHub
+            Cảm ơn bạn đã đặt sân tại ĐĨNH LÊ BADMINTON
           </p>
 
           {/* Booking ID */}
@@ -100,7 +100,7 @@ function RegularSuccess({ data }: { data: RegularBookingData }) {
             <div className="flex items-center gap-2 text-sm">
               <Receipt className="h-4 w-4 text-gray-400" />
               <span className="text-gray-500">Mã đặt sân:</span>
-              <span className="font-mono font-bold text-green-600">{data.bookingCode || formatBookingReference(data.id, data.createdAt)}</span>
+              <span className="font-mono font-bold text-red-600">{data.bookingCode || formatBookingReference(data.id, data.createdAt)}</span>
             </div>
           </div>
         </div>
@@ -108,7 +108,7 @@ function RegularSuccess({ data }: { data: RegularBookingData }) {
         {/* Court info */}
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
           <h2 className="font-semibold text-gray-800 flex items-center gap-2 mb-4">
-            <Calendar className="h-4 w-4 text-green-600" />
+            <Calendar className="h-4 w-4 text-red-600" />
             Thông tin đặt sân
           </h2>
           <div className="grid grid-cols-2 gap-4">
@@ -120,7 +120,7 @@ function RegularSuccess({ data }: { data: RegularBookingData }) {
             <InfoItem icon={<CreditCard className="h-4 w-4" />} label="Tổng tiền" value={formatVND(data.amount)} highlight />
           </div>
           {data.racketRental && (
-            <p className="mt-3 text-xs text-green-700 bg-green-50 rounded-lg px-3 py-2 flex items-center gap-2">
+            <p className="mt-3 text-xs text-red-700 bg-red-50 rounded-lg px-3 py-2 flex items-center gap-2">
               <CheckCircle2 className="h-3.5 w-3.5" /> Đã bao gồm thuê vợt
             </p>
           )}
@@ -129,7 +129,7 @@ function RegularSuccess({ data }: { data: RegularBookingData }) {
         {/* Contact info */}
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
           <h2 className="font-semibold text-gray-800 flex items-center gap-2 mb-4">
-            <Phone className="h-4 w-4 text-green-600" />
+            <Phone className="h-4 w-4 text-red-600" />
             Thông tin liên hệ
           </h2>
           <div className="grid grid-cols-2 gap-4">
@@ -139,12 +139,12 @@ function RegularSuccess({ data }: { data: RegularBookingData }) {
         </div>
 
         {/* QR Check-in Card */}
-        <div className="bg-[#0a2416] rounded-2xl p-6 text-center">
+        <div className="bg-brand-surface rounded-2xl p-6 text-center">
           <div className="flex items-center justify-center gap-2 mb-1">
-            <QrCode className="h-4 w-4 text-green-400" />
-            <span className="text-green-400 text-xs font-semibold uppercase tracking-widest">Mã QR Check-in</span>
+            <QrCode className="h-4 w-4 text-red-400" />
+            <span className="text-red-400 text-xs font-semibold uppercase tracking-widest">Mã QR Check-in</span>
           </div>
-          <p className="text-green-200 text-sm mb-5">Xuất trình mã này khi đến sân để check-in tức thì</p>
+          <p className="text-red-200 text-sm mb-5">Xuất trình mã này khi đến sân để check-in tức thì</p>
           {/* Actual QR code */}
           <div className="flex justify-center mb-4">
             <img
@@ -155,19 +155,19 @@ function RegularSuccess({ data }: { data: RegularBookingData }) {
               className="border-4 border-white rounded-xl bg-white"
             />
           </div>
-          <p className="text-green-300/60 text-xs font-mono">{data.bookingCode || formatBookingReference(data.id, data.createdAt)}</p>
-          <p className="text-green-200/70 text-xs mt-3">
+          <p className="text-red-300/60 text-xs font-mono">{data.bookingCode || formatBookingReference(data.id, data.createdAt)}</p>
+          <p className="text-red-200/70 text-xs mt-3">
             📧 QR code cũng được gửi kèm email xác nhận của bạn
           </p>
         </div>
 
         {/* Next steps */}
-        <div className="bg-blue-50 border border-blue-100 rounded-2xl p-5">
-          <h3 className="font-semibold text-blue-900 mb-3 flex items-center gap-2">
+        <div className="bg-red-50 border border-red-100 rounded-2xl p-5">
+          <h3 className="font-semibold text-red-900 mb-3 flex items-center gap-2">
             <Sparkles className="h-4 w-4" />
             Hướng dẫn check-in
           </h3>
-          <ul className="space-y-2 text-sm text-blue-800">
+          <ul className="space-y-2 text-sm text-red-800">
             {[
               'Lưu lại email xác nhận hoặc chụp ảnh mã QR ở trên',
               'Đến sân trước 15 phút — xuất trình mã QR cho nhân viên quét',
@@ -175,7 +175,7 @@ function RegularSuccess({ data }: { data: RegularBookingData }) {
               'Chơi xong → nhân viên ghi nhận hoàn thành tự động',
             ].map((step, i) => (
               <li key={i} className="flex items-start gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-blue-200 text-blue-700 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                <span className="w-5 h-5 rounded-full bg-red-200 text-red-700 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                   {i + 1}
                 </span>
                 <span>{step}</span>
@@ -188,7 +188,7 @@ function RegularSuccess({ data }: { data: RegularBookingData }) {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <Link
             href="/my-bookings"
-            className="flex items-center justify-center gap-2 bg-green-600 text-white py-3 px-4 rounded-xl text-sm font-semibold hover:bg-green-700 transition-colors shadow-sm shadow-green-600/20"
+            className="flex items-center justify-center gap-2 bg-red-600 text-white py-3 px-4 rounded-xl text-sm font-semibold hover:bg-red-700 transition-colors shadow-sm shadow-red-600/20"
           >
             <ListOrdered className="h-4 w-4" />
             Lịch đặt của tôi
@@ -211,7 +211,7 @@ function RegularSuccess({ data }: { data: RegularBookingData }) {
 
         <p className="text-center text-xs text-gray-400 pb-4">
           Cần hỗ trợ? Hotline:{' '}
-          <a href="tel:1900123456" className="text-green-600 font-semibold">1900 123 456</a>
+          <a href="tel:1900123456" className="text-red-600 font-semibold">1900 123 456</a>
         </p>
       </div>
     </div>
@@ -312,20 +312,20 @@ function FixedSuccess({ data }: { data: FixedScheduleCheckout }) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-50/40 via-white to-emerald-50/30 py-10 px-4">
+    <div className="min-h-screen bg-gradient-to-br from-red-50/40 via-white to-red-50/30 py-10 px-4">
       <div className="max-w-xl mx-auto space-y-4">
 
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center">
           <div className={cn(
             "w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4",
-            isPaid ? "bg-green-100" : isFailed ? "bg-red-100" : "bg-amber-100",
+            isPaid ? "bg-red-100" : isFailed ? "bg-red-100" : "bg-red-100",
           )}>
             {isPaid ? (
-              <CheckCircle2 className="h-11 w-11 text-green-600" />
+              <CheckCircle2 className="h-11 w-11 text-red-600" />
             ) : isFailed ? (
               <AlertCircle className="h-11 w-11 text-red-600" />
             ) : (
-              <Clock className="h-11 w-11 text-amber-600" />
+              <Clock className="h-11 w-11 text-red-600" />
             )}
           </div>
           <h1 className="text-2xl font-bold text-gray-900 mb-1">
@@ -348,7 +348,7 @@ function FixedSuccess({ data }: { data: FixedScheduleCheckout }) {
             <div className="flex items-center gap-2 text-sm">
               <Receipt className="h-4 w-4 text-gray-400" />
               <span className="text-gray-500">Mã hóa đơn:</span>
-              <span className="font-mono font-bold text-green-600">{invoiceCode}</span>
+              <span className="font-mono font-bold text-red-600">{invoiceCode}</span>
             </div>
             <div className="flex items-center gap-2 text-xs text-gray-400">
               <span>Mã lịch:</span>
@@ -358,9 +358,9 @@ function FixedSuccess({ data }: { data: FixedScheduleCheckout }) {
         </div>
 
         {isOnlinePending && data.qrImageUrl && (
-          <div className="bg-white rounded-2xl border border-amber-200 shadow-sm p-6 text-center">
+          <div className="bg-white rounded-2xl border border-red-200 shadow-sm p-6 text-center">
             <div className="flex items-center justify-center gap-2 mb-2">
-              <QrCode className="h-5 w-5 text-amber-600" />
+              <QrCode className="h-5 w-5 text-red-600" />
               <h2 className="font-semibold text-gray-900">Quét QR để thanh toán</h2>
             </div>
             <p className="text-sm text-gray-500 mb-4">
@@ -389,7 +389,7 @@ function FixedSuccess({ data }: { data: FixedScheduleCheckout }) {
         )}
 
         {canRetryPayment && (
-          <div className="bg-white rounded-2xl border border-amber-200 shadow-sm p-6">
+          <div className="bg-white rounded-2xl border border-red-200 shadow-sm p-6">
             <h2 className="font-semibold text-gray-900 mb-2">Chọn lại phương thức thanh toán</h2>
             <p className="text-sm text-gray-500 mb-4">
               Nếu bạn vừa hủy SePay, hãy chọn phương thức khác hoặc tạo lại phiên SePay.
@@ -403,8 +403,8 @@ function FixedSuccess({ data }: { data: FixedScheduleCheckout }) {
                   className={cn(
                     'rounded-xl border px-3 py-2 text-sm font-semibold transition',
                     retryMethod === method.value
-                      ? 'border-green-600 bg-green-50 text-green-700'
-                      : 'border-gray-200 text-gray-600 hover:border-green-300',
+                      ? 'border-red-600 bg-red-50 text-red-700'
+                      : 'border-gray-200 text-gray-600 hover:border-red-300',
                   )}
                 >
                   {method.label}
@@ -416,7 +416,7 @@ function FixedSuccess({ data }: { data: FixedScheduleCheckout }) {
               type="button"
               onClick={handleRetryPayment}
               disabled={retrying}
-              className="mt-4 w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white disabled:bg-gray-300"
+              className="mt-4 w-full rounded-xl bg-red-600 px-4 py-3 text-sm font-semibold text-white disabled:bg-gray-300"
             >
               {retrying ? 'Đang tạo thanh toán...' : 'Tiếp tục thanh toán'}
             </button>
@@ -425,7 +425,7 @@ function FixedSuccess({ data }: { data: FixedScheduleCheckout }) {
 
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
           <h2 className="font-semibold text-gray-800 flex items-center gap-2 mb-4">
-            <Calendar className="h-4 w-4 text-green-600" />
+            <Calendar className="h-4 w-4 text-red-600" />
             Thông tin gói đặt lịch
           </h2>
           <div className="grid grid-cols-2 gap-4">
@@ -447,14 +447,14 @@ function FixedSuccess({ data }: { data: FixedScheduleCheckout }) {
           </div>
         </div>
 
-        <div className="bg-[#0a2416] rounded-2xl p-6 text-center">
+        <div className="bg-brand-surface rounded-2xl p-6 text-center">
           <div className="flex items-center justify-center gap-2 mb-1">
-            <QrCode className="h-4 w-4 text-green-400" />
-            <span className="text-green-400 text-xs font-semibold uppercase tracking-widest">
+            <QrCode className="h-4 w-4 text-red-400" />
+            <span className="text-red-400 text-xs font-semibold uppercase tracking-widest">
               QR Check-in lịch cố định
             </span>
           </div>
-          <p className="text-green-200 text-sm mb-5">
+          <p className="text-red-200 text-sm mb-5">
             Mã này dùng cố định cho cả gói. Mỗi lần đến sân, nhân viên quét mã này để check-in buổi đúng ngày hôm đó.
           </p>
           <div className="flex justify-center mb-4">
@@ -466,19 +466,19 @@ function FixedSuccess({ data }: { data: FixedScheduleCheckout }) {
               className="border-4 border-white rounded-xl bg-white"
             />
           </div>
-          <p className="text-green-300/70 text-xs font-mono">{checkinQrValue}</p>
+          <p className="text-red-300/70 text-xs font-mono">{checkinQrValue}</p>
           {isManualPending && (
-            <p className="mt-3 text-xs text-amber-200">
+            <p className="mt-3 text-xs text-red-200">
               Lưu ý: nhân viên cần xác nhận thanh toán trước, sau đó QR mới check-in được.
             </p>
           )}
         </div>
 
-        <div className="bg-blue-50 border border-blue-100 rounded-2xl p-5">
-          <h3 className="font-semibold text-blue-900 mb-3 flex items-center gap-2">
+        <div className="bg-red-50 border border-red-100 rounded-2xl p-5">
+          <h3 className="font-semibold text-red-900 mb-3 flex items-center gap-2">
             <Sparkles className="h-4 w-4" /> Bước tiếp theo
           </h3>
-          <ul className="space-y-2 text-sm text-blue-800">
+          <ul className="space-y-2 text-sm text-red-800">
             {[
               isManualPending
                 ? 'Cung cấp mã hóa đơn để nhân viên xác nhận thanh toán đặt sân cố định'
@@ -488,7 +488,7 @@ function FixedSuccess({ data }: { data: FixedScheduleCheckout }) {
               'Xem và quản lý lịch đặt tại mục "Lịch sử đặt sân"',
             ].map((step, i) => (
               <li key={i} className="flex items-start gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-blue-200 text-blue-700 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">{i + 1}</span>
+                <span className="w-5 h-5 rounded-full bg-red-200 text-red-700 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">{i + 1}</span>
                 <span>{step}</span>
               </li>
             ))}
@@ -496,7 +496,7 @@ function FixedSuccess({ data }: { data: FixedScheduleCheckout }) {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Link href="/my-bookings" className="flex items-center justify-center gap-2 bg-green-600 text-white py-3 px-4 rounded-xl text-sm font-semibold hover:bg-green-700 transition-colors shadow-sm shadow-green-600/20">
+          <Link href="/my-bookings" className="flex items-center justify-center gap-2 bg-red-600 text-white py-3 px-4 rounded-xl text-sm font-semibold hover:bg-red-700 transition-colors shadow-sm shadow-red-600/20">
             <ListOrdered className="h-4 w-4" /> Lịch sử đặt sân
           </Link>
           <Link href="/booking/fixed-schedule" className="flex items-center justify-center gap-2 bg-white border border-gray-200 text-gray-700 py-3 px-4 rounded-xl text-sm font-semibold hover:bg-gray-50 transition-colors">
@@ -509,7 +509,7 @@ function FixedSuccess({ data }: { data: FixedScheduleCheckout }) {
 
         <p className="text-center text-xs text-gray-400 pb-4">
           Cần hỗ trợ? Hotline:{' '}
-          <a href="tel:1900123456" className="text-green-600 font-semibold">1900 123 456</a>
+          <a href="tel:1900123456" className="text-red-600 font-semibold">1900 123 456</a>
         </p>
       </div>
     </div>
@@ -519,7 +519,7 @@ function FixedSuccess({ data }: { data: FixedScheduleCheckout }) {
 // ─── Error State ──────────────────────────────────────────────────────────────
 function ErrorState() {
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="max-w-sm w-full bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center">
         <div className="w-14 h-14 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4">
           <AlertCircle className="h-7 w-7 text-red-500" />
@@ -529,7 +529,7 @@ function ErrorState() {
           Vui lòng kiểm tra trong lịch sử đặt sân hoặc liên hệ hỗ trợ.
         </p>
         <div className="flex flex-col gap-2">
-          <Link href="/my-bookings" className="inline-flex items-center justify-center gap-2 bg-green-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-green-700 transition-colors">
+          <Link href="/my-bookings" className="inline-flex items-center justify-center gap-2 bg-red-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-red-700 transition-colors">
             <ListOrdered className="h-4 w-4" /> Lịch đặt của tôi
           </Link>
           <Link href="/" className="inline-flex items-center justify-center gap-2 bg-white border border-gray-200 text-gray-700 px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-50 transition-colors">
@@ -583,9 +583,9 @@ function BookingSuccessContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 rounded-full border-2 border-green-600 border-t-transparent animate-spin" />
+          <div className="w-10 h-10 rounded-full border-2 border-red-600 border-t-transparent animate-spin" />
           <p className="text-sm text-gray-500">Đang tải...</p>
         </div>
       </div>
@@ -600,8 +600,8 @@ function BookingSuccessContent() {
 export default function BookingSuccessPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="w-10 h-10 rounded-full border-2 border-green-600 border-t-transparent animate-spin" />
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="w-10 h-10 rounded-full border-2 border-red-600 border-t-transparent animate-spin" />
       </div>
     }>
       <BookingSuccessContent />
@@ -623,7 +623,7 @@ function InfoItem({
       <span className="text-gray-400 mt-0.5 shrink-0">{icon}</span>
       <div>
         <p className="text-xs text-gray-400 mb-0.5">{label}</p>
-        <p className={cn('text-sm font-semibold', highlight ? 'text-green-600' : 'text-gray-800')}>
+        <p className={cn('text-sm font-semibold', highlight ? 'text-red-600' : 'text-gray-800')}>
           {value}
         </p>
       </div>

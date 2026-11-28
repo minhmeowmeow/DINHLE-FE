@@ -19,7 +19,7 @@ let _branchesFetchPromise: Promise<BranchInfo[]> | null = null
 export async function loadBranches(): Promise<BranchInfo[]> {
   if (_branchesCache) return _branchesCache
   if (_branchesFetchPromise) return _branchesFetchPromise
-  _branchesFetchPromise = branchApi.getAll().then((data) => {
+  _branchesFetchPromise = branchApi.getAll(true).then((data) => {
     _branchesCache = (Array.isArray(data) ? data : []).map((b: any) => ({
       id: b.id,
       name: b.name,
@@ -79,7 +79,7 @@ export function getWarehousesByDistance(
 ): WarehouseDistance[] {
   return getCachedBranches()
     .map((b) => ({
-      warehouseName: `Kho ${b.name.replace("BadmintonHub ", "")}`,
+      warehouseName: `Kho ${b.name.replace(/^(?:BadmintonHub|ĐĨNH LÊ BADMINTON)\s+/, "")}`,
       branchName: b.name,
       distance: haversineDistance(customerLat, customerLng, b.lat, b.lng),
       lat: b.lat,
@@ -113,5 +113,5 @@ export function findNearestWarehouse(
 export function branchIdToWarehouse(branchId: number): string {
   const branch = getCachedBranches().find((b) => b.id === branchId)
   if (!branch) return "Kho Hub"
-  return `Kho ${branch.name.replace("BadmintonHub ", "")}`
+  return `Kho ${branch.name.replace(/^(?:BadmintonHub|ĐĨNH LÊ BADMINTON)\s+/, "")}`
 }

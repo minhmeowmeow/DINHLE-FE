@@ -13,7 +13,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui/tooltip"
-import { formatSlotRange, formatVND, generateTimeSlots, getWeekDays, isSlotPast } from "@/lib/utils"
+import { calendarDateFromKey, calendarDateKey, formatSlotRange, formatVND, generateTimeSlots, getWeekDays, isSlotPast } from "@/lib/utils"
+import { useBusinessDate } from "@/hooks/use-live-refresh"
 import { branchApi, courtApi, bookingApi, ApiBooking, type ApiCourt } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
@@ -30,9 +31,9 @@ type Court = ApiCourt
 /* ─── Court type badge ─── */
 function CourtTypeBadge({ type }: { type: string }) {
   const map: Record<string, { label: string; cls: string }> = {
-    premium: { label: "Premium", cls: "bg-amber-100 text-amber-700 border-amber-200" },
-    vip: { label: "VIP", cls: "bg-purple-100 text-purple-700 border-purple-200" },
-    standard: { label: "Standard", cls: "bg-blue-100 text-blue-700 border-blue-200" },
+    premium: { label: "Premium", cls: "bg-red-100 text-red-700 border-red-200" },
+    vip: { label: "VIP", cls: "bg-red-100 text-red-700 border-red-200" },
+    standard: { label: "Standard", cls: "bg-red-100 text-red-700 border-red-200" },
   }
   const v = map[type] || map.standard
   return <Badge variant="outline" className={cn("text-[10px]", v.cls)}>{v.label}</Badge>
@@ -92,12 +93,13 @@ export default function AdminCourtsPage() {
 
   /* ─── Calendar data ─── */
   const timeSlots = useMemo(() => generateTimeSlots(), [])
+  const today = useBusinessDate()
 
   const startDate = useMemo(() => {
-    const d = new Date()
+    const d = calendarDateFromKey(today)
     d.setDate(d.getDate() + weekOffset * 7)
     return d
-  }, [weekOffset])
+  }, [today, weekOffset])
 
   const weekDays = useMemo(() => getWeekDays(startDate), [startDate])
   const weekKey = weekDays.map(d => d.label).join(",")
@@ -162,8 +164,8 @@ export default function AdminCourtsPage() {
 
   /* Admin click handler: toggle slot status */
   const handleAdminSlotClick = useCallback(async (courtId: number, dateLabel: string, time: string, currentStatus: string) => {
-    const parts = dateLabel.split("/")
-    const slotDate = new Date(new Date().getFullYear(), parseInt(parts[1]) - 1, parseInt(parts[0]))
+    const slotDate = weekDays.find((day) => day.label === dateLabel)?.date
+    if (!slotDate) return
     if (isSlotPast(slotDate, time) && currentStatus === "available") {
       toast.error("Không thể đặt chỗ cho khung giờ đã qua")
       return
@@ -190,9 +192,7 @@ export default function AdminCourtsPage() {
       return
     }
     try {
-      const bookingDate = parts.length >= 2
-        ? `${new Date().getFullYear()}-${parts[1].padStart(2, "0")}-${parts[0].padStart(2, "0")}`
-        : new Date().toISOString().split("T")[0]
+      const bookingDate = calendarDateKey(slotDate)
       const result = await bookingApi.create({
         court_id: courtId, booking_date: bookingDate,
         time_start: time, time_end: `${String(parseInt(time.split(":")[0]) + 1).padStart(2, "0")}:00`,
@@ -204,7 +204,7 @@ export default function AdminCourtsPage() {
       toast.error("Lỗi khi đặt chỗ")
     }
     setBookingsVersion(v => v + 1)
-  }, [adminAction, allBookings, courtsData])
+  }, [adminAction, allBookings, courtsData, weekDays])
 
   const handleConfirmCancelSlot = useCallback(async () => {
     if (!slotConfirm) return
@@ -323,8 +323,8 @@ export default function AdminCourtsPage() {
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 mb-6">
         {[
           { title: "Tổng số sân", value: totalCourts.toString(), icon: <Building2 className="h-5 w-5" />, color: "bg-primary/10 text-primary" },
-          { title: "Đang hoạt động", value: availableCourts.toString(), icon: <CheckCircle2 className="h-5 w-5" />, color: "bg-green-100 text-green-600" },
-          { title: "Premium / VIP", value: premiumVip.toString(), icon: <Star className="h-5 w-5" />, color: "bg-amber-100 text-amber-600" },
+          { title: "Đang hoạt động", value: availableCourts.toString(), icon: <CheckCircle2 className="h-5 w-5" />, color: "bg-red-100 text-red-600" },
+          { title: "Premium / VIP", value: premiumVip.toString(), icon: <Star className="h-5 w-5" />, color: "bg-red-100 text-red-600" },
           { title: "Giá TB / giờ", value: formatVND(avgPrice), icon: <DollarSign className="h-5 w-5" />, color: "bg-secondary/10 text-secondary" },
         ].map((card, i) => (
           <Card key={i} className="hover:-translate-y-0.5 transition-all">
@@ -349,7 +349,7 @@ export default function AdminCourtsPage() {
                 <SelectTrigger className="h-9"><SelectValue placeholder="Chi nhánh" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tất cả chi nhánh</SelectItem>
-                  {branchesList.map(b => <SelectItem key={b.id} value={b.id.toString()}>{b.name.replace("BadmintonHub ", "")}</SelectItem>)}
+                  {branchesList.map(b => <SelectItem key={b.id} value={b.id.toString()}>{b.name.replace(/^(?:BadmintonHub|ĐĨNH LÊ BADMINTON)\s+/, "")}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -374,7 +374,7 @@ export default function AdminCourtsPage() {
                     <SelectItem key={c.id} value={c.id.toString()}>
                       <span className="flex items-center gap-2">
                         {c.name}
-                        <span className="text-muted-foreground text-xs">— {c.branch.replace("BadmintonHub ", "")}</span>
+                        <span className="text-muted-foreground text-xs">— {c.branch.replace(/^(?:BadmintonHub|ĐĨNH LÊ BADMINTON)\s+/, "")}</span>
                         {!c.available && <XCircle className="h-3 w-3 text-red-500" />}
                       </span>
                     </SelectItem>
@@ -392,7 +392,7 @@ export default function AdminCourtsPage() {
                   className={cn(
                     "inline-flex items-center gap-1.5 px-3 h-9 rounded-md text-xs font-medium cursor-pointer transition-colors border",
                     selectedCourt.available
-                      ? "bg-green-50 text-green-700 border-green-200 hover:bg-green-100"
+                      ? "bg-red-50 text-red-700 border-red-200 hover:bg-red-100"
                       : "bg-red-50 text-red-700 border-red-200 hover:bg-red-100"
                   )}
                 >
@@ -413,14 +413,14 @@ export default function AdminCourtsPage() {
             <span className="font-semibold text-lg">{selectedCourt.name}</span>
             <CourtTypeBadge type={selectedCourt.type} />
             {selectedCourt.indoor
-              ? <Badge variant="outline" className="text-[10px] bg-sky-50 text-sky-600 border-sky-200">Indoor</Badge>
-              : <Badge variant="outline" className="text-[10px] bg-orange-50 text-orange-600 border-orange-200">Outdoor</Badge>}
+              ? <Badge variant="outline" className="text-[10px] bg-red-50 text-red-600 border-red-200">Indoor</Badge>
+              : <Badge variant="outline" className="text-[10px] bg-red-50 text-red-600 border-red-200">Outdoor</Badge>}
           </div>
           <span className="text-muted-foreground flex items-center gap-1"><MapPin className="h-3.5 w-3.5" /> {selectedCourt.branch}</span>
           <span className="text-muted-foreground flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {selectedCourt.hours}</span>
           <span className="font-semibold text-primary">{formatVND(selectedCourt.price)}/h</span>
           <span className="flex items-center gap-1 text-muted-foreground">
-            <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" /> {selectedCourt.rating} ({selectedCourt.reviews})
+            <Star className="h-3.5 w-3.5 text-red-500 fill-red-500" /> {selectedCourt.rating} ({selectedCourt.reviews})
           </span>
         </div>
       )}
@@ -430,9 +430,9 @@ export default function AdminCourtsPage() {
         <div className="flex flex-wrap gap-3 mb-4">
           {[
             { label: "Tổng slot", value: slotStats.total, cls: "bg-muted/50", icon: <CalendarDays className="h-3.5 w-3.5" /> },
-            { label: "Trống", value: slotStats.available, cls: "bg-green-50 text-green-700 border-green-200", icon: <Check className="h-3.5 w-3.5" /> },
+            { label: "Trống", value: slotStats.available, cls: "bg-red-50 text-red-700 border-red-200", icon: <Check className="h-3.5 w-3.5" /> },
             { label: "Đã đặt", value: slotStats.booked, cls: "bg-red-50 text-red-700 border-red-200", icon: <Lock className="h-3.5 w-3.5" /> },
-            { label: "Giữ chỗ", value: slotStats.hold, cls: "bg-amber-50 text-amber-700 border-amber-200", icon: <Users className="h-3.5 w-3.5" /> },
+            { label: "Giữ chỗ", value: slotStats.hold, cls: "bg-red-50 text-red-700 border-red-200", icon: <Users className="h-3.5 w-3.5" /> },
           ].map(s => (
             <Badge key={s.label} variant="outline" className={cn("gap-1.5 py-1 px-2.5 text-xs", s.cls)}>
               {s.icon} {s.label}: <strong>{s.value}</strong>
@@ -465,10 +465,10 @@ export default function AdminCourtsPage() {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-4 mt-2">
-              <span className="flex items-center gap-1.5 text-xs"><span className="h-3 w-3 rounded bg-green-100" /> Trống</span>
-              <span className="flex items-center gap-1.5 text-xs"><span className="h-3 w-3 rounded bg-red-100" /> Đã đặt</span>
-              <span className="flex items-center gap-1.5 text-xs"><span className="h-3 w-3 rounded bg-amber-100" /> Giữ chỗ</span>
-              <span className="flex items-center gap-1.5 text-xs"><span className="h-3 w-3 rounded bg-slate-100" /> Đã qua</span>
+              <span className="flex items-center gap-1.5 text-xs"><span className="h-3.5 w-3.5 rounded bg-court-available border border-zinc-900/35" /> Trống</span>
+              <span className="flex items-center gap-1.5 text-xs"><span className="h-3.5 w-3.5 rounded bg-court-booked border border-red-400" /> Đã đặt</span>
+              <span className="flex items-center gap-1.5 text-xs"><span className="h-3.5 w-3.5 rounded bg-court-hold border border-amber-400" /> Giữ chỗ</span>
+              <span className="flex items-center gap-1.5 text-xs"><span className="h-3.5 w-3.5 rounded bg-zinc-200 border border-zinc-300" /> Đã qua</span>
               <span className="border-l pl-4 ml-2 flex items-center gap-2">
                 <span className="text-xs text-muted-foreground">Click ô:</span>
                 <Select value={adminAction} onValueChange={(v: "booked" | "hold" | "remove") => setAdminAction(v)}>
@@ -511,12 +511,12 @@ export default function AdminCourtsPage() {
                             onClick={() => !past && selectedCourt && handleAdminSlotClick(selectedCourt.id, d.label, time, status)}
                             disabled={past && status === "available"}
                             className={cn(
-                              "h-8 w-full rounded-[4px] flex items-center justify-center text-[10px] font-medium transition-colors select-none",
-                              past ? "bg-slate-100 text-slate-400 cursor-not-allowed" : status === "available" ? "bg-green-100 text-green-700 hover:bg-green-200 cursor-pointer" : "",
-                              !past && status === "booked" && "bg-red-100 text-red-600 hover:bg-red-200 cursor-pointer",
-                              !past && status === "hold" && "bg-amber-100 text-amber-700 hover:bg-amber-200 cursor-pointer",
-                              past && status === "booked" && "bg-red-50 text-red-400 cursor-not-allowed",
-                              past && status === "hold" && "bg-amber-50 text-amber-500 cursor-not-allowed",
+                              "h-8 w-full rounded-[4px] border flex items-center justify-center text-[10px] font-semibold transition-colors select-none",
+                              past ? "bg-zinc-200/80 border-zinc-300 text-zinc-500 cursor-not-allowed" : status === "available" ? "bg-court-available border-zinc-900/25 text-foreground hover:bg-red-50 hover:border-primary/60 cursor-pointer" : "",
+                              !past && status === "booked" && "bg-court-booked border-red-300 text-red-800 hover:bg-red-300 cursor-pointer",
+                              !past && status === "hold" && "bg-court-hold border-amber-400 text-amber-900 hover:bg-amber-300 cursor-pointer",
+                              past && status === "booked" && "bg-red-100/80 border-red-200 text-red-500 cursor-not-allowed",
+                              past && status === "hold" && "bg-amber-100/80 border-amber-200 text-amber-600 cursor-not-allowed",
                             )}
                           >
                             {past && status === "available" ? <Lock className="h-3 w-3" /> : status === "booked" ? "Đã đặt" : status === "hold" ? "Giữ chỗ" : ""}
@@ -530,7 +530,7 @@ export default function AdminCourtsPage() {
                               <TooltipContent side="top" className="text-xs max-w-[200px]">
                                 <div className="space-y-0.5">
                                   {bookingEntry.bookedBy && <p className="font-semibold">{bookingEntry.bookedBy}</p>}
-                                  <p className={cn("opacity-80", bookingEntry.placedByRole === "admin" && "text-sky-500", bookingEntry.placedByRole === "employee" && "text-amber-500")}>
+                                  <p className={cn("opacity-80", bookingEntry.placedByRole === "admin" && "text-red-500", bookingEntry.placedByRole === "employee" && "text-red-500")}>
                                     Đặt bởi: {bookingEntry.placedBy || "Khách"}
                                   </p>
                                   {bookingEntry.phone && <p className="opacity-80">📞 {bookingEntry.phone}</p>}
@@ -593,13 +593,13 @@ export default function AdminCourtsPage() {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                  <span>{court.branch.replace("BadmintonHub ", "")}</span>
+                  <span>{court.branch.replace(/^(?:BadmintonHub|ĐĨNH LÊ BADMINTON)\s+/, "")}</span>
                   <span className="font-semibold text-primary">{formatVND(court.price)}/h</span>
-                  <span className="flex items-center gap-0.5"><Star className="h-3 w-3 text-amber-500 fill-amber-500" /> {court.rating}</span>
+                  <span className="flex items-center gap-0.5"><Star className="h-3 w-3 text-red-500 fill-red-500" /> {court.rating}</span>
                   {court.indoor
-                    ? <Badge variant="outline" className="text-[9px] py-0 h-4 bg-sky-50 text-sky-600 border-sky-200">Indoor</Badge>
-                    : <Badge variant="outline" className="text-[9px] py-0 h-4 bg-orange-50 text-orange-600 border-orange-200">Outdoor</Badge>}
-                  <span className={cn("ml-auto inline-flex items-center gap-1 text-[10px] font-medium", court.available ? "text-green-600" : "text-red-500")}>
+                    ? <Badge variant="outline" className="text-[9px] py-0 h-4 bg-red-50 text-red-600 border-red-200">Indoor</Badge>
+                    : <Badge variant="outline" className="text-[9px] py-0 h-4 bg-red-50 text-red-600 border-red-200">Outdoor</Badge>}
+                  <span className={cn("ml-auto inline-flex items-center gap-1 text-[10px] font-medium", court.available ? "text-red-600" : "text-red-500")}>
                     {court.available ? <><CheckCircle2 className="h-3 w-3" /> Hoạt động</> : <><XCircle className="h-3 w-3" /> Tạm đóng</>}
                   </span>
                 </div>
@@ -714,8 +714,8 @@ function CourtDetailSheet({ court }: { court: Court }) {
               { label: "Giá / giờ", value: <span className="font-bold text-primary">{formatVND(court.price)}</span> },
               { label: "Loại", value: court.indoor ? "Indoor" : "Outdoor" },
               { label: "Giờ mở cửa", value: court.hours },
-              { label: "Đánh giá", value: <span className="flex items-center gap-1"><Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />{court.rating} ({court.reviews})</span> },
-              { label: "Trạng thái", value: <span className={court.available ? "text-green-600" : "text-red-600"}>{court.available ? "Hoạt động" : "Tạm đóng"}</span> },
+              { label: "Đánh giá", value: <span className="flex items-center gap-1"><Star className="h-3.5 w-3.5 text-red-500 fill-red-500" />{court.rating} ({court.reviews})</span> },
+              { label: "Trạng thái", value: <span className={court.available ? "text-red-600" : "text-red-600"}>{court.available ? "Hoạt động" : "Tạm đóng"}</span> },
             ].map(r => (
               <div key={r.label} className="flex justify-between text-sm">
                 <span className="text-muted-foreground">{r.label}</span>

@@ -1,6 +1,8 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useBusinessDate, useLiveRefresh } from "@/hooks/use-live-refresh"
+
+import { useEffect, useMemo, useRef, useState } from "react"
 import type { ReactNode } from "react"
 import {
   Bar,
@@ -115,42 +117,44 @@ function EmptyState({ text }: { text: string }) {
 
 export default function EmployeeReportsPage() {
   const [range, setRange] = useState<ReportRange>("today")
-  const today = new Date().toISOString().slice(0, 10)
-  const [fromDate, setFromDate] = useState(today)
-  const [toDate, setToDate] = useState(today)
+  const today = useBusinessDate()
+  const [chosenFromDate, setFromDate] = useState<string>()
+  const [chosenToDate, setToDate] = useState<string>()
+  const fromDate = chosenFromDate ?? today
+  const toDate = chosenToDate ?? today
   const [report, setReport] = useState<EmployeeReport | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+  const requestSeq = useRef(0)
+  const reportQuery = new URLSearchParams({ range })
+  if (range === "date" || range === "custom") reportQuery.set("from", fromDate)
+  if (range === "custom") reportQuery.set("to", toDate)
+  const reportUrl = `/stats/employee-report?${reportQuery.toString()}`
 
-  useEffect(() => {
-    let cancelled = false
-
-    const load = async () => {
+  const load = async (background = false) => {
+    const requestId = ++requestSeq.current
+    if (!background) {
       setLoading(true)
       setError("")
-      const params = new URLSearchParams({ range })
-      if (range === "date") params.set("from", fromDate)
-      if (range === "custom") {
-        params.set("from", fromDate)
-        params.set("to", toDate)
-      }
-      const res = await apiFetch<EmployeeReport>(`/stats/employee-report?${params.toString()}`)
-      if (cancelled) return
-      if (!res.success || !res.data) {
+    }
+    const res = await apiFetch<EmployeeReport>(reportUrl)
+    if (requestId !== requestSeq.current) return
+    if (!res.success || !res.data) {
+      if (!background) {
         setError(res.message || "Không thể tải báo cáo")
         setReport(null)
-      } else {
-        setReport(res.data)
       }
-      setLoading(false)
+    } else {
+      setReport(res.data)
+      setError("")
     }
-
-    load()
-
-    return () => {
-      cancelled = true
-    }
-  }, [range, fromDate, toDate])
+    setLoading(false)
+  }
+  useEffect(() => {
+    void load()
+    return () => { requestSeq.current += 1 }
+  }, [reportUrl, today])
+  useLiveRefresh(() => load(true), 30000, !loading)
 
   const kpis = useMemo(() => {
     const data = report?.kpis
@@ -160,28 +164,28 @@ export default function EmployeeReportsPage() {
         value: data ? formatVND(data.totalRevenue) : "...",
         sub: data ? `${data.growthRate >= 0 ? "+" : ""}${data.growthRate}% so với kỳ trước` : "Đang tải",
         icon: <CircleDollarSign className="h-5 w-5" />,
-        color: "bg-green-100 text-green-700",
+        color: "bg-red-100 text-red-700",
       },
       {
         label: "Doanh thu sân",
         value: data ? formatVND(data.bookingRevenue) : "...",
         sub: data ? `${data.totalBookings} lịch đặt` : "Đang tải",
         icon: <CalendarDays className="h-5 w-5" />,
-        color: "bg-blue-100 text-blue-700",
+        color: "bg-red-100 text-red-700",
       },
       {
         label: "Đơn online",
         value: data ? formatVND(data.onlineRevenue) : "...",
         sub: data ? `${data.onlineOrders} đơn` : "Đang tải",
         icon: <ShoppingCart className="h-5 w-5" />,
-        color: "bg-orange-100 text-orange-700",
+        color: "bg-red-100 text-red-700",
       },
       {
         label: "Bán tại quầy",
         value: data ? formatVND(data.posRevenue) : "...",
         sub: data ? `${data.posOrders} đơn` : "Đang tải",
         icon: <Package className="h-5 w-5" />,
-        color: "bg-purple-100 text-purple-700",
+        color: "bg-red-100 text-red-700",
       },
     ]
   }, [report])
@@ -196,7 +200,7 @@ export default function EmployeeReportsPage() {
           </p>
           {report && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Badge className="bg-green-600 text-white">Chi nhánh: {report.branch.name}</Badge>
+              <Badge className="bg-red-600 text-white">Chi nhánh: {report.branch.name}</Badge>
               <Badge variant="outline">
                 {report.period.description || `${formatDate(report.period.from)} → ${formatDate(report.period.to)}`}
               </Badge>
@@ -213,8 +217,8 @@ export default function EmployeeReportsPage() {
               className={cn(
                 "rounded-xl border px-3 py-2 text-left transition-all",
                 range === option.value
-                  ? "border-blue-600 bg-blue-50 text-blue-700 shadow-sm"
-                  : "border-border bg-card hover:border-blue-200 hover:bg-blue-50/40",
+                  ? "border-red-600 bg-red-50 text-red-700 shadow-sm"
+                  : "border-border bg-card hover:border-red-200 hover:bg-red-50/40",
               )}
             >
               <div className="flex items-center gap-2 text-sm font-semibold">
@@ -291,7 +295,7 @@ export default function EmployeeReportsPage() {
         <Card className="xl:col-span-2">
           <CardHeader>
             <CardTitle className="font-serif text-lg flex items-center gap-2">
-              <BarChart3 className="h-5 w-5 text-blue-600" />
+              <BarChart3 className="h-5 w-5 text-red-600" />
               Doanh thu theo ngày
             </CardTitle>
           </CardHeader>
@@ -313,9 +317,9 @@ export default function EmployeeReportsPage() {
                       tickFormatter={(value) => `${Math.round(Number(value) / 1000)}k`}
                     />
                     <Tooltip formatter={(value: any) => formatVND(Number(value))} />
-                    <Bar dataKey="booking" stackId="a" name="Sân" fill="#2563EB" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="online" stackId="a" name="Online" fill="#F97316" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="pos" stackId="a" name="Tại quầy" fill="#7C3AED" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="booking" stackId="a" name="Sân" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="online" stackId="a" name="Online" fill="var(--chart-4)" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="pos" stackId="a" name="Tại quầy" fill="var(--chart-3)" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -326,7 +330,7 @@ export default function EmployeeReportsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="font-serif text-lg flex items-center gap-2">
-              <ClipboardList className="h-5 w-5 text-green-600" />
+              <ClipboardList className="h-5 w-5 text-red-600" />
               Vận hành
             </CardTitle>
           </CardHeader>
@@ -366,7 +370,7 @@ export default function EmployeeReportsPage() {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <RankingTable
           title="Doanh thu từng sân"
-          icon={<Trophy className="h-5 w-5 text-amber-600" />}
+          icon={<Trophy className="h-5 w-5 text-red-600" />}
           rows={report?.topCourts || []}
           loading={loading}
           emptyText="Chưa có sân phát sinh doanh thu."
@@ -379,7 +383,7 @@ export default function EmployeeReportsPage() {
 
         <RankingTable
           title="Top sản phẩm bán chạy"
-          icon={<Package className="h-5 w-5 text-purple-600" />}
+          icon={<Package className="h-5 w-5 text-red-600" />}
           rows={report?.topProducts || []}
           loading={loading}
           emptyText="Chưa có sản phẩm bán trong kỳ."

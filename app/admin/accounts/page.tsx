@@ -19,14 +19,16 @@ import {
   ChevronLeft, ChevronRight, Loader2, Eye, EyeOff, RefreshCw, Download,
   Mail, Phone, MapPin, Calendar, Building2
 } from "lucide-react"
-import { userApi, inventoryApi, type ApiUser } from "@/lib/api"
+import { branchApi, userApi, inventoryApi, type ApiBranch, type ApiUser } from "@/lib/api"
 
 /* ─── Constants ─── */
 
 const ROLES = [
   { value: "admin", label: "Admin", icon: <Shield className="h-3.5 w-3.5" />, color: "bg-red-100 text-red-800 border-red-200" },
-  { value: "employee", label: "Nhân viên", icon: <UserCog className="h-3.5 w-3.5" />, color: "bg-blue-100 text-blue-800 border-blue-200" },
-  { value: "user", label: "Khách hàng", icon: <UserCheck className="h-3.5 w-3.5" />, color: "bg-green-100 text-green-800 border-green-200" },
+  { value: "employee", label: "Nhân viên", icon: <UserCog className="h-3.5 w-3.5" />, color: "bg-red-100 text-red-800 border-red-200" },
+  { value: "coach", label: "Huấn luyện viên", icon: <UserCog className="h-3.5 w-3.5" />, color: "bg-red-100 text-red-800 border-red-200" },
+  { value: "student", label: "Học viên", icon: <UserCheck className="h-3.5 w-3.5" />, color: "bg-red-100 text-red-800 border-red-200" },
+  { value: "user", label: "Khách hàng", icon: <UserCheck className="h-3.5 w-3.5" />, color: "bg-red-100 text-red-800 border-red-200" },
   { value: "guest", label: "Khách vãng lai", icon: <Users className="h-3.5 w-3.5" />, color: "bg-gray-100 text-gray-700 border-gray-200" },
 ]
 
@@ -47,10 +49,11 @@ interface UserFormProps {
   onOpenChange: (open: boolean) => void
   editUser: ApiUser | null
   warehouses: { id: number; name: string }[]
+  branches: ApiBranch[]
   onSaved: () => void
 }
 
-function UserFormDialog({ open, onOpenChange, editUser, warehouses, onSaved }: UserFormProps) {
+function UserFormDialog({ open, onOpenChange, editUser, warehouses, branches, onSaved }: UserFormProps) {
   const isEdit = !!editUser
 
   const [username, setUsername] = useState("")
@@ -64,6 +67,7 @@ function UserFormDialog({ open, onOpenChange, editUser, warehouses, onSaved }: U
   const [dateOfBirth, setDateOfBirth] = useState("")
   const [role, setRole] = useState("user")
   const [warehouseId, setWarehouseId] = useState<string>("")
+  const [branchId, setBranchId] = useState("")
   const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
 
@@ -80,10 +84,11 @@ function UserFormDialog({ open, onOpenChange, editUser, warehouses, onSaved }: U
         setDateOfBirth(editUser.dateOfBirth ? editUser.dateOfBirth.split("T")[0] : "")
         setRole(editUser.role)
         setWarehouseId(editUser.warehouseId ? String(editUser.warehouseId) : "")
+        setBranchId(editUser.branchId ? String(editUser.branchId) : "")
       } else {
         setUsername(""); setPassword(""); setFullName(""); setEmail("")
         setPhone(""); setAddress(""); setGender(""); setDateOfBirth("")
-        setRole("user"); setWarehouseId("")
+        setRole("user"); setWarehouseId(""); setBranchId("")
       }
       setErrors({})
       setShowPassword(false)
@@ -98,6 +103,7 @@ function UserFormDialog({ open, onOpenChange, editUser, warehouses, onSaved }: U
     if (!fullName.trim()) e.fullName = "Bắt buộc"
     if (!email.trim()) e.email = "Bắt buộc"
     if (!phone.trim()) e.phone = "Bắt buộc"
+    if (role === "employee" && !branchId && !warehouseId) e.branch = "Chọn cơ sở làm việc hoặc kho Hub"
     setErrors(e)
     return Object.keys(e).length === 0
   }
@@ -116,6 +122,7 @@ function UserFormDialog({ open, onOpenChange, editUser, warehouses, onSaved }: U
           date_of_birth: dateOfBirth || null,
           role,
           warehouse_id: warehouseId ? parseInt(warehouseId) : null,
+          branch_id: role === "employee" && branchId ? Number(branchId) : null,
         })
         if (result.success) {
           toast.success("Cập nhật tài khoản thành công")
@@ -136,6 +143,7 @@ function UserFormDialog({ open, onOpenChange, editUser, warehouses, onSaved }: U
           date_of_birth: dateOfBirth || undefined,
           role,
           warehouse_id: warehouseId ? parseInt(warehouseId) : undefined,
+          branch_id: role === "employee" && branchId ? Number(branchId) : undefined,
         })
         if (result.success) {
           toast.success(`Tạo tài khoản thành công — Mã: ${result.user?.userCode}`)
@@ -240,7 +248,7 @@ function UserFormDialog({ open, onOpenChange, editUser, warehouses, onSaved }: U
               <Select value={role} onValueChange={setRole}>
                 <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {ROLES.map(r => (
+                  {ROLES.filter((r) => r.value !== "student" || editUser?.role === "student").map(r => (
                     <SelectItem key={r.value} value={r.value}>
                       <span className="flex items-center gap-2">{r.icon} {r.label}</span>
                     </SelectItem>
@@ -251,7 +259,7 @@ function UserFormDialog({ open, onOpenChange, editUser, warehouses, onSaved }: U
             {(role === "employee" || role === "admin") && (
               <div>
                 <Label>Kho quản lý</Label>
-                <Select value={warehouseId} onValueChange={setWarehouseId}>
+                <Select value={warehouseId || "none"} onValueChange={(id) => setWarehouseId(id === "none" ? "" : id)}>
                   <SelectTrigger className="mt-1"><SelectValue placeholder="Chọn kho" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">Không có</SelectItem>
@@ -260,6 +268,26 @@ function UserFormDialog({ open, onOpenChange, editUser, warehouses, onSaved }: U
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+            )}
+            {role === "employee" && (
+              <div className="col-span-2">
+                <Label>Cơ sở làm việc</Label>
+                <Select value={branchId || "none"} onValueChange={(id) => {
+                  setBranchId(id === "none" ? "" : id)
+                  if (id !== "none") setWarehouseId("")
+                }}>
+                  <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Chọn cơ sở</SelectItem>
+                    {branches.map((branch) => (
+                      <SelectItem key={branch.id} value={String(branch.id)}>
+                        {branch.code} · {branch.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {errors.branch && <p className="mt-1 text-xs text-red-600">{errors.branch}</p>}
               </div>
             )}
           </div>
@@ -352,6 +380,7 @@ export default function AdminAccountsPage() {
   const [searchDebounce, setSearchDebounce] = useState("")
 
   const [warehouses, setWarehouses] = useState<{ id: number; name: string }[]>([])
+  const [branches, setBranches] = useState<ApiBranch[]>([])
   const [formOpen, setFormOpen] = useState(false)
   const [editUser, setEditUser] = useState<ApiUser | null>(null)
   const [resetPwOpen, setResetPwOpen] = useState(false)
@@ -365,6 +394,7 @@ export default function AdminAccountsPage() {
 
   // Load warehouses once
   useEffect(() => {
+    void branchApi.getAll().then(setBranches)
     inventoryApi.getWarehouses().then((res: any) => {
       if (res.success && res.data) setWarehouses(res.data)
     }).catch(() => {})
@@ -457,8 +487,8 @@ export default function AdminAccountsPage() {
         {[
           { label: "Tổng tài khoản", value: total, icon: <Users className="h-5 w-5" />, color: "text-primary" },
           { label: "Admin", value: users.filter(u => u.role === 'admin').length, icon: <Shield className="h-5 w-5" />, color: "text-red-600" },
-          { label: "Nhân viên", value: users.filter(u => u.role === 'employee').length, icon: <UserCog className="h-5 w-5" />, color: "text-blue-600" },
-          { label: "Khách hàng", value: users.filter(u => u.role === 'user').length, icon: <UserCheck className="h-5 w-5" />, color: "text-green-600" },
+          { label: "Nhân viên", value: users.filter(u => u.role === 'employee').length, icon: <UserCog className="h-5 w-5" />, color: "text-red-600" },
+          { label: "Khách hàng", value: users.filter(u => u.role === 'user').length, icon: <UserCheck className="h-5 w-5" />, color: "text-red-600" },
         ].map(stat => (
           <Card key={stat.label}>
             <CardContent className="p-4 flex items-center gap-3">
@@ -562,6 +592,11 @@ export default function AdminAccountsPage() {
                     </TableCell>
                     <TableCell className="text-center">
                       <RoleBadge role={u.role} />
+                      {u.role === "employee" && u.branchId > 0 && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {branches.find((branch) => branch.id === u.branchId)?.name}
+                        </p>
+                      )}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">{formatDate(u.createdAt)}</TableCell>
                     <TableCell>
@@ -637,6 +672,7 @@ export default function AdminAccountsPage() {
         onOpenChange={setFormOpen}
         editUser={editUser}
         warehouses={warehouses}
+        branches={branches}
         onSaved={loadUsers}
       />
       <ResetPasswordDialog

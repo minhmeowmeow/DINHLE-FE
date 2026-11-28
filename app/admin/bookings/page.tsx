@@ -19,7 +19,9 @@ import { Calendar } from "@/components/ui/calendar"
 import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { BookingStatusBadge, PaymentBadge } from "@/components/shared"
-import { formatVND, generateTimeSlots, formatBookingReference } from "@/lib/utils"
+import { calendarDateFromKey, calendarDateKey, formatVND, generateTimeSlots, formatBookingReference, getBusinessDate } from "@/lib/utils"
+import { useCourtTrainingSlots } from "@/hooks/use-court-training-slots"
+import { useBusinessDate, useLiveRefresh } from "@/hooks/use-live-refresh"
 import { branchApi, courtApi, bookingApi, ApiBooking, ApiBranch, ApiCourt } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import {
@@ -705,7 +707,8 @@ function ScheduleView({
   onRefresh: () => void
 }) {
   const [selectedBranch, setSelectedBranch] = useState(branches.length > 0 ? String(branches[0].id) : "")
-  const [scheduleDate, setScheduleDate] = useState<Date>(new Date())
+  const [scheduleDate, setScheduleDate] = useState(() => calendarDateFromKey(getBusinessDate()))
+  const training = useCourtTrainingSlots(selectedBranch, calendarDateKey(scheduleDate))
 
   const branchCourts = useMemo(() => {
     return allCourts.filter(c => c.branchId === parseInt(selectedBranch))
@@ -783,7 +786,7 @@ function ScheduleView({
             <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => navigateDate(1)}>
               <ChevronRight className="h-4 w-4" />
             </Button>
-            <Button variant="ghost" size="sm" className="text-xs ml-1" onClick={() => setScheduleDate(new Date())}>Hôm nay</Button>
+            <Button variant="ghost" size="sm" className="text-xs ml-1" onClick={() => setScheduleDate(calendarDateFromKey(getBusinessDate()))}>Hôm nay</Button>
           </div>
         </div>
 
@@ -791,14 +794,16 @@ function ScheduleView({
         <div className="flex items-center gap-4 text-xs">
           <span className="font-medium text-muted-foreground">
             Đặt: <strong className="text-foreground">{stats.bookedSlots}</strong> / {stats.totalSlots}
-            {stats.holdSlots > 0 && <> · Giữ: <strong className="text-amber-600">{stats.holdSlots}</strong></>}
+            {stats.holdSlots > 0 && <> · Giữ: <strong className="text-red-600">{stats.holdSlots}</strong></>}
           </span>
-          <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-green-100 border border-green-300" /> Trống</span>
+          <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-red-100 border border-red-300" /> Trống</span>
           <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-primary/20 border border-primary/40" /> Đã đặt</span>
-          <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-amber-100 border border-amber-300" /> Giữ chỗ</span>
+          <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-red-100 border border-red-300" /> Giữ chỗ</span>
+          <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-teal-100 border border-teal-400" /> Lịch học</span>
         </div>
       </div>
 
+      {training.failed && <p className="text-sm text-red-700">Chưa tải được lịch học trên sân.</p>}
       {/* Schedule Grid */}
       <Card>
         <CardContent className="p-0 overflow-x-auto">
@@ -832,26 +837,30 @@ function ScheduleView({
                     </td>
                     {branchCourts.map(c => {
                       const cell = scheduleMap[c.id]?.[time]
+                      const lessons = training.slots[c.id]?.[time]
                       const isBooked = cell?.status === "booked"
                       const isHold = cell?.status === "hold"
-                      const isEmpty = !isBooked && !isHold
+                      const isEmpty = !isBooked && !isHold && !lessons
                       return (
                         <td key={c.id} className="px-1 py-1">
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <div className={cn(
-                                  "rounded-md px-2 py-1.5 text-center transition-colors min-h-[32px] flex items-center justify-center",
-                                  isEmpty && "bg-green-50 text-green-700 border border-green-200 dark:bg-green-950/20 dark:border-green-800",
+                                  "rounded-md px-2 py-1.5 text-center transition-colors min-h-[32px] flex flex-wrap gap-x-1 items-center justify-center",
+                                  isEmpty && "bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/20 dark:border-red-800",
                                   isBooked && "bg-primary/10 text-primary border border-primary/30 font-medium",
-                                  isHold && "bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/20 dark:border-amber-800"
+                                  isHold && "bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/20 dark:border-red-800",
+                                  lessons && "bg-teal-50 text-teal-900 border border-teal-300 dark:bg-teal-950 dark:text-teal-200",
                                 )}>
+                                  {lessons && <span className="font-semibold">Lịch học</span>}
                                   {isBooked && <span className="truncate max-w-[110px]">{cell.bookedBy || "Đã đặt"}</span>}
                                   {isHold && "Giữ chỗ"}
                                   {isEmpty && "—"}
                                 </div>
                               </TooltipTrigger>
                               <TooltipContent>
+                                {lessons?.map((lesson) => <p key={lesson}>{lesson}</p>)}
                                 {isBooked ? (
                                   <div className="text-xs">
                                     <p className="font-semibold">{cell.bookedBy}</p>
@@ -860,9 +869,9 @@ function ScheduleView({
                                   </div>
                                 ) : isHold ? (
                                   <p>Đang giữ chỗ</p>
-                                ) : (
-                                  <p>Trống — có thể đặt</p>
-                                )}
+                                ) : !lessons ? (
+                                  <p>{training.ready ? "Trống — có thể đặt" : "Đang kiểm tra lịch học"}</p>
+                                ) : null}
                               </TooltipContent>
                             </Tooltip>
                           </TooltipProvider>
@@ -882,15 +891,16 @@ function ScheduleView({
         {branchCourts.map(c => {
           const slots = scheduleMap[c.id] || {}
           const total = Object.keys(slots).length
-          const booked = Object.values(slots).filter(v => v.status === "booked").length
-          const hold = Object.values(slots).filter(v => v.status === "hold").length
-          const pct = total > 0 ? Math.round(((booked + hold) / total) * 100) : 0
+          const occupied = Object.entries(slots).filter(([time, slot]) =>
+            slot.status !== "available" || training.slots[c.id]?.[time],
+          ).length
+          const pct = total > 0 ? Math.round((occupied / total) * 100) : 0
           return (
             <Card key={c.id} className="hover:-translate-y-0.5 transition-all">
               <CardContent className="p-3">
                 <p className="text-sm font-semibold truncate">{c.name}</p>
                 <div className="flex items-center justify-between mt-2">
-                  <span className="text-xs text-muted-foreground">{booked + hold}/{total} slot</span>
+                  <span className="text-xs text-muted-foreground">{occupied}/{total} slot</span>
                   <Badge variant={pct > 80 ? "destructive" : pct > 50 ? "default" : "secondary"} className="text-[10px]">
                     {pct}%
                   </Badge>
@@ -958,6 +968,7 @@ export default function AdminBookings() {
       setCourtBookings(bookingsToSlots(bks))
     } catch {}
   }, [])
+  useLiveRefresh(refreshData, 15000, hydrated && !formOpen)
 
   // Status change
   const handleStatusChange = useCallback(async (id: string, newStatus: string) => {
@@ -996,7 +1007,7 @@ export default function AdminBookings() {
         const court = allCourts.find(c => c.name === booking.court)
         if (!court) return
         const timeParts = booking.time.split(" - ")
-        await bookingApi.create({
+        const result = await bookingApi.create({
           courtId:       court.id,
           bookingDate:   booking.date,
           timeStart:     timeParts[0]?.trim() || "",
@@ -1006,9 +1017,12 @@ export default function AdminBookings() {
           customerPhone: booking.customer.phone,
           paymentMethod: booking.paymentMethod,
         })
+        if (!result.success) throw new Error(result.error)
       }
       await refreshData()
-    } catch { alert("Lỗi lưu booking") }
+    } catch (error) {
+      alert(error instanceof Error && error.message ? error.message : "Lỗi lưu booking")
+    }
   }, [allCourts, refreshData])
 
   // Open edit dialog
@@ -1025,14 +1039,15 @@ export default function AdminBookings() {
 
   /* ─── Computed ─── */
 
+  const today = useBusinessDate()
   const kpis = useMemo(() => {
-    const today = new Date().toISOString().split("T")[0]
-    const todayBookings = bookings.filter(b => b.date === today || b.createdAt?.startsWith(today))
+    const todayBookings = bookings.filter(b => b.date === today ||
+      (b.createdAt && getBusinessDate(new Date(b.createdAt)) === today))
     const totalRevenue = bookings.filter(b => b.status !== "cancelled").reduce((sum, b) => sum + b.amount, 0)
     const pendingCount = bookings.filter(b => b.status === "pending").length
     const playingCount = bookings.filter(b => b.status === "playing").length
     return { total: bookings.length, totalRevenue, todayCount: todayBookings.length, pendingCount, playingCount }
-  }, [bookings])
+  }, [bookings, today])
 
   const statusTabs = useMemo(() => [
     { value: "all", label: "Tất cả", count: bookings.length },
@@ -1140,7 +1155,7 @@ export default function AdminBookings() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <span className="p-2 rounded-lg bg-primary/10 text-primary"><CalendarIcon className="h-5 w-5" /></span>
-              <span className="text-xs font-semibold text-green-600 flex items-center gap-0.5"><TrendingUp className="h-3 w-3" /> Hôm nay: {kpis.todayCount}</span>
+              <span className="text-xs font-semibold text-red-600 flex items-center gap-0.5"><TrendingUp className="h-3 w-3" /> Hôm nay: {kpis.todayCount}</span>
             </div>
             <p className="font-serif text-2xl font-extrabold mt-3">{kpis.total}</p>
             <p className="text-sm text-muted-foreground">Tổng booking</p>
@@ -1149,26 +1164,26 @@ export default function AdminBookings() {
         <Card className="hover:-translate-y-0.5 transition-all">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className="p-2 rounded-lg bg-green-100 text-green-600"><DollarSign className="h-5 w-5" /></span>
+              <span className="p-2 rounded-lg bg-red-100 text-red-600"><DollarSign className="h-5 w-5" /></span>
             </div>
             <p className="font-serif text-2xl font-extrabold mt-3">{formatVND(kpis.totalRevenue)}</p>
             <p className="text-sm text-muted-foreground">Tổng doanh thu</p>
           </CardContent>
         </Card>
-        <Card className={cn("hover:-translate-y-0.5 transition-all", kpis.pendingCount > 0 && "border-amber-200 bg-amber-50")}>
+        <Card className={cn("hover:-translate-y-0.5 transition-all", kpis.pendingCount > 0 && "border-red-200 bg-red-50")}>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className={cn("p-2 rounded-lg", kpis.pendingCount > 0 ? "bg-amber-100 text-amber-600" : "bg-blue-50 text-blue-600")}><Clock className="h-5 w-5" /></span>
-              {kpis.pendingCount > 0 && <AlertTriangle className="h-4 w-4 text-amber-500" />}
+              <span className={cn("p-2 rounded-lg", kpis.pendingCount > 0 ? "bg-red-100 text-red-600" : "bg-red-50 text-red-600")}><Clock className="h-5 w-5" /></span>
+              {kpis.pendingCount > 0 && <AlertTriangle className="h-4 w-4 text-red-500" />}
             </div>
             <p className="font-serif text-2xl font-extrabold mt-3">{kpis.pendingCount}</p>
             <p className="text-sm text-muted-foreground">Chờ xác nhận</p>
           </CardContent>
         </Card>
-        <Card className={cn("hover:-translate-y-0.5 transition-all", kpis.playingCount > 0 && "border-green-200 bg-green-50")}>
+        <Card className={cn("hover:-translate-y-0.5 transition-all", kpis.playingCount > 0 && "border-red-200 bg-red-50")}>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className="p-2 rounded-lg bg-green-100 text-green-600"><Play className="h-5 w-5" /></span>
+              <span className="p-2 rounded-lg bg-red-100 text-red-600"><Play className="h-5 w-5" /></span>
             </div>
             <p className="font-serif text-2xl font-extrabold mt-3">{kpis.playingCount}</p>
             <p className="text-sm text-muted-foreground">Đang chơi</p>
@@ -1406,7 +1421,7 @@ export default function AdminBookings() {
                                       <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="h-7 w-7 text-green-600 hover:bg-green-50"
+                                        className="h-7 w-7 text-red-600 hover:bg-red-50"
                                         onClick={() => handleStatusChange(booking.id, nextStatus)}
                                       >
                                         {booking.status === "pending" && <CheckCircle2 className="h-3.5 w-3.5" />}

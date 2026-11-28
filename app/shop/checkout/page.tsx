@@ -41,7 +41,7 @@ export default function CheckoutPage() {
   const [note, setNote] = useState("")
   const [paymentMethod, setPaymentMethod] = useState("sepay")
   const [deliveryMethod, setDeliveryMethod] = useState<"delivery" | "pickup">("delivery")
-  const [pickupBranch, setPickupBranch] = useState<number>(1) // default first branch
+  const [pickupBranch, setPickupBranch] = useState(0)
   const [agreed, setAgreed] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const submitLockRef = useRef(false)
@@ -49,7 +49,10 @@ export default function CheckoutPage() {
   const [branches, setBranches] = useState<ApiBranch[]>([])
 
   useEffect(() => {
-    branchApi.getAll().then(setBranches)
+    void branchApi.getAll(true).then((locations) => {
+      setBranches(locations)
+      setPickupBranch(locations[0]?.id ?? 0)
+    })
     loadBranches() // pre-load for nearest-warehouse distance calculation
   }, [])
 
@@ -162,7 +165,7 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50/50">
+    <div className="min-h-screen flex flex-col bg-background">
       <Navbar />
       <main className="flex-1">
         <div className="mx-auto max-w-5xl px-4 py-8">
@@ -306,7 +309,7 @@ export default function CheckoutPage() {
                       </div>
                       {errors.address && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertCircle className="h-3 w-3" />{errors.address}</p>}
                       {customerCoords && (
-                        <p className="text-xs text-green-600 mt-1 flex items-center gap-1">
+                        <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
                           <MapPin className="h-3 w-3" />
                           Đơn sẽ được xử lý bởi kho gần bạn nhất: <strong>{findNearestWarehouse(customerCoords.lat, customerCoords.lng).warehouseName}</strong>
                           {" "}({findNearestWarehouse(customerCoords.lat, customerCoords.lng).distance.toFixed(1)} km)
@@ -374,7 +377,7 @@ export default function CheckoutPage() {
                 <span className="text-sm text-muted-foreground">
                   Tôi đồng ý với{" "}
                   <span className="text-primary underline cursor-pointer">điều khoản mua hàng</span> và{" "}
-                  <span className="text-primary underline cursor-pointer">chính sách đổi trả</span> của BadmintonHub
+                  <span className="text-primary underline cursor-pointer">chính sách đổi trả</span> của ĐĨNH LÊ BADMINTON
                 </span>
               </label>
             </div>
@@ -415,7 +418,7 @@ export default function CheckoutPage() {
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Phí vận chuyển</span>
                       {shippingFee === 0 ? (
-                        <Badge variant="outline" className="text-green-700 border-green-300 bg-green-50 text-xs">
+                        <Badge variant="outline" className="text-red-700 border-red-300 bg-red-50 text-xs">
                           {deliveryMethod === "pickup" ? "Nhận tại cửa hàng" : "Miễn phí"}
                         </Badge>
                       ) : (

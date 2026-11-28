@@ -12,14 +12,25 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Bell, CheckCircle2, Clock, XCircle, Play, FileText, Truck, Package, AlertTriangle, ShoppingCart } from "lucide-react"
+import { Bell, CheckCircle2, Clock, XCircle, Play, FileText, Truck, Package, AlertTriangle, ShoppingCart, Volume2, VolumeX } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { bookingApi, inventoryApi, transferApi, salesOrderApi, type ApiBooking } from "@/lib/api"
+import { trainingApi } from "@/lib/training-api"
+import {
+  enqueueNotificationSequence,
+  getAnnouncedIds,
+  isNotificationSoundEnabled,
+  markIdsAnnounced,
+  playNotificationChime,
+  setNotificationSoundEnabled,
+  triggerDemoNotificationSequence,
+} from "@/lib/notification-sound"
+import { NotificationToastOverlay } from "@/components/training/training-notification-bell"
 import { useAuth } from "@/lib/auth-context"
 
 type NotificationSeverity = "info" | "warning" | "critical"
-type NotificationCategory = "checkin" | "booking" | "inventory" | "sales" | "system"
+type NotificationCategory = "training" | "checkin" | "booking" | "inventory" | "sales" | "system"
 
 type AppNotification = {
   id: string
@@ -150,22 +161,23 @@ function createNotificationRoutes(user: any, scope: WarehouseScope | null): Noti
 }
 
 const categoryMeta: Record<NotificationCategory, { label: string; dotClassName: string }> = {
-  checkin: { label: "Check-in sân", dotClassName: "bg-amber-500" },
-  booking: { label: "Đặt sân", dotClassName: "bg-blue-500" },
-  inventory: { label: "Kho hàng", dotClassName: "bg-emerald-500" },
-  sales: { label: "Bán hàng", dotClassName: "bg-violet-500" },
-  system: { label: "Hệ thống", dotClassName: "bg-slate-500" },
+  training: { label: "Đào tạo & HLV", dotClassName: "bg-red-500" },
+  checkin: { label: "Check-in sân", dotClassName: "bg-red-500" },
+  booking: { label: "Đặt sân", dotClassName: "bg-red-500" },
+  inventory: { label: "Kho hàng", dotClassName: "bg-red-500" },
+  sales: { label: "Bán hàng", dotClassName: "bg-red-500" },
+  system: { label: "Hệ thống", dotClassName: "bg-zinc-500" },
 }
 
 const severityMeta: Record<NotificationSeverity, { className: string; badgeClassName: string; label: string }> = {
   info: {
-    className: "border-l-blue-500 bg-blue-50/70",
-    badgeClassName: "bg-blue-100 text-blue-700 border-blue-200",
+    className: "border-l-red-500 bg-red-50/70",
+    badgeClassName: "bg-red-100 text-red-700 border-red-200",
     label: "Thông tin",
   },
   warning: {
-    className: "border-l-amber-500 bg-amber-50/80",
-    badgeClassName: "bg-amber-100 text-amber-800 border-amber-200",
+    className: "border-l-red-500 bg-red-50/80",
+    badgeClassName: "bg-red-100 text-red-800 border-red-200",
     label: "Cảnh báo",
   },
   critical: {
@@ -499,11 +511,11 @@ const defaultNotifications = [
 // Booking Status Badge
 export function BookingStatusBadge({ status }: { status: string }) {
   const config: Record<string, { label: string; className: string; icon: React.ReactNode }> = {
-    pending: { label: "Chờ xác nhận", className: "bg-amber-100 text-amber-800 border-amber-200", icon: <Clock className="h-3 w-3" /> },
-    deposited: { label: "Đã đặt cọc", className: "bg-orange-100 text-orange-800 border-orange-200", icon: <CheckCircle2 className="h-3 w-3" /> },
-    confirmed: { label: "Đã xác nhận", className: "bg-blue-100 text-blue-800 border-blue-200", icon: <CheckCircle2 className="h-3 w-3" /> },
+    pending: { label: "Chờ xác nhận", className: "bg-red-100 text-red-800 border-red-200", icon: <Clock className="h-3 w-3" /> },
+    deposited: { label: "Đã đặt cọc", className: "bg-red-100 text-red-800 border-red-200", icon: <CheckCircle2 className="h-3 w-3" /> },
+    confirmed: { label: "Đã xác nhận", className: "bg-red-100 text-red-800 border-red-200", icon: <CheckCircle2 className="h-3 w-3" /> },
     missed_checkin: { label: "Chưa check-in", className: "bg-red-100 text-red-800 border-red-200", icon: <AlertTriangle className="h-3 w-3" /> },
-    playing: { label: "Đang chơi", className: "bg-green-100 text-green-800 border-green-200", icon: <Play className="h-3 w-3" /> },
+    playing: { label: "Đang chơi", className: "bg-red-100 text-red-800 border-red-200", icon: <Play className="h-3 w-3" /> },
     completed: { label: "Hoàn thành", className: "bg-gray-100 text-gray-600 border-gray-200", icon: <CheckCircle2 className="h-3 w-3" /> },
     cancelled: { label: "Đã huỷ", className: "bg-red-100 text-red-800 border-red-200", icon: <XCircle className="h-3 w-3" /> },
   }
@@ -519,13 +531,13 @@ export function BookingStatusBadge({ status }: { status: string }) {
 export function POStatusBadge({ status }: { status: string }) {
   const config: Record<string, { label: string; className: string; icon: React.ReactNode }> = {
     draft: { label: "Nháp", className: "bg-gray-100 text-gray-600 border-gray-200", icon: <FileText className="h-3 w-3" /> },
-    sent: { label: "Đã gửi NCC", className: "bg-amber-100 text-amber-800 border-amber-200", icon: <Clock className="h-3 w-3" /> },
-    pending: { label: "Chờ duyệt", className: "bg-amber-100 text-amber-800 border-amber-200", icon: <Clock className="h-3 w-3" /> },
-    confirmed: { label: "Đã xác nhận", className: "bg-blue-100 text-blue-800 border-blue-200", icon: <CheckCircle2 className="h-3 w-3" /> },
-    shipping: { label: "Đang vận chuyển", className: "bg-indigo-100 text-indigo-800 border-indigo-200", icon: <Truck className="h-3 w-3" /> },
-    "in-transit": { label: "Đang vận chuyển", className: "bg-indigo-100 text-indigo-800 border-indigo-200", icon: <Truck className="h-3 w-3" /> },
-    received: { label: "Đã nhận", className: "bg-green-100 text-green-800 border-green-200", icon: <Package className="h-3 w-3" /> },
-    delivered: { label: "Đã nhận", className: "bg-green-100 text-green-800 border-green-200", icon: <Package className="h-3 w-3" /> },
+    sent: { label: "Đã gửi NCC", className: "bg-red-100 text-red-800 border-red-200", icon: <Clock className="h-3 w-3" /> },
+    pending: { label: "Chờ duyệt", className: "bg-red-100 text-red-800 border-red-200", icon: <Clock className="h-3 w-3" /> },
+    confirmed: { label: "Đã xác nhận", className: "bg-red-100 text-red-800 border-red-200", icon: <CheckCircle2 className="h-3 w-3" /> },
+    shipping: { label: "Đang vận chuyển", className: "bg-red-100 text-red-800 border-red-200", icon: <Truck className="h-3 w-3" /> },
+    "in-transit": { label: "Đang vận chuyển", className: "bg-red-100 text-red-800 border-red-200", icon: <Truck className="h-3 w-3" /> },
+    received: { label: "Đã nhận", className: "bg-red-100 text-red-800 border-red-200", icon: <Package className="h-3 w-3" /> },
+    delivered: { label: "Đã nhận", className: "bg-red-100 text-red-800 border-red-200", icon: <Package className="h-3 w-3" /> },
     cancelled: { label: "Đã huỷ", className: "bg-red-100 text-red-800 border-red-200", icon: <XCircle className="h-3 w-3" /> },
   }
   const c = config[status] || config.draft
@@ -552,8 +564,8 @@ export function POStatusBadge({ status }: { status: string }) {
 export function StockLevelIndicator({ available, reorderPoint, max }: { available: number; reorderPoint: number; max?: number }) {
   const maxCapacity = max || reorderPoint * 3
   const stockPct = Math.min((available / maxCapacity) * 100, 100)
-  const color = available === 0 ? "bg-red-500" : available < reorderPoint ? "bg-red-500" : available === reorderPoint ? "bg-amber-500" : "bg-green-500"
-  const textColor = available === 0 ? "text-red-600" : available < reorderPoint ? "text-red-600" : available === reorderPoint ? "text-amber-600" : "text-green-600"
+  const color = available === 0 ? "bg-red-500" : available < reorderPoint ? "bg-red-500" : available === reorderPoint ? "bg-red-500" : "bg-red-500"
+  const textColor = available === 0 ? "text-red-600" : available < reorderPoint ? "text-red-600" : available === reorderPoint ? "text-red-600" : "text-red-600"
 
   return (
     <TooltipProvider>
@@ -584,6 +596,11 @@ export function NotificationBell() {
   const [dismissedIds, setDismissedIds] = useState<string[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [activeCategory, setActiveCategory] = useState<NotificationCategory | "all">("all")
+  const [soundEnabled, setSoundEnabled] = useState(true)
+
+  useEffect(() => {
+    setSoundEnabled(isNotificationSoundEnabled())
+  }, [])
   
   const unreadCount = notifs.length
   const dismissedSet = useMemo(() => new Set(dismissedIds), [dismissedIds])
@@ -613,7 +630,7 @@ export function NotificationBell() {
         scopedBranchId = scope.branchId ?? undefined
       }
 
-      const [bookingsRes, txRes, transfersRes, salesRes, lowStockRes] = await Promise.all([
+      const [bookingsRes, txRes, transfersRes, salesRes, lowStockRes, trainingRes] = await Promise.all([
         isAdmin || scopedBranchId
           ? bookingApi.getAll(scopedBranchId ? { branchId: scopedBranchId } : undefined).catch(() => ({ bookings: [] }))
           : Promise.resolve({ bookings: [] }),
@@ -623,7 +640,44 @@ export function NotificationBell() {
           ? salesOrderApi.getAll(scopedBranchId ? { branchId: scopedBranchId } : undefined).catch(() => ({ success: false, data: [] }))
           : Promise.resolve({ success: false, data: [] }),
         inventoryApi.getLowStock().catch(() => ({ success: false, data: [] })),
+        isAdmin ? trainingApi.getNotifications().catch(() => []) : Promise.resolve([]),
       ])
+
+      const trainingNotifs: AppNotification[] = (trainingRes || []).map((t) => ({
+        id: t.id,
+        title: t.title,
+        message: t.message,
+        time: t.timeLabel,
+        category: "training" as const,
+        severity: t.severity,
+        createdAt: t.createdAt,
+        dismissible: t.severity !== "critical",
+        href: t.href,
+      }))
+
+      // Phát âm thanh tuần tự giữa các thông báo đào tạo / lịch HLV mới phát sinh
+      if (isAdmin && trainingRes.length > 0) {
+        const announced = getAnnouncedIds(user.id)
+        const freshTraining = trainingRes.filter(
+          (t) => !announced.has(t.id) && (t.severity === "critical" || !dismissedSet.has(t.id)),
+        )
+        if (freshTraining.length > 0) {
+          markIdsAnnounced(
+            user.id,
+            freshTraining.map((t) => t.id),
+          )
+          enqueueNotificationSequence(
+            freshTraining.map((t) => ({
+              id: t.id,
+              title: t.title,
+              message: t.message,
+              soundType: t.soundType,
+              severity: t.severity,
+              href: t.href,
+            })),
+          )
+        }
+      }
 
       const bookings = bookingsRes.bookings || []
       const rawTransactions = txRes.success ? txRes.data : []
@@ -638,6 +692,7 @@ export function NotificationBell() {
       const routes = createNotificationRoutes(user, scope)
 
       const generated = [
+        ...trainingNotifs,
         ...buildCheckinNotifications(bookings, new Date(), routes),
         ...buildCancellationNotifications(bookings, new Date(), routes),
         ...buildInventoryNotifications(transactions, routes),
@@ -671,7 +726,7 @@ export function NotificationBell() {
 
   useEffect(() => {
     loadNotifications()
-    const timer = window.setInterval(loadNotifications, 60000)
+    const timer = window.setInterval(loadNotifications, 25000)
     const refresh = () => loadNotifications()
     window.addEventListener("bh-notifications-refresh", refresh)
     return () => {
@@ -709,6 +764,8 @@ export function NotificationBell() {
   }, [notifs, activeCategory])
 
   return (
+    <>
+    <NotificationToastOverlay />
     <Popover>
       <PopoverTrigger asChild>
         <button className="relative p-2 rounded-lg hover:bg-muted transition-all duration-200 active:scale-95" aria-label="Thông báo">
@@ -720,22 +777,50 @@ export function NotificationBell() {
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-[420px] max-w-[calc(100vw-1.5rem)] p-0 shadow-lg border border-border/60 bg-popover/95 backdrop-blur-md rounded-xl overflow-hidden animate-fade-in-up" align="end">
+      <PopoverContent className="w-[440px] max-w-[calc(100vw-1.5rem)] p-0 shadow-lg border border-border/60 bg-popover/95 backdrop-blur-md rounded-xl overflow-hidden animate-fade-in-up" align="end">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b bg-muted/10">
+        <div className="flex items-center justify-between p-4 border-b bg-muted/10 gap-2">
           <div>
-            <h4 className="font-semibold text-sm">Thông báo</h4>
+            <h4 className="font-semibold text-sm">Thông báo &amp; Âm báo</h4>
             <p className="text-xs text-muted-foreground mt-0.5">
               {isLoading ? "Đang cập nhật..." : `${unreadCount} thông báo cần xử lý`}
             </p>
           </div>
-          <button
-            onClick={dismissWarnings}
-            disabled={!notifs.some((item) => item.dismissible)}
-            className="text-xs text-primary font-medium hover:underline disabled:pointer-events-none disabled:text-muted-foreground transition-colors"
-          >
-            Bỏ qua cảnh báo
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                const next = !soundEnabled
+                setSoundEnabled(next)
+                setNotificationSoundEnabled(next)
+                if (next) playNotificationChime("attendance")
+              }}
+              title={soundEnabled ? "Đang bật âm báo" : "Đang tắt âm báo"}
+              className={cn(
+                "rounded-lg p-1.5 border text-xs transition-colors",
+                soundEnabled
+                  ? "bg-red-50 text-red-700 border-red-200"
+                  : "bg-muted text-muted-foreground border-border",
+              )}
+            >
+              {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => triggerDemoNotificationSequence(user?.role)}
+              className="inline-flex items-center gap-1 rounded-lg bg-red-600 hover:bg-red-700 text-white px-2 py-1 text-[11px] font-semibold"
+              title="Nghe thử chuỗi thông báo có âm thanh giữa các thông báo"
+            >
+              <Play className="h-3 w-3" /> Nghe thử
+            </button>
+            <button
+              onClick={dismissWarnings}
+              disabled={!notifs.some((item) => item.dismissible)}
+              className="text-xs text-primary font-medium hover:underline disabled:pointer-events-none disabled:text-muted-foreground transition-colors ml-1"
+            >
+              Bỏ qua
+            </button>
+          </div>
         </div>
 
         {/* Tab Filter Pills */}
@@ -777,7 +862,7 @@ export function NotificationBell() {
         <div className="max-h-[380px] overflow-y-auto divide-y divide-border/40 scrollbar-thin">
           {filteredNotifs.length === 0 ? (
             <div className="p-8 text-center flex flex-col items-center justify-center">
-              <div className="p-3 rounded-full bg-emerald-50 text-emerald-500 mb-3 animate-pulse-green">
+              <div className="p-3 rounded-full bg-red-50 text-red-500 mb-3 animate-pulse-green">
                 <CheckCircle2 className="h-6 w-6" />
               </div>
               <p className="text-sm font-semibold text-foreground">Hộp thư trống</p>
@@ -808,8 +893,8 @@ export function NotificationBell() {
                     item.severity === "critical"
                       ? "border-l-red-500 bg-red-50/25"
                       : item.severity === "warning"
-                        ? "border-l-amber-500 bg-amber-50/25"
-                        : "border-l-blue-500 bg-blue-50/25"
+                        ? "border-l-red-500 bg-red-50/25"
+                        : "border-l-red-500 bg-red-50/25"
                   )}
                 >
                   <div className="flex items-start gap-3">
@@ -820,12 +905,12 @@ export function NotificationBell() {
                           <XCircle className="h-3.5 w-3.5 text-red-600" />
                         </div>
                       ) : item.severity === "warning" ? (
-                        <div className="p-1 rounded-full bg-amber-100 dark:bg-amber-950/40">
-                          <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                        <div className="p-1 rounded-full bg-red-100 dark:bg-red-950/40">
+                          <AlertTriangle className="h-3.5 w-3.5 text-red-600" />
                         </div>
                       ) : (
-                        <div className="p-1 rounded-full bg-blue-100 dark:bg-blue-950/40">
-                          <Bell className="h-3.5 w-3.5 text-blue-600" />
+                        <div className="p-1 rounded-full bg-red-100 dark:bg-red-950/40">
+                          <Bell className="h-3.5 w-3.5 text-red-600" />
                         </div>
                       )}
                     </div>
@@ -874,16 +959,17 @@ export function NotificationBell() {
         </div>
       </PopoverContent>
     </Popover>
+    </>
   )
 }
 
 // Payment Badge
 export function PaymentBadge({ method }: { method: string }) {
   const config: Record<string, string> = {
-    "MoMo": "bg-pink-100 text-pink-800",
-    "VNPay": "bg-blue-100 text-blue-800",
-    "Bank transfer": "bg-cyan-100 text-cyan-800",
-    "Wallet": "bg-green-100 text-green-800",
+    "MoMo": "bg-red-100 text-red-800",
+    "VNPay": "bg-red-100 text-red-800",
+    "Bank transfer": "bg-red-100 text-red-800",
+    "Wallet": "bg-red-100 text-red-800",
   }
   return (
     <Badge variant="outline" className={cn("text-xs", config[method] || "bg-gray-100 text-gray-600")}>

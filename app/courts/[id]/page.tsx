@@ -10,8 +10,9 @@ import { Star, MapPin, Clock, ChevronLeft, ChevronRight, Check, Wifi, Wind, Lamp
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, useMemo, use, useCallback, useEffect, useRef } from "react"
-import { formatVND, formatSlotRange, generateTimeSlots, getWeekDays, isSlotPast, WEATHER_API_KEY } from "@/lib/utils"
-import { bookingApi, courtApi, type ApiCourt } from "@/lib/api"
+import { calendarDateFromKey, calendarDateKey, formatVND, formatSlotRange, generateTimeSlots, getBusinessDate, getWeekDays, isSlotPast, WEATHER_API_KEY } from "@/lib/utils"
+import { useCurrentTime, useLiveRefresh } from "@/hooks/use-live-refresh"
+import { bookingApi, courtApi, type ApiCourt, type CourtSlotStatus } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { AddressInput } from "@/components/address-input"
 import { useAuth } from "@/lib/auth-context"
@@ -48,7 +49,6 @@ const amenityIcons: Record<string, React.ReactNode> = {
   "Sàn bê tông": <TreePine className="h-5 w-5" />,
 }
 
-type CourtSlotStatus = 'available' | 'booked' | 'hold' | 'past'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function WeatherWidget({ weatherData }: { weatherData: any }) {
@@ -57,10 +57,10 @@ function WeatherWidget({ weatherData }: { weatherData: any }) {
   const forecast = weatherData.forecast?.forecastday || []
 
   return (
-    <Card className="border-orange-200 dark:border-orange-800 bg-gradient-to-br from-orange-50 to-amber-50 dark:from-orange-950/30 dark:to-amber-950/30">
+    <Card className="border-red-200 dark:border-red-800 bg-gradient-to-br from-red-50 to-red-50 dark:from-red-950/30 dark:to-red-950/30">
       <CardHeader className="pb-3">
         <CardTitle className="font-serif text-lg flex items-center gap-2">
-          <Sun className="h-5 w-5 text-orange-500" />
+          <Sun className="h-5 w-5 text-red-500" />
           Thời tiết tại sân ngoài trời
         </CardTitle>
         <p className="text-sm text-muted-foreground">Xem dự báo để lên kế hoạch chơi cầu lông</p>
@@ -117,7 +117,7 @@ function WeatherWidget({ weatherData }: { weatherData: any }) {
                   <span className="text-muted-foreground">{Math.round(day.day.mintemp_c)}°</span>
                 </div>
                 <p className="text-[10px] text-muted-foreground leading-tight">{day.day.condition.text}</p>
-                <span className="flex items-center gap-0.5 text-[10px] text-blue-600 dark:text-blue-400">
+                <span className="flex items-center gap-0.5 text-[10px] text-red-600 dark:text-red-400">
                   <Droplets className="h-2.5 w-2.5" /> {day.day.daily_chance_of_rain}%
                 </span>
               </div>
@@ -142,6 +142,10 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
       setLoading(false)
     })
   }, [id])
+  useLiveRefresh(async () => {
+    const nextCourt = await courtApi.getById(Number(id))
+    if (nextCourt) setCourt(nextCourt)
+  }, 30000, !loading)
 
   // If court is closed by admin, show blocked message
   const isClosed = court ? court.available === false : false
@@ -149,15 +153,11 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
   const [selectedSlots, setSelectedSlots] = useState<string[]>([])
   const [bookingSubmitting, setBookingSubmitting] = useState(false)
   const [bookingError, setBookingError] = useState("")
-  const [nowTick, setNowTick] = useState(() => Date.now())
+  const nowTick = useCurrentTime(5000)
+  const today = getBusinessDate(new Date(nowTick))
   const [expanded, setExpanded] = useState(false)
   const [weekOffset, setWeekOffset] = useState(0)
   const timeSlots = generateTimeSlots()
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowTick(Date.now()), 60_000)
-    return () => window.clearInterval(timer)
-  }, [])
 
   // Directions state — auto-fill from user's registered address
   const { user } = useAuth()
@@ -215,19 +215,18 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
   }, [court?.indoor, court?.lat, court?.lng])
 
   const startDate = useMemo(() => {
-    const d = new Date()
+    const d = calendarDateFromKey(today)
     d.setDate(d.getDate() + weekOffset * 7)
     return d
-  }, [weekOffset])
+  }, [today, weekOffset])
 
   const weekDays = useMemo(() => getWeekDays(startDate), [startDate])
-  const weekKey = weekDays.map(d => d.label).join(',')
-
   // Build availability from API slots data
   const [availability, setAvailability] = useState<Record<string, Record<string, CourtSlotStatus>>>({})
   useEffect(() => {
-    if (!court) return
+    if (!court || isClosed) return
     let cancelled = false
+    let refreshing = false
 
     const wait = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms))
 
@@ -251,59 +250,37 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
     }
 
     const fetchSlots = async () => {
-      const timeSlotsList = generateTimeSlots()
+      if (refreshing || document.hidden) return
+      refreshing = true
       const map: Record<string, Record<string, CourtSlotStatus>> = {}
-      weekDays.forEach(d => {
-        const dayMap: Record<string, CourtSlotStatus> = {}
-        timeSlotsList.forEach(t => { dayMap[t] = 'available' })
-        map[d.label] = dayMap
-      })
-
-      const results: { dayLabel: string; slots: { time: string; status: CourtSlotStatus }[] }[] = []
       try {
         for (const d of weekDays) {
           if (cancelled) return
-          const dateStr = `${d.date.getFullYear()}-${String(d.date.getMonth() + 1).padStart(2, '0')}-${String(d.date.getDate()).padStart(2, '0')}`
-          const slots = await courtApi.getSlots(court.id, dateStr)
-          results.push({ dayLabel: d.label, slots })
+          const slots = await courtApi.getSlots(court.id, calendarDateKey(d.date))
+          map[d.label] = Object.fromEntries(slots.map((slot) => [slot.time, slot.status]))
           await wait(180)
         }
+        applyPendingHold(map)
+        if (!cancelled) setAvailability(map)
       } catch {
-        if (!cancelled) {
-          setAvailability(prev => {
-            const next = Object.fromEntries(
-              Object.entries(prev).map(([dayLabel, dayMap]) => [dayLabel, { ...dayMap }]),
-            ) as Record<string, Record<string, CourtSlotStatus>>
-            applyPendingHold(next)
-            return next
-          })
-        }
-        return
-      }
-
-      results.forEach(({ dayLabel, slots }) => {
-        slots.forEach((s: { time: string; status: CourtSlotStatus }) => {
-          if (map[dayLabel] && map[dayLabel][s.time]) {
-            map[dayLabel][s.time] = s.status
-          }
-        })
-      })
-      applyPendingHold(map)
-      if (!cancelled) {
-        setAvailability(map)
+        if (!cancelled) setAvailability({})
+      } finally {
+        refreshing = false
       }
     }
 
     fetchSlots()
     window.addEventListener('focus', fetchSlots)
-    const refreshTimer = window.setInterval(fetchSlots, 60_000)
+    document.addEventListener('visibilitychange', fetchSlots)
+    const refreshTimer = window.setInterval(fetchSlots, 15_000)
 
     return () => {
       cancelled = true
       window.removeEventListener('focus', fetchSlots)
+      document.removeEventListener('visibilitychange', fetchSlots)
       window.clearInterval(refreshTimer)
     }
-  }, [court?.id, weekKey])
+  }, [court?.id, isClosed, weekDays])
 
   // Ngày hiện đang được chọn (chỉ cho phép chọn 1 ngày tại một thời điểm)
   const selectedDay = selectedSlots.length > 0
@@ -314,7 +291,7 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
     if (isClosed) return // Block slot selection on closed courts
     const day = weekDays.find(d => d.label === dayLabel)
     if (!day || isSlotPast(day.date, time)) return
-    if ((availability[dayLabel]?.[time] || 'available') !== 'available') return
+    if (availability[dayLabel]?.[time] !== 'available') return
 
     const key = `${dayLabel}-${time}`
     setSelectedSlots(prev => {
@@ -337,9 +314,9 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
       const dayLabel = slot.substring(0, lastDash)
       const time = slot.substring(lastDash + 1)
       const day = weekDays.find(d => d.label === dayLabel)
-      return day && !isSlotPast(day.date, time) && (availability[dayLabel]?.[time] || 'available') === 'available'
+      return !isClosed && day && !isSlotPast(day.date, time) && availability[dayLabel]?.[time] === 'available'
     }))
-  }, [availability, nowTick, weekKey])
+  }, [availability, isClosed, nowTick, weekDays])
 
   const totalPrice = selectedSlots.length * (court?.price || 0)
 
@@ -392,9 +369,9 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
     }
 
     const [dateLabel] = date.split(',')
-    const [dayStr, monthStr] = dateLabel.trim().split('/')
-    const year = new Date().getFullYear()
-    const bookingDate = `${year}-${monthStr.padStart(2, '0')}-${dayStr.padStart(2, '0')}`
+    const day = weekDays.find((item) => item.label === dateLabel.trim())
+    if (!day) return
+    const bookingDate = calendarDateKey(day.date)
     const [timeStart, timeEnd] = timeRange.split(' - ').map(t => t.trim())
     const bookingKey = `${court!.id}|${date}|${timeRange}|${slots.join(',')}`
     const customerName = user.fullName && user.fullName !== 'Khách' ? user.fullName : user.username || 'Khách'
@@ -410,6 +387,7 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
       courtLng: court!.lng,
       price: court!.price,
       date,
+      bookingDate,
       timeRange,
       slots,
       slotCount: slots.length,
@@ -751,13 +729,21 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
       <main className="flex-1">
         <div className="mx-auto max-w-7xl px-4 py-6">
           {/* Breadcrumb */}
-          <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
+          <nav aria-label="Đường dẫn" className="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <Link href="/courts" className="hover:text-foreground transition-colors flex items-center gap-1">
-              <ChevronLeft className="h-4 w-4" /> Danh sách sân
+              <ChevronLeft className="h-4 w-4" aria-hidden /> Tất cả cơ sở
             </Link>
-            <span>/</span>
-            <span className="text-foreground">{court.name}</span>
-          </div>
+            {court.available && court.branchId > 0 && (
+              <>
+                <span aria-hidden>/</span>
+                <Link href={`/courts/co-so/${court.branchId}`} className="transition-colors hover:text-foreground">
+                  {court.branch}
+                </Link>
+              </>
+            )}
+            <span aria-hidden>/</span>
+            <span aria-current="page" className="text-foreground">{court.name}</span>
+          </nav>
 
           {/* Closed court banner */}
           {isClosed && (
@@ -775,7 +761,7 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
           {/* Image Gallery */}
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-2 rounded-xl overflow-hidden">
             {/* Main "photo" */}
-            <div className="lg:col-span-3 aspect-video bg-gradient-to-br from-[#0A2416] via-[#0F3D2A] to-[#1A5C35] relative overflow-hidden flex items-center justify-center">
+            <div className="lg:col-span-3 aspect-video bg-gradient-to-br from-brand-surface via-brand-surface to-primary relative overflow-hidden flex items-center justify-center">
               {/* Court line art */}
               <div className="absolute inset-0 flex items-center justify-center opacity-15">
                 <div className="w-3/4 h-3/4 border-2 border-white/70 relative">
@@ -801,7 +787,7 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
                 { label: "Khu vực nghỉ", opacity: 0.85 },
                 { label: "Bãi đỗ xe", opacity: 0.75 },
               ].map((item, i) => (
-                <div key={i} className="bg-gradient-to-br from-[#0F3D2A] to-[#0A2416] rounded-md flex items-end p-2 overflow-hidden relative">
+                <div key={i} className="bg-gradient-to-br from-brand-surface to-brand-surface rounded-md flex items-end p-2 overflow-hidden relative">
                   <div className="absolute inset-0 opacity-10">
                     <div className="w-full h-full border border-white/30" />
                   </div>
@@ -831,10 +817,12 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-4 mt-2">
-                    <span className="flex items-center gap-1 text-xs"><span className="h-3 w-3 rounded bg-court-available" /> Trống</span>
-                    <span className="flex items-center gap-1 text-xs"><span className="h-3 w-3 rounded bg-court-booked" /> Đã đặt</span>
-                    <span className="flex items-center gap-1 text-xs"><span className="h-3 w-3 rounded bg-court-hold" /> Giữ chỗ</span>
-                    <span className="flex items-center gap-1 text-xs"><span className="h-3 w-3 rounded bg-primary" /> Đã chọn</span>
+                    <span className="flex items-center gap-1.5 text-xs font-medium text-foreground"><span className="h-3.5 w-3.5 rounded bg-court-available border border-zinc-900/35" /> Trống</span>
+                    <span className="flex items-center gap-1.5 text-xs font-medium text-foreground"><span className="h-3.5 w-3.5 rounded bg-court-booked border border-red-400" /> Đã đặt</span>
+                    <span className="flex items-center gap-1.5 text-xs font-medium text-foreground"><span className="h-3.5 w-3.5 rounded bg-court-hold border border-amber-400" /> Giữ chỗ</span>
+                    <span className="flex items-center gap-1.5 text-xs font-medium text-foreground"><span className="h-3.5 w-3.5 rounded bg-teal-100 border border-teal-400" /> Lịch học</span>
+                    <span className="flex items-center gap-1.5 text-xs font-medium text-foreground"><span className="h-3.5 w-3.5 rounded bg-primary border border-primary" /> Đã chọn</span>
+                    <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><span className="h-3.5 w-3.5 rounded bg-zinc-200 border border-zinc-300" /> Đã qua</span>
                     {selectedDay && (
                       <span className="text-xs text-primary font-medium flex items-center gap-1">
                         Đang chọn ngày <strong>{selectedDay}</strong> - bấm ngày khác để đổi ngày
@@ -870,11 +858,11 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
                         <div key={time} className="grid grid-cols-[90px_repeat(7,1fr)] gap-1 mb-1">
                           <div className="text-[10px] text-muted-foreground flex items-center justify-end pr-2 font-mono">{formatSlotRange(time)}</div>
                           {weekDays.map(d => {
-                            const status = availability[d.label]?.[time] || 'available'
+                            const status = availability[d.label]?.[time]
                             const slotKey = `${d.label}-${time}`
                             const isSelected = selectedSlots.includes(slotKey)
-                            const isPastSlot = nowTick > 0 && (status === 'past' || isSlotPast(d.date, time))
-                            const isDisabled = status !== 'available' || isPastSlot
+                            const isPastSlot = status === 'past' || isSlotPast(d.date, time, new Date(nowTick))
+                            const isDisabled = isClosed || status !== 'available' || isPastSlot
                             const isOtherDay = selectedDay !== null && selectedDay !== d.label
 
                             return (
@@ -891,31 +879,37 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
                                 onClick={() => toggleSlot(d.label, time)}
                                 title={isOtherDay && !isDisabled ? "Bấm để chọn ngày khác (sẽ xóa slot hiện tại)" : undefined}
                                 className={cn(
-                                  "h-8 rounded text-[10px] font-semibold transition-all duration-150 flex items-center justify-center",
-                                  isSelected
-                                    ? "bg-primary text-primary-foreground scale-[0.95] shadow-sm shadow-primary/40 ring-2 ring-primary/30"
-                                    : isPastSlot
-                                      ? "bg-muted text-muted-foreground cursor-not-allowed opacity-40"
+                                  "h-8 rounded border text-[10px] font-semibold transition-all duration-150 flex items-center justify-center",
+                                  status === 'training'
+                                    ? "bg-teal-50 border-teal-300 text-teal-900 dark:bg-teal-950 dark:text-teal-200 cursor-not-allowed"
+                                    : isSelected
+                                    ? "bg-primary border-primary-hover text-primary-foreground scale-[0.95] shadow-sm shadow-primary/40 ring-2 ring-primary/30"
+                                    : isPastSlot || !status || isClosed
+                                      ? "bg-zinc-200/80 border-zinc-300 text-zinc-500 cursor-not-allowed"
                                     : isOtherDay
                                       ? status === 'available'
-                                        ? "bg-court-available opacity-30 hover:opacity-70 cursor-pointer"
+                                        ? "bg-court-available border-zinc-900/20 text-foreground opacity-55 hover:opacity-100 hover:bg-red-50 hover:border-primary/60 cursor-pointer"
                                         : status === 'booked'
-                                          ? "bg-court-booked opacity-20 cursor-not-allowed"
-                                          : "bg-court-hold opacity-20 cursor-not-allowed"
+                                          ? "bg-court-booked border-red-300 text-red-800 opacity-45 cursor-not-allowed"
+                                          : "bg-court-hold border-amber-400 text-amber-900 opacity-45 cursor-not-allowed"
                                       : status === 'available'
-                                        ? "bg-court-available hover:bg-green-200 hover:scale-[0.97] text-green-700 cursor-pointer active:scale-95"
+                                        ? "bg-court-available border-zinc-900/25 hover:bg-red-50 hover:border-primary/60 hover:scale-[0.97] text-foreground cursor-pointer active:scale-95"
                                         : status === 'booked'
-                                          ? "bg-court-booked text-red-400 cursor-not-allowed opacity-60"
-                                          : "bg-court-hold text-amber-700 cursor-not-allowed opacity-90"
+                                          ? "bg-court-booked border-red-300 text-red-800 cursor-not-allowed"
+                                          : "bg-court-hold border-amber-400 text-amber-900 cursor-not-allowed"
                                 )}
                               >
-                                {isSelected ? (
-                                  <Check className="h-3 w-3" />
+                                {status === 'training' ? (
+                                  <span className="inline-flex items-center gap-0.5"><Lock className="h-2.5 w-2.5" /> Lịch học</span>
+                                ) : isSelected ? (
+                                  <Check className="h-3.5 w-3.5" />
                                 ) : status === 'hold' && !isPastSlot ? (
                                   <span className="inline-flex items-center gap-0.5">
                                     <Lock className="h-2.5 w-2.5" />
                                     Giữ
                                   </span>
+                                ) : status === 'booked' && !isPastSlot ? (
+                                  <span>Đã đặt</span>
                                 ) : null}
                               </button>
                             )
@@ -934,9 +928,9 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
                     <Badge className="bg-primary/10 text-primary border-primary/20 capitalize">{court.type}</Badge>
                     <Badge variant="outline" className="text-muted-foreground">{court.branch}</Badge>
                     {court.indoor ? (
-                      <Badge className="bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300 border-blue-200">Trong nhà</Badge>
+                      <Badge className="bg-red-100 text-red-700 dark:bg-red-900/60 dark:text-red-300 border-red-200">Trong nhà</Badge>
                     ) : (
-                      <Badge className="bg-orange-100 text-orange-700 dark:bg-orange-900/60 dark:text-orange-300 border-orange-200">Ngoài trời</Badge>
+                      <Badge className="bg-red-100 text-red-700 dark:bg-red-900/60 dark:text-red-300 border-red-200">Ngoài trời</Badge>
                     )}
                   </div>
                   <h1 className="font-serif text-2xl font-extrabold text-foreground lg:text-3xl">{court.name}</h1>
@@ -944,7 +938,7 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
                     <span className="flex items-center gap-1"><MapPin className="h-4 w-4" /> {court.address || court.branch}</span>
                     <span className="flex items-center gap-1"><Clock className="h-4 w-4" /> {court.hours}</span>
                     <span className="flex items-center gap-1">
-                      <Star className="h-4 w-4 fill-amber-400 text-amber-400" /> {court.rating} ({court.reviews} đánh giá)
+                      <Star className="h-4 w-4 fill-red-400 text-red-400" /> {court.rating} ({court.reviews} đánh giá)
                     </span>
                   </div>
                   <div className="mt-4">
@@ -961,7 +955,7 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
               {/* Weather for outdoor courts */}
               {!court.indoor && (
                 weatherLoading ? (
-                  <Card className="border-orange-200 dark:border-orange-800">
+                  <Card className="border-red-200 dark:border-red-800">
                     <CardContent className="p-6 flex items-center justify-center gap-2 text-muted-foreground">
                       <Loader2 className="h-5 w-5 animate-spin" /> Đang tải thời tiết...
                     </CardContent>
@@ -995,7 +989,7 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
                       compact
                     />
                     {locationAccuracy != null && locationAccuracy > 500 && (
-                      <p className="text-xs text-amber-600 mt-1.5 flex items-center gap-1">
+                      <p className="text-xs text-red-600 mt-1.5 flex items-center gap-1">
                         <MapPin className="h-3 w-3" />
                         Định vị qua IP có sai số lớn (~{locationAccuracy >= 1000 ? `${Math.round(locationAccuracy / 1000)} km` : `${locationAccuracy} m`}). Vui lòng nhập địa chỉ chính xác vào ô trên.
                       </p>
@@ -1042,7 +1036,7 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
                         href={`https://www.google.com/maps/dir/?api=1&origin=${userCoords?.lat},${userCoords?.lng}&destination=${court.lat},${court.lng}&travelmode=driving`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center justify-center gap-2 w-full rounded-lg bg-green-600 hover:bg-green-700 text-white font-semibold py-2.5 px-4 transition-colors"
+                        className="flex items-center justify-center gap-2 w-full rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold py-2.5 px-4 transition-colors"
                       >
                         <Navigation2 className="h-4 w-4" />
                         Bắt đầu dẫn đường
@@ -1069,14 +1063,14 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
                   {/* Legend */}
                   <div className="flex gap-4 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1">
-                      <span className="h-3 w-3 rounded-full bg-blue-500 inline-block" /> Vị trí của bạn
+                      <span className="h-3 w-3 rounded-full bg-red-500 inline-block" /> Vị trí của bạn
                     </span>
                     <span className="flex items-center gap-1">
-                      <span className="h-3 w-3 rounded-full bg-green-500 inline-block" /> Sân cầu lông
+                      <span className="h-3 w-3 rounded-full bg-red-500 inline-block" /> Sân cầu lông
                     </span>
                     {routeCoords.length > 0 && (
                       <span className="flex items-center gap-1">
-                        <span className="h-3 w-6 rounded bg-blue-500 inline-block" style={{ height: 3 }} /> Tuyến đường
+                        <span className="h-3 w-6 rounded bg-red-500 inline-block" style={{ height: 3 }} /> Tuyến đường
                       </span>
                     )}
                   </div>
@@ -1113,7 +1107,7 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
                       <p className="font-serif text-4xl font-extrabold text-foreground">{court.rating}</p>
                       <div className="flex gap-0.5 justify-center mt-1">
                         {Array.from({ length: 5 }).map((_, i) => (
-                          <Star key={i} className={cn("h-4 w-4", i < Math.floor(court.rating) ? "fill-amber-400 text-amber-400" : "text-muted")} />
+                          <Star key={i} className={cn("h-4 w-4", i < Math.floor(court.rating) ? "fill-red-400 text-red-400" : "text-muted")} />
                         ))}
                       </div>
                       <p className="text-xs text-muted-foreground mt-1">{court.reviews} đánh giá</p>
@@ -1122,7 +1116,7 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
                       {ratingDist.map(r => (
                         <div key={r.stars} className="flex items-center gap-2 text-sm">
                           <span className="w-4 text-right">{r.stars}</span>
-                          <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                          <Star className="h-3 w-3 fill-red-400 text-red-400" />
                           <Progress value={r.pct} className="h-2 flex-1" />
                           <span className="text-xs text-muted-foreground w-8">{r.pct}%</span>
                         </div>
@@ -1147,7 +1141,7 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
                           </div>
                           <div className="flex gap-0.5">
                             {Array.from({ length: 5 }).map((_, i) => (
-                              <Star key={i} className={cn("h-3 w-3", i < r.rating ? "fill-amber-400 text-amber-400" : "text-muted")} />
+                              <Star key={i} className={cn("h-3 w-3", i < r.rating ? "fill-red-400 text-red-400" : "text-muted")} />
                             ))}
                           </div>
                         </div>

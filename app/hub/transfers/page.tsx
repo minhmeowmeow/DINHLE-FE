@@ -311,9 +311,9 @@ export default function HubTransfersPage() {
 
   const statusBadge = (status: string) => {
     switch (status) {
-      case "pending": return <Badge className="bg-amber-100 text-amber-700 text-xs"><Clock className="h-3 w-3 mr-1" /> Chờ xuất</Badge>
-      case "in-transit": return <Badge className="bg-blue-100 text-blue-700 text-xs"><Truck className="h-3 w-3 mr-1" /> Đang vận chuyển</Badge>
-      case "completed": return <Badge className="bg-green-100 text-green-700 text-xs"><CheckCircle2 className="h-3 w-3 mr-1" /> Hoàn thành</Badge>
+      case "pending": return <Badge className="bg-red-100 text-red-700 text-xs"><Clock className="h-3 w-3 mr-1" /> Chờ xuất</Badge>
+      case "in-transit": return <Badge className="bg-red-100 text-red-700 text-xs"><Truck className="h-3 w-3 mr-1" /> Đang vận chuyển</Badge>
+      case "completed": return <Badge className="bg-red-100 text-red-700 text-xs"><CheckCircle2 className="h-3 w-3 mr-1" /> Hoàn thành</Badge>
       case "rejected": return <Badge className="bg-red-100 text-red-700 text-xs"><XOctagon className="h-3 w-3 mr-1" /> Từ chối</Badge>
       default: return <Badge variant="outline" className="text-xs">{status}</Badge>
     }
@@ -329,8 +329,8 @@ export default function HubTransfersPage() {
   const docStatusBadge = (doc: HubWarehouseDoc) => {
     if (doc.slip) {
       return doc.status === "pending"
-        ? <Badge className="bg-amber-100 text-amber-700 text-xs"><Clock className="h-3 w-3 mr-1" /> Chờ nhập</Badge>
-        : <Badge className="bg-green-100 text-green-700 text-xs"><CheckCircle2 className="h-3 w-3 mr-1" /> Đã nhập</Badge>
+        ? <Badge className="bg-red-100 text-red-700 text-xs"><Clock className="h-3 w-3 mr-1" /> Chờ nhập</Badge>
+        : <Badge className="bg-red-100 text-red-700 text-xs"><CheckCircle2 className="h-3 w-3 mr-1" /> Đã nhập</Badge>
     }
     return statusBadge(doc.status)
   }
@@ -462,13 +462,13 @@ export default function HubTransfersPage() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="font-serif text-2xl font-extrabold flex items-center gap-2">
-            <Repeat className="h-6 w-6 text-purple-600" /> Quản lý điều chuyển
+            <Repeat className="h-6 w-6 text-red-600" /> Quản lý điều chuyển
           </h1>
           <p className="text-sm text-muted-foreground">
             Tạo, xuất hàng, nhận hàng và theo dõi phiếu điều chuyển
           </p>
         </div>
-        <Button className="bg-purple-600 hover:bg-purple-700 text-white" onClick={() => { setCreateSuccess(false); setCreateOpen(true) }}>
+        <Button className="bg-red-600 hover:bg-red-700 text-white" onClick={() => { setCreateSuccess(false); setCreateOpen(true) }}>
           <Plus className="h-4 w-4 mr-2" /> Tạo phiếu điều chuyển
         </Button>
       </div>
@@ -481,21 +481,21 @@ export default function HubTransfersPage() {
             <p className="text-sm text-muted-foreground">Tổng phiếu</p>
           </CardContent>
         </Card>
-        <Card className={stats.pending > 0 ? "border-amber-200" : ""}>
+        <Card className={stats.pending > 0 ? "border-red-200" : ""}>
           <CardContent className="p-4">
-            <p className="font-serif text-2xl font-extrabold text-amber-600">{stats.pending}</p>
+            <p className="font-serif text-2xl font-extrabold text-red-600">{stats.pending}</p>
             <p className="text-sm text-muted-foreground">Chờ xuất</p>
           </CardContent>
         </Card>
-        <Card className={stats.inTransit > 0 ? "border-blue-200" : ""}>
+        <Card className={stats.inTransit > 0 ? "border-red-200" : ""}>
           <CardContent className="p-4">
-            <p className="font-serif text-2xl font-extrabold text-blue-600">{stats.inTransit}</p>
+            <p className="font-serif text-2xl font-extrabold text-red-600">{stats.inTransit}</p>
             <p className="text-sm text-muted-foreground">Đang vận chuyển</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
-            <p className="font-serif text-2xl font-extrabold text-green-600">{stats.completed}</p>
+            <p className="font-serif text-2xl font-extrabold text-red-600">{stats.completed}</p>
             <p className="text-sm text-muted-foreground">Hoàn thành</p>
           </CardContent>
         </Card>
@@ -577,18 +577,18 @@ export default function HubTransfersPage() {
               )}
               {filtered.map(t => (
                 <TableRow key={t.id}>
-                  <TableCell className="font-mono text-xs text-purple-600">{t.reference}</TableCell>
+                  <TableCell className="font-mono text-xs text-red-600">{t.reference}</TableCell>
                   <TableCell className="text-sm">{t.date}</TableCell>
                   <TableCell className="text-sm">
                     <div className="flex items-center gap-1">
-                      {t.fromWarehouse === "Kho Hub" && <Warehouse className="h-3 w-3 text-purple-600" />}
+                      {t.fromWarehouse === "Kho Hub" && <Warehouse className="h-3 w-3 text-red-600" />}
                       {t.fromWarehouse}
                     </div>
                   </TableCell>
                   <TableCell className="text-sm">
                     <div className="flex items-center gap-1">
                       <ArrowRight className="h-3 w-3 text-muted-foreground" />
-                      {t.toWarehouse === "Kho Hub" && <Warehouse className="h-3 w-3 text-purple-600" />}
+                      {t.toWarehouse === "Kho Hub" && <Warehouse className="h-3 w-3 text-red-600" />}
                       {t.toWarehouse}
                     </div>
                   </TableCell>
@@ -600,14 +600,14 @@ export default function HubTransfersPage() {
                     <div className="flex items-center justify-center gap-1">
                       {/* Xuất hàng: Hub is source, status pending */}
                       {t.fromWarehouse === "Kho Hub" && t.status === "pending" && (
-                        <Button size="sm" variant="outline" className="h-7 text-xs border-blue-200 text-blue-600 hover:bg-blue-50"
+                        <Button size="sm" variant="outline" className="h-7 text-xs border-red-200 text-red-600 hover:bg-red-50"
                           onClick={() => openAction(t, "export")}>
                           <Send className="h-3 w-3 mr-1" /> Xuất
                         </Button>
                       )}
                       {/* Nhận hàng: Hub is destination, status in-transit */}
                       {t.toWarehouse === "Kho Hub" && t.status === "in-transit" && (
-                        <Button size="sm" variant="outline" className="h-7 text-xs border-green-200 text-green-600 hover:bg-green-50"
+                        <Button size="sm" variant="outline" className="h-7 text-xs border-red-200 text-red-600 hover:bg-red-50"
                           onClick={() => openAction(t, "receive")}>
                           <ArrowDownToLine className="h-3 w-3 mr-1" /> Nhận
                         </Button>
@@ -636,7 +636,7 @@ export default function HubTransfersPage() {
       <Card className="mt-6">
         <CardHeader>
           <CardTitle className="font-serif text-lg flex items-center gap-2">
-            <Package className="h-5 w-5 text-purple-600" /> Chứng từ kho Hub
+            <Package className="h-5 w-5 text-red-600" /> Chứng từ kho Hub
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
@@ -687,7 +687,7 @@ export default function HubTransfersPage() {
                         </Button>
                       )}
                       {doc.slip?.status === "pending" && (
-                        <Button size="sm" className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                        <Button size="sm" className="h-7 text-xs bg-red-600 hover:bg-red-700 text-white"
                           onClick={() => handleProcessHubImportSlip(doc.slip!)}>
                           <ArrowDownToLine className="h-3 w-3 mr-1" /> Nhập kho
                         </Button>
@@ -706,7 +706,7 @@ export default function HubTransfersPage() {
         <Card className="mt-6">
           <CardHeader>
             <CardTitle className="font-serif text-lg flex items-center gap-2">
-              <ArrowDownToLine className="h-5 w-5 text-green-600" /> Phiếu đã nhập vào Kho Hub
+              <ArrowDownToLine className="h-5 w-5 text-red-600" /> Phiếu đã nhập vào Kho Hub
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
@@ -725,10 +725,10 @@ export default function HubTransfersPage() {
               <TableBody>
                 {filteredReceivedTransfers.map(t => (
                   <TableRow key={`received-${t.id}`}>
-                    <TableCell className="font-mono text-xs text-green-700">
+                    <TableCell className="font-mono text-xs text-red-700">
                       {formatPNKReference(t.reference, t.completedAt || t.date)}
                     </TableCell>
-                    <TableCell className="font-mono text-xs text-purple-600">{t.reference}</TableCell>
+                    <TableCell className="font-mono text-xs text-red-600">{t.reference}</TableCell>
                     <TableCell className="text-sm">{t.completedAt ? new Date(t.completedAt).toISOString().slice(0, 10) : t.date}</TableCell>
                     <TableCell className="text-sm">{t.fromWarehouse}</TableCell>
                     <TableCell className="text-sm max-w-[220px] truncate">
@@ -754,7 +754,7 @@ export default function HubTransfersPage() {
         <Card className="mt-6">
           <CardHeader>
             <CardTitle className="font-serif text-lg flex items-center gap-2">
-              <Package className="h-5 w-5 text-purple-600" /> Giao dịch gần đây (Kho Hub)
+              <Package className="h-5 w-5 text-red-600" /> Giao dịch gần đây (Kho Hub)
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
@@ -779,9 +779,9 @@ export default function HubTransfersPage() {
                       <Badge className={cn(
                         "text-xs",
                         txn.type === "transfer-out" ? "bg-red-100 text-red-700" :
-                        txn.type === "transfer-in" ? "bg-green-100 text-green-700" :
-                        txn.type === "import" ? "bg-blue-100 text-blue-700" :
-                        "bg-orange-100 text-orange-700"
+                        txn.type === "transfer-in" ? "bg-red-100 text-red-700" :
+                        txn.type === "import" ? "bg-red-100 text-red-700" :
+                        "bg-red-100 text-red-700"
                       )}>
                         {txn.type === "transfer-out" ? "Xuất DC" :
                          txn.type === "transfer-in" ? "Nhận DC" :
@@ -805,14 +805,14 @@ export default function HubTransfersPage() {
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle className="font-serif flex items-center gap-2">
-              <Plus className="h-5 w-5 text-purple-600" /> Tạo phiếu điều chuyển từ Hub
+              <Plus className="h-5 w-5 text-red-600" /> Tạo phiếu điều chuyển từ Hub
             </DialogTitle>
           </DialogHeader>
 
           {createSuccess ? (
             <div className="flex flex-col items-center gap-3 py-8">
-              <CheckCircle2 className="h-12 w-12 text-green-500" />
-              <p className="font-medium text-green-700">Tạo phiếu điều chuyển thành công!</p>
+              <CheckCircle2 className="h-12 w-12 text-red-500" />
+              <p className="font-medium text-red-700">Tạo phiếu điều chuyển thành công!</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -914,7 +914,7 @@ export default function HubTransfersPage() {
               <DialogClose asChild>
                 <Button variant="outline">Hủy</Button>
               </DialogClose>
-              <Button className="bg-purple-600 hover:bg-purple-700 text-white"
+              <Button className="bg-red-600 hover:bg-red-700 text-white"
                 onClick={handleCreateTransfer} disabled={!newToWarehouse || newItems.length === 0}>
                 <Send className="h-4 w-4 mr-2" /> Tạo phiếu
               </Button>
@@ -928,23 +928,23 @@ export default function HubTransfersPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-serif flex items-center gap-2">
-              {actionType === "export" && <><Send className="h-5 w-5 text-blue-600" /> Xác nhận xuất hàng</>}
-              {actionType === "receive" && <><ArrowDownToLine className="h-5 w-5 text-green-600" /> Xác nhận nhận hàng</>}
+              {actionType === "export" && <><Send className="h-5 w-5 text-red-600" /> Xác nhận xuất hàng</>}
+              {actionType === "receive" && <><ArrowDownToLine className="h-5 w-5 text-red-600" /> Xác nhận nhận hàng</>}
               {actionType === "reject" && <><XOctagon className="h-5 w-5 text-red-600" /> Xác nhận từ chối</>}
             </DialogTitle>
           </DialogHeader>
 
           {actionSuccess ? (
             <div className="flex flex-col items-center gap-3 py-6">
-              <CheckCircle2 className="h-10 w-10 text-green-500" />
-              <p className="font-medium text-green-700">Thao tác thành công!</p>
+              <CheckCircle2 className="h-10 w-10 text-red-500" />
+              <p className="font-medium text-red-700">Thao tác thành công!</p>
             </div>
           ) : actionTransfer && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div>
                   <p className="text-muted-foreground">Mã phiếu</p>
-                  <p className="font-mono font-medium text-purple-600">{actionTransfer.reference}</p>
+                  <p className="font-mono font-medium text-red-600">{actionTransfer.reference}</p>
                 </div>
                 <div>
                   <p className="text-muted-foreground">Trạng thái hiện tại</p>
@@ -980,12 +980,12 @@ export default function HubTransfersPage() {
               </Table>
 
               {actionType === "export" && (
-                <p className="text-sm text-blue-600 bg-blue-50 p-3 rounded-lg">
+                <p className="text-sm text-red-600 bg-red-50 p-3 rounded-lg">
                   Hàng sẽ được trừ khỏi Kho Hub và chuyển trạng thái sang &quot;Đang vận chuyển&quot;.
                 </p>
               )}
               {actionType === "receive" && (
-                <p className="text-sm text-green-600 bg-green-50 p-3 rounded-lg">
+                <p className="text-sm text-red-600 bg-red-50 p-3 rounded-lg">
                   Hàng sẽ được cộng vào Kho Hub và phiếu chuyển sang &quot;Hoàn thành&quot;.
                 </p>
               )}
@@ -1001,8 +1001,8 @@ export default function HubTransfersPage() {
                 </DialogClose>
                 <Button
                   className={cn(
-                    actionType === "export" ? "bg-blue-600 hover:bg-blue-700" :
-                    actionType === "receive" ? "bg-green-600 hover:bg-green-700" :
+                    actionType === "export" ? "bg-red-600 hover:bg-red-700" :
+                    actionType === "receive" ? "bg-red-600 hover:bg-red-700" :
                     "bg-red-600 hover:bg-red-700",
                     "text-white"
                   )}
@@ -1023,7 +1023,7 @@ export default function HubTransfersPage() {
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="font-serif flex items-center gap-2">
-              <Repeat className="h-5 w-5 text-purple-600" />
+              <Repeat className="h-5 w-5 text-red-600" />
               Chi tiết điều chuyển {selectedTransfer?.reference}
             </DialogTitle>
           </DialogHeader>

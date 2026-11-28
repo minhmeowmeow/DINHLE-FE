@@ -31,7 +31,7 @@ export function ShuttlecockLoader({
           {/* Cork Base (Half-sphere facing down) */}
           <path 
             d="M 35 65 A 15 15 0 0 0 65 65 Z" 
-            className="fill-[#FF6B35]/15 stroke-[#FF6B35]"
+            className="fill-primary/15 stroke-primary"
           />
           {/* Red Stripe Band on Cork */}
           <path 

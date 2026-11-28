@@ -49,10 +49,10 @@ interface SalesOrder {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const statusConfig: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
-  pending:  { label: "Chờ duyệt",  color: "bg-amber-100 text-amber-800 border-amber-200",  icon: <Clock        className="h-3.5 w-3.5" /> },
-  approved: { label: "Đã duyệt",   color: "bg-blue-100 text-blue-800 border-blue-200",     icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
+  pending:  { label: "Chờ duyệt",  color: "bg-red-100 text-red-800 border-red-200",  icon: <Clock        className="h-3.5 w-3.5" /> },
+  approved: { label: "Đã duyệt",   color: "bg-red-100 text-red-800 border-red-200",     icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
   rejected: { label: "Từ chối",    color: "bg-red-100 text-red-800 border-red-200",         icon: <XCircle      className="h-3.5 w-3.5" /> },
-  exported: { label: "Đã xuất kho",color: "bg-green-100 text-green-800 border-green-200",  icon: <Package      className="h-3.5 w-3.5" /> },
+  exported: { label: "Đã xuất kho",color: "bg-red-100 text-red-800 border-red-200",  icon: <Package      className="h-3.5 w-3.5" /> },
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -376,9 +376,9 @@ export default function ApprovalPage() {
       {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 mb-6">
         {[
-          { label: "Chờ duyệt",   value: pendingCount,  icon: <Clock className="h-5 w-5" />,        bg: "bg-amber-100 text-amber-600"  },
-          { label: "Đã duyệt",    value: approvedCount, icon: <CheckCircle2 className="h-5 w-5" />,  bg: "bg-blue-100 text-blue-600"    },
-          { label: "Đã xuất kho", value: exportedCount, icon: <Package className="h-5 w-5" />,       bg: "bg-green-100 text-green-600"  },
+          { label: "Chờ duyệt",   value: pendingCount,  icon: <Clock className="h-5 w-5" />,        bg: "bg-red-100 text-red-600"  },
+          { label: "Đã duyệt",    value: approvedCount, icon: <CheckCircle2 className="h-5 w-5" />,  bg: "bg-red-100 text-red-600"    },
+          { label: "Đã xuất kho", value: exportedCount, icon: <Package className="h-5 w-5" />,       bg: "bg-red-100 text-red-600"  },
           { label: "Doanh thu",   value: formatVND(totalRevenue), icon: <DollarSign className="h-5 w-5" />, bg: "bg-primary/10 text-primary" },
         ].map(kpi => (
           <Card key={kpi.label} className="hover:-translate-y-0.5 transition-all">
@@ -395,11 +395,11 @@ export default function ApprovalPage() {
         <TabsList className="mb-4">
           <TabsTrigger value="orders" className="gap-1.5">
             <Receipt className="h-3.5 w-3.5" /> Đơn hàng
-            {pendingCount > 0 && <Badge className="ml-1 bg-amber-500 text-white text-[10px] h-5 px-1.5">{pendingCount}</Badge>}
+            {pendingCount > 0 && <Badge className="ml-1 bg-red-500 text-white text-[10px] h-5 px-1.5">{pendingCount}</Badge>}
           </TabsTrigger>
           <TabsTrigger value="slips" className="gap-1.5">
             <ArrowUpFromLine className="h-3.5 w-3.5" /> Phiếu xuất kho
-            {pendingExport.length > 0 && <Badge className="ml-1 bg-orange-500 text-white text-[10px] h-5 px-1.5">{pendingExport.length}</Badge>}
+            {pendingExport.length > 0 && <Badge className="ml-1 bg-red-500 text-white text-[10px] h-5 px-1.5">{pendingExport.length}</Badge>}
           </TabsTrigger>
         </TabsList>
 
@@ -464,8 +464,8 @@ export default function ApprovalPage() {
                   </TableHeader>
                   <TableBody>
                     {filteredOrders.map(order => (
-                      <TableRow key={order.id} className={cn("hover:bg-muted/50", order.status === "pending" && "bg-amber-50/30")}>
-                        <TableCell className="font-mono text-xs text-blue-600 font-semibold">
+                      <TableRow key={order.id} className={cn("hover:bg-muted/50", order.status === "pending" && "bg-red-50/30")}>
+                        <TableCell className="font-mono text-xs text-red-600 font-semibold">
                           <div>{getApprovalOrderCode(order)}</div>
                           {order.source === "online" && (
                             <Badge variant="outline" className="mt-1 text-[10px] font-sans">
@@ -504,7 +504,7 @@ export default function ApprovalPage() {
                               <>
                                 <Dialog>
                                   <DialogTrigger asChild>
-                                    <Button variant="ghost" size="icon" className="h-7 w-7 text-green-600 hover:bg-green-50">
+                                    <Button variant="ghost" size="icon" className="h-7 w-7 text-red-600 hover:bg-red-50">
                                       <CheckCircle2 className="h-3.5 w-3.5" />
                                     </Button>
                                   </DialogTrigger>
@@ -513,11 +513,11 @@ export default function ApprovalPage() {
                                       <DialogTitle className="font-serif">Duyệt đơn hàng</DialogTitle>
                                     </DialogHeader>
                                     <div className="space-y-3 mt-2">
-                                      <div className="flex items-start gap-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
-                                        <CheckCircle2 className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
+                                      <div className="flex items-start gap-3 p-3 bg-red-50 rounded-lg border border-red-200">
+                                        <CheckCircle2 className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
                                         <div className="text-sm">
-                                          <p className="font-medium text-blue-800">Xác nhận duyệt đơn hàng</p>
-                                          <p className="text-xs text-blue-700 mt-1">
+                                          <p className="font-medium text-red-800">Xác nhận duyệt đơn hàng</p>
+                                          <p className="text-xs text-red-700 mt-1">
                                             Sau khi duyệt, đơn hàng sẽ chuyển sang trạng thái <strong>Đã duyệt</strong> và chờ xác nhận xuất kho.
                                           </p>
                                         </div>
@@ -532,7 +532,7 @@ export default function ApprovalPage() {
                                       <DialogClose asChild><Button variant="outline">Huỷ</Button></DialogClose>
                                       <DialogClose asChild>
                                         <Button
-                                          className="bg-green-600 hover:bg-green-700 text-white"
+                                          className="bg-red-600 hover:bg-red-700 text-white"
                                           disabled={actionLoading === order.id + "_approve"}
                                           onClick={() => handleApprove(order.id)}
                                         >
@@ -596,7 +596,7 @@ export default function ApprovalPage() {
                             {order.source === "offline" && order.status === "approved" && (
                               <Dialog>
                                 <DialogTrigger asChild>
-                                  <Button variant="ghost" size="icon" className="h-7 w-7 text-orange-600 hover:bg-orange-50">
+                                  <Button variant="ghost" size="icon" className="h-7 w-7 text-red-600 hover:bg-red-50">
                                     <Package className="h-3.5 w-3.5" />
                                   </Button>
                                 </DialogTrigger>
@@ -605,11 +605,11 @@ export default function ApprovalPage() {
                                     <DialogTitle className="font-serif">Xác nhận xuất kho</DialogTitle>
                                   </DialogHeader>
                                   <div className="space-y-3 mt-2">
-                                    <div className="flex items-start gap-3 p-3 bg-orange-50 rounded-lg border border-orange-200">
-                                      <Package className="h-5 w-5 text-orange-600 shrink-0 mt-0.5" />
+                                    <div className="flex items-start gap-3 p-3 bg-red-50 rounded-lg border border-red-200">
+                                      <Package className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
                                       <div className="text-sm">
-                                        <p className="font-medium text-orange-800">Xác nhận xuất kho đơn hàng này?</p>
-                                        <p className="text-xs text-orange-700 mt-1">
+                                        <p className="font-medium text-red-800">Xác nhận xuất kho đơn hàng này?</p>
+                                        <p className="text-xs text-red-700 mt-1">
                                           Hệ thống sẽ <strong>trừ tồn kho</strong> và gửi <strong>email hóa đơn</strong> cho khách hàng.
                                         </p>
                                       </div>
@@ -643,7 +643,7 @@ export default function ApprovalPage() {
                                     <DialogClose asChild><Button variant="outline">Huỷ</Button></DialogClose>
                                     <DialogClose asChild>
                                       <Button
-                                        className="bg-orange-600 hover:bg-orange-700 text-white"
+                                        className="bg-red-600 hover:bg-red-700 text-white"
                                         disabled={actionLoading === order.id + "_export"}
                                         onClick={() => handleExport(order.id)}
                                       >
@@ -673,20 +673,20 @@ export default function ApprovalPage() {
           <div className="space-y-6">
             {/* Pending export */}
             {pendingExport.length > 0 && (
-              <Card className="border-orange-200">
+              <Card className="border-red-200">
                 <CardHeader className="pb-3">
                   <CardTitle className="font-serif text-lg flex items-center gap-2">
-                    <ArrowUpFromLine className="h-5 w-5 text-orange-600" /> Chờ xuất kho
-                    <Badge className="bg-orange-500 text-white ml-2">{pendingExport.length}</Badge>
+                    <ArrowUpFromLine className="h-5 w-5 text-red-600" /> Chờ xuất kho
+                    <Badge className="bg-red-500 text-white ml-2">{pendingExport.length}</Badge>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {pendingExport.map(order => (
-                    <div key={order.id} className="border rounded-lg p-4 bg-orange-50/30 hover:bg-orange-50/60 transition-colors">
+                    <div key={order.id} className="border rounded-lg p-4 bg-red-50/30 hover:bg-red-50/60 transition-colors">
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono text-sm font-semibold text-orange-600">{getApprovalExportSlipCode(order)}</span>
+                            <span className="font-mono text-sm font-semibold text-red-600">{getApprovalExportSlipCode(order)}</span>
                             <StatusBadge status={order.status} />
                           </div>
                           <p className="text-xs text-muted-foreground mt-1">
@@ -709,7 +709,7 @@ export default function ApprovalPage() {
 	                          </Button>
 	                          <Dialog>
                             <DialogTrigger asChild>
-                              <Button size="sm" className="bg-orange-600 hover:bg-orange-700 text-white text-xs gap-1 mt-2">
+                              <Button size="sm" className="bg-red-600 hover:bg-red-700 text-white text-xs gap-1 mt-2">
                                 <Package className="h-3.5 w-3.5" /> Xuất kho
                               </Button>
                             </DialogTrigger>
@@ -718,11 +718,11 @@ export default function ApprovalPage() {
                                 <DialogTitle className="font-serif">Xác nhận xuất kho</DialogTitle>
                               </DialogHeader>
                               <div className="space-y-3 mt-2">
-                                <div className="flex items-start gap-3 p-3 bg-orange-50 rounded-lg border border-orange-200">
-                                  <Package className="h-5 w-5 text-orange-600 shrink-0 mt-0.5" />
+                                <div className="flex items-start gap-3 p-3 bg-red-50 rounded-lg border border-red-200">
+                                  <Package className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
                                   <div className="text-sm">
-                                    <p className="font-medium text-orange-800">Xuất kho & hoàn thành đơn hàng</p>
-                                    <p className="text-xs text-orange-700 mt-1">
+                                    <p className="font-medium text-red-800">Xuất kho & hoàn thành đơn hàng</p>
+                                    <p className="text-xs text-red-700 mt-1">
                                       Hệ thống sẽ tự động <strong>trừ tồn kho</strong> và gửi <strong>email hóa đơn</strong> cho khách.
                                     </p>
                                   </div>
@@ -736,7 +736,7 @@ export default function ApprovalPage() {
                                 <DialogClose asChild><Button variant="outline">Huỷ</Button></DialogClose>
                                 <DialogClose asChild>
                                   <Button
-                                    className="bg-orange-600 hover:bg-orange-700 text-white"
+                                    className="bg-red-600 hover:bg-red-700 text-white"
                                     disabled={actionLoading === order.id + "_export"}
                                     onClick={() => handleExport(order.id)}
                                   >
@@ -759,19 +759,19 @@ export default function ApprovalPage() {
               <Card>
                 <CardHeader className="pb-3">
                   <CardTitle className="font-serif text-lg flex items-center gap-2">
-                    <Package className="h-5 w-5 text-green-600" /> Đã xuất kho
-                    <Badge className="bg-green-500 text-white ml-2">{doneExport.length}</Badge>
+                    <Package className="h-5 w-5 text-red-600" /> Đã xuất kho
+                    <Badge className="bg-red-500 text-white ml-2">{doneExport.length}</Badge>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2">
                   {doneExport.slice(0, 20).map(order => (
-                    <div key={order.id} className="border rounded-lg p-3 flex items-center justify-between gap-4 bg-green-50/20">
+                    <div key={order.id} className="border rounded-lg p-3 flex items-center justify-between gap-4 bg-red-50/20">
                       <div>
-                        <span className="font-mono text-sm font-semibold text-green-700">{getApprovalExportSlipCode(order)}</span>
+                        <span className="font-mono text-sm font-semibold text-red-700">{getApprovalExportSlipCode(order)}</span>
                         <span className="text-xs text-muted-foreground ml-2">{order.customer} • {order.date}</span>
                       </div>
 	                      <div className="flex items-center gap-2">
-	                        <span className="text-sm font-bold text-green-700">{formatVND(order.finalTotal)}</span>
+	                        <span className="text-sm font-bold text-red-700">{formatVND(order.finalTotal)}</span>
 	                        <StatusBadge status="exported" />
 	                        <Button variant="outline" size="sm" className="h-7 text-xs gap-1" onClick={() => printApprovalWarehouseSlip(order)}>
 	                          <Printer className="h-3.5 w-3.5" /> In phieu

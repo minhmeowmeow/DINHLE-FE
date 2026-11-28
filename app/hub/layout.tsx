@@ -1,7 +1,7 @@
 "use client"
+import { BrandLogo, BrandWordmark } from "@/components/brand"
 
 import Link from "next/link"
-import Image from "next/image"
 import { usePathname, useRouter } from "next/navigation"
 import { useState } from "react"
 import { NotificationBell } from "@/components/shared"
@@ -47,35 +47,35 @@ function HubSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { collap
       {/* Mobile Backdrop */}
       {mobileOpen && (
         <div 
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden" 
+          className="fixed inset-0 z-40 modal-backdrop lg:hidden" 
           onClick={onMobileClose}
         />
       )}
 
       <aside className={cn(
-        "fixed inset-y-0 left-0 z-50 bg-[#2d1b69] text-slate-300 flex flex-col transition-all duration-300",
+        "fixed inset-y-0 left-0 z-50 bg-sidebar text-sidebar-foreground border-r border-sidebar-border flex flex-col transition-all duration-300",
         collapsed ? "lg:w-16" : "lg:w-64",
         mobileOpen ? "translate-x-0 w-64" : "-translate-x-full lg:translate-x-0"
       )}>
       {/* Logo */}
-      <div className="flex items-center gap-2 px-4 h-16 border-b border-purple-800/50">
-        <Image src="/logo.png" alt="BadmintonHub" width={48} height={48} className="rounded-lg shrink-0" />
-        {!collapsed && <span className="font-serif text-lg font-extrabold text-white">Kho Hub</span>}
+      <div className={cn("flex h-24 items-center border-b border-sidebar-border", collapsed ? "justify-center px-1" : "gap-3 px-3")}>
+        <BrandLogo className={collapsed ? "h-12 w-12" : "h-16 w-16"} />
+        {!collapsed && <div className="min-w-0"><BrandWordmark className="h-10 w-auto max-w-full text-primary" /><p className="mt-1.5 text-xs text-muted-foreground">Quản lý kho</p></div>}
       </div>
 
       {/* User chip */}
       {!collapsed && user && (
-        <div className="px-4 py-3 border-b border-purple-800/50">
+        <div className="px-4 py-3 border-b border-sidebar-border">
           <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-full bg-purple-700 flex items-center justify-center text-xs font-bold text-white">
+            <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-xs font-bold text-primary-foreground">
               <Warehouse className="h-4 w-4" />
             </div>
             <div>
-              <p className="text-sm font-medium text-white">{user.fullName}</p>
-              <p className="text-xs text-purple-300">{user.email}</p>
+              <p className="text-sm font-medium text-foreground">{user.fullName}</p>
+              <p className="text-xs text-muted-foreground">{user.email}</p>
             </div>
           </div>
-          <div className="mt-2 flex items-center gap-1.5 px-2 py-1 bg-purple-800/40 rounded text-xs text-purple-200">
+          <div className="mt-2 flex items-center gap-1.5 px-2 py-1 bg-accent rounded text-xs text-primary">
             <Warehouse className="h-3 w-3" />
             <span>Kho Hub — Trung tâm phân phối</span>
           </div>
@@ -86,7 +86,7 @@ function HubSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { collap
       <nav className="flex-1 overflow-y-auto px-2 py-4">
         {navGroups.map(group => (
           <div key={group.label} className="mb-4">
-            {!collapsed && <p className="px-3 mb-2 text-xs font-semibold text-purple-400/60 uppercase tracking-wider">{group.label}</p>}
+            {!collapsed && <p className="px-3 mb-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{group.label}</p>}
             <div className="flex flex-col gap-0.5">
               {group.items.map(item => {
                 const isActive = pathname === item.href || (item.href !== '/hub' && pathname.startsWith(item.href))
@@ -96,8 +96,8 @@ function HubSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { collap
                     className={cn(
                       "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors",
                       isActive
-                        ? "bg-purple-700 text-white font-semibold border-l-2 border-purple-400"
-                        : "text-purple-300 hover:bg-purple-800/50 hover:text-white"
+                        ? "bg-primary text-primary-foreground font-semibold border-l-2 border-primary"
+                        : "text-muted-foreground hover:bg-accent hover:text-primary"
                     )}
                   >
                     {item.icon}
@@ -114,13 +114,13 @@ function HubSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { collap
       <div className="px-2 pb-4 flex flex-col gap-1">
         <button
           onClick={() => { logout(); router.push("/") }}
-          className="flex items-center gap-3 px-3 py-2.5 rounded-md text-sm text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors w-full"
+          className="flex items-center gap-3 px-3 py-2.5 rounded-md text-sm text-primary hover:bg-accent hover:text-primary-hover transition-colors w-full"
         >
           {collapsed ? <LogOut className="h-5 w-5" /> : <><LogOut className="h-5 w-5" /> <span>Đăng xuất</span></>}
         </button>
         <button
           onClick={onToggle}
-          className="hidden lg:flex items-center gap-3 px-3 py-2.5 rounded-md text-sm text-purple-400 hover:bg-purple-800/50 hover:text-white transition-colors w-full"
+          className="hidden lg:flex items-center gap-3 px-3 py-2.5 rounded-md text-sm text-primary hover:bg-accent hover:text-primary transition-colors w-full"
         >
           {collapsed ? <ChevronRight className="h-5 w-5" /> : <><ChevronLeft className="h-5 w-5" /> <span>Thu gọn</span></>}
         </button>
@@ -158,7 +158,7 @@ function HubTopbar({ collapsed, onMobileMenu }: { collapsed: boolean; onMobileMe
       </div>
       <div className="flex items-center gap-2">
         <NotificationBell />
-        <div className="h-8 w-8 rounded-full bg-purple-600/10 text-purple-600 flex items-center justify-center text-xs font-bold">
+        <div className="h-8 w-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold">
           <Warehouse className="h-4 w-4" />
         </div>
       </div>

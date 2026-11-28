@@ -12,7 +12,7 @@ interface TomTomMapProps {
   courtLng?: number
   courtName?: string
   routeCoords?: [number, number][]
-  /** Hide the blue user marker (e.g. when showing court-only view) */
+  /** Hide the red user marker (e.g. when showing court-only view) */
   hideUserMarker?: boolean
   onPickLocation?: (coords: { lat: number; lng: number }) => void
 }
@@ -52,7 +52,7 @@ export default function TomTomMap({ lat, lng, courtLat, courtLng, courtName, rou
   const createUserMarkerEl = useCallback(() => {
     const el = document.createElement("div")
     el.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="40" viewBox="0 0 30 40">
-      <path d="M15 0C6.7 0 0 6.7 0 15c0 11.2 15 25 15 25s15-13.8 15-25C30 6.7 23.3 0 15 0z" fill="#3b82f6" stroke="white" stroke-width="2"/>
+      <path d="M15 0C6.7 0 0 6.7 0 15c0 11.2 15 25 15 25s15-13.8 15-25C30 6.7 23.3 0 15 0z" fill="#c91d26" stroke="white" stroke-width="2"/>
       <circle cx="15" cy="14" r="6" fill="white"/>
     </svg>`
     el.style.cursor = "pointer"
@@ -62,7 +62,7 @@ export default function TomTomMap({ lat, lng, courtLat, courtLng, courtName, rou
   const createCourtMarkerEl = useCallback(() => {
     const el = document.createElement("div")
     el.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="40" viewBox="0 0 30 40">
-      <path d="M15 0C6.7 0 0 6.7 0 15c0 11.2 15 25 15 25s15-13.8 15-25C30 6.7 23.3 0 15 0z" fill="#16a34a" stroke="white" stroke-width="2"/>
+      <path d="M15 0C6.7 0 0 6.7 0 15c0 11.2 15 25 15 25s15-13.8 15-25C30 6.7 23.3 0 15 0z" fill="#7f1d1d" stroke="white" stroke-width="2"/>
       <circle cx="15" cy="14" r="6" fill="white"/>
     </svg>`
     el.style.cursor = "pointer"
@@ -118,7 +118,7 @@ export default function TomTomMap({ lat, lng, courtLat, courtLng, courtName, rou
         type: "line",
         source: "route-source",
         paint: {
-          "line-color": "#2563eb",
+          "line-color": "#c91d26",
           "line-width": 5,
           "line-opacity": 0.8,
         },

@@ -1,9 +1,9 @@
 "use client"
+import { BrandLogo, BrandWordmark } from "@/components/brand"
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import Image from "next/image"
 import { Eye, EyeOff, ArrowRight, Check, Zap, ShieldCheck, CalendarDays, PackageCheck } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { cn } from "@/lib/utils"
@@ -71,7 +71,7 @@ function DateSelectInput({ value, onChange }: { value: string; onChange: (v: str
   const daysInMonth  = draft.year && draft.month ? new Date(parseInt(draft.year), parseInt(draft.month), 0).getDate() : 31
   const days   = Array.from({ length: daysInMonth }, (_, i) => i + 1)
 
-  const cls = "h-11 min-w-0 w-full rounded-xl border-2 border-gray-200 bg-gray-50/50 px-3 text-sm text-gray-900 outline-none transition-all duration-200 cursor-pointer hover:border-gray-300 focus:border-[#FF6B35] focus:bg-orange-50/20"
+  const cls = "h-11 min-w-0 w-full rounded-xl border-2 border-gray-200 bg-gray-50/50 px-3 text-sm text-gray-900 outline-none transition-all duration-200 cursor-pointer hover:border-gray-300 focus:border-primary focus:bg-primary/5"
 
   return (
     <div className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -98,7 +98,7 @@ function FieldWrap({
   return (
     <div className={cn("min-w-0 space-y-1.5", className)}>
       <label className="block text-sm font-semibold text-gray-700">
-        {label}{required && <span className="ml-0.5 text-[#FF6B35]">*</span>}
+        {label}{required && <span className="ml-0.5 text-primary">*</span>}
       </label>
       {children}
     </div>
@@ -120,7 +120,7 @@ function CustomInput({
     <div className={cn(
       "flex items-center rounded-xl border-2 transition-all duration-200 bg-gray-50/50",
       focused
-        ? "border-[#FF6B35] bg-orange-50/30 shadow-sm shadow-[#FF6B35]/10"
+        ? "border-primary bg-primary/5 shadow-sm shadow-primary/10"
         : "border-gray-200 hover:border-gray-300",
       className,
     )}>
@@ -204,8 +204,8 @@ export default function RegisterPage() {
     return s
   })()
   const pwLabel = ["", "Rất yếu", "Yếu", "Trung bình", "Mạnh", "Rất mạnh"][pwStrength] || ""
-  const pwBg    = ["", "bg-red-500", "bg-orange-500", "bg-yellow-500", "bg-green-500", "bg-emerald-500"][pwStrength] || ""
-  const pwText  = ["", "text-red-500", "text-orange-500", "text-yellow-500", "text-green-500", "text-emerald-500"][pwStrength] || ""
+  const pwBg    = ["", "bg-red-500", "bg-red-500", "bg-red-500", "bg-red-500", "bg-red-500"][pwStrength] || ""
+  const pwText  = ["", "text-red-500", "text-red-500", "text-red-500", "text-red-500", "text-red-500"][pwStrength] || ""
 
   const BENEFITS = [
     { icon: Zap,          text: "Đặt sân online 24/7 — nhanh chóng, tiện lợi" },
@@ -215,25 +215,25 @@ export default function RegisterPage() {
   ]
 
   return (
-    <div className="min-h-screen flex overflow-hidden bg-[#F7F8FA]">
+    <div className="min-h-screen flex overflow-hidden bg-background">
 
       {/* ── LEFT PANEL ─────────────────────────────────────────────── */}
-      <div className="hidden lg:flex lg:w-[42%] xl:w-[46%] relative overflow-hidden bg-[#071a0f] flex-col">
-        <div className="absolute inset-0 bg-gradient-to-br from-[#0A2416] via-[#0d3020] to-[#051008]" />
-        <Orb className="w-[460px] h-[460px] bg-[#1F6B3A]/25 -top-40 -left-40" />
-        <Orb className="w-[360px] h-[360px] bg-[#FF6B35]/10 bottom-0 right-0" />
-        <Orb className="w-[260px] h-[260px] bg-[#1F6B3A]/15 top-1/2 left-1/3 -translate-x-1/2 -translate-y-1/2" />
+      <div className="hidden lg:flex lg:w-[42%] xl:w-[46%] relative overflow-hidden bg-brand-surface-dark flex-col">
+        <div className="absolute inset-0 bg-gradient-to-br from-brand-surface via-brand-surface to-brand-surface-dark" />
+        <Orb className="w-[460px] h-[460px] bg-primary/25 -top-40 -left-40" />
+        <Orb className="w-[360px] h-[360px] bg-primary/10 bottom-0 right-0" />
+        <Orb className="w-[260px] h-[260px] bg-primary/15 top-1/2 left-1/3 -translate-x-1/2 -translate-y-1/2" />
         <CourtDecoration />
 
         <div className="relative z-10 flex flex-col flex-1 p-12 xl:p-14">
           {/* Logo */}
           <div className="flex items-center gap-3">
             <div className="relative">
-              <div className="absolute inset-0 rounded-2xl bg-[#FF6B35]/30 blur-lg scale-110" />
-              <Image src="/logo.jpg" alt="BadmintonHub" width={44} height={44} className="relative rounded-xl shadow-xl" />
+              <div className="absolute inset-0 rounded-2xl bg-primary/30 blur-lg scale-110" />
+              <BrandLogo className="h-16 w-16" />
             </div>
             <span className="font-serif text-xl font-extrabold text-white">
-              Badminton<span className="text-[#FF6B35]">Hub</span>
+              <BrandWordmark />
             </span>
           </div>
 
@@ -242,14 +242,14 @@ export default function RegisterPage() {
             className="mt-auto transition-all duration-700"
             style={{ opacity: mounted ? 1 : 0, transform: mounted ? "translateY(0)" : "translateY(28px)" }}
           >
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#FF6B35]/30 bg-[#FF6B35]/10 px-4 py-1.5 mb-5">
-              <Zap className="h-3.5 w-3.5 text-[#FF6B35]" />
-              <span className="text-xs font-bold text-[#FF6B35] uppercase tracking-widest">Miễn phí — Đăng ký ngay</span>
+            <div className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 mb-5">
+              <Zap className="h-3.5 w-3.5 text-brand-highlight" />
+              <span className="text-xs font-bold text-brand-highlight uppercase tracking-widest">Miễn phí — Đăng ký ngay</span>
             </div>
 
             <h1 className="font-serif text-4xl xl:text-5xl font-extrabold text-white leading-tight">
               Tham gia<br />
-              <span className="text-[#FF6B35]">cộng đồng</span><br />
+              <span className="text-brand-highlight">cộng đồng</span><br />
               cầu lông
             </h1>
 
@@ -265,8 +265,8 @@ export default function RegisterPage() {
                   className="flex items-start gap-3 transition-all duration-500"
                   style={{ opacity: mounted ? 1 : 0, transitionDelay: `${200 + i * 70}ms`, transform: mounted ? "translateX(0)" : "translateX(-12px)" }}
                 >
-                  <span className="mt-0.5 h-6 w-6 rounded-full bg-[#FF6B35]/20 border border-[#FF6B35]/40 flex items-center justify-center shrink-0">
-                    <Icon className="h-3 w-3 text-[#FF6B35]" />
+                  <span className="mt-0.5 h-6 w-6 rounded-full bg-primary/20 border border-primary/40 flex items-center justify-center shrink-0">
+                    <Icon className="h-3 w-3 text-brand-highlight" />
                   </span>
                   <span className="text-sm text-white/60 leading-snug">{text}</span>
                 </div>
@@ -275,16 +275,16 @@ export default function RegisterPage() {
           </div>
 
           <p className="mt-10 text-white/25 text-xs">
-            © 2026 BadmintonHub · Cầu Giấy · Thanh Xuân · Long Biên
+            © 2026 ĐĨNH LÊ BADMINTON · Cầu Giấy · Thanh Xuân · Long Biên
           </p>
         </div>
       </div>
 
       {/* ── RIGHT PANEL ────────────────────────────────────────────── */}
-      <div className="flex-1 flex items-start justify-center px-4 py-6 sm:p-6 bg-white lg:bg-[#F7F8FA] overflow-y-auto relative">
+      <div className="flex-1 flex items-start justify-center px-4 py-6 sm:p-6 bg-background overflow-y-auto relative">
         {/* Mobile bg */}
-        <div className="absolute inset-0 lg:hidden bg-gradient-to-br from-[#0A2416] via-[#0d3020] to-[#051008]" />
-        <Orb className="w-72 h-72 bg-[#FF6B35]/10 -top-20 -right-20 lg:hidden" />
+        <div className="absolute inset-0 lg:hidden bg-gradient-to-br from-brand-surface via-brand-surface to-brand-surface-dark" />
+        <Orb className="w-72 h-72 bg-primary/10 -top-20 -right-20 lg:hidden" />
 
         <div
           className="relative z-10 w-full max-w-[640px] py-8"
@@ -297,16 +297,16 @@ export default function RegisterPage() {
         >
           {/* Mobile logo */}
           <div className="flex flex-col items-center mb-8 lg:hidden">
-            <Image src="/logo.jpg" alt="BadmintonHub" width={56} height={56} className="rounded-xl shadow-2xl mb-3" />
+            <BrandLogo className="h-20 w-20 mb-3" />
             <h1 className="font-serif text-2xl font-extrabold text-white">
-              Badminton<span className="text-[#FF6B35]">Hub</span>
+              <BrandWordmark />
             </h1>
           </div>
 
           {/* Card */}
           <div className="bg-white rounded-3xl shadow-2xl shadow-black/10 px-5 py-8 sm:px-8 sm:py-9 lg:px-10 border border-gray-100">
             <div className="mb-7">
-              <h2 className="font-serif text-2xl font-extrabold text-[#0A2416]">Tạo tài khoản</h2>
+              <h2 className="font-serif text-2xl font-extrabold text-foreground">Tạo tài khoản</h2>
               <p className="text-gray-500 text-sm mt-1.5">Điền thông tin để bắt đầu đặt sân 🏸</p>
             </div>
 
@@ -372,7 +372,7 @@ export default function RegisterPage() {
                 <div className={cn(
                   "rounded-xl border-2 transition-all duration-200",
                   focused === "address"
-                    ? "border-[#FF6B35] shadow-sm shadow-[#FF6B35]/10"
+                    ? "border-primary shadow-sm shadow-primary/10"
                     : "border-gray-200 hover:border-gray-300",
                 )}>
                   <AddressInput
@@ -398,8 +398,8 @@ export default function RegisterPage() {
                           "flex-1 rounded-xl border-2 text-sm font-semibold transition-all duration-150",
                           form.gender === g
                             ? g === "nam"
-                              ? "border-[#FF6B35] bg-[#FF6B35]/10 text-[#FF6B35]"
-                              : "border-pink-500 bg-pink-50 text-pink-600"
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-red-500 bg-red-50 text-red-600"
                             : "border-gray-200 text-gray-600 hover:border-gray-300 bg-gray-50/50"
                         )}
                       >
@@ -452,11 +452,11 @@ export default function RegisterPage() {
                 <div className={cn(
                   "flex items-center rounded-xl border-2 transition-all duration-200 bg-gray-50/50",
                   form.confirmPassword && form.password === form.confirmPassword
-                    ? "border-green-500 bg-green-50/20"
+                    ? "border-red-500 bg-red-50/20"
                     : form.confirmPassword
                       ? "border-red-400 bg-red-50/20"
                       : focused === "confirmPassword"
-                        ? "border-[#FF6B35] bg-orange-50/30 shadow-sm shadow-[#FF6B35]/10"
+                        ? "border-primary bg-primary/5 shadow-sm shadow-primary/10"
                         : "border-gray-200 hover:border-gray-300"
                 )}>
                   <input
@@ -472,7 +472,7 @@ export default function RegisterPage() {
                   {form.confirmPassword && (
                     <span className="pr-3.5">
                       {form.password === form.confirmPassword
-                        ? <Check className="h-4 w-4 text-green-500" />
+                        ? <Check className="h-4 w-4 text-red-500" />
                         : <span className="text-red-400 text-sm font-bold">✗</span>
                       }
                     </span>
@@ -497,8 +497,8 @@ export default function RegisterPage() {
                 disabled={loading}
                 className={cn(
                   "w-full flex items-center justify-center gap-2.5 rounded-2xl py-3.5 text-sm font-bold text-white transition-all duration-200",
-                  "bg-gradient-to-r from-[#FF6B35] to-[#e85a28]",
-                  "shadow-lg shadow-[#FF6B35]/30 hover:shadow-xl hover:shadow-[#FF6B35]/40",
+                  "bg-gradient-to-r from-primary to-primary-hover",
+                  "shadow-lg shadow-primary/30 hover:shadow-xl hover:shadow-primary/40",
                   "hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]",
                   "disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:translate-y-0",
                 )}
@@ -519,7 +519,7 @@ export default function RegisterPage() {
 
             <p className="mt-6 text-center text-sm text-gray-500">
               Đã có tài khoản?{" "}
-              <Link href="/login" className="font-bold text-[#0A2416] hover:text-[#FF6B35] transition-colors">
+              <Link href="/login" className="font-bold text-foreground hover:text-primary transition-colors">
                 Đăng nhập →
               </Link>
             </p>

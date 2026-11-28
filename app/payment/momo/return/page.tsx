@@ -128,10 +128,10 @@ function MomoReturnContent() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-50 px-4 py-16">
+    <main className="min-h-screen bg-background px-4 py-16">
       <div className="mx-auto max-w-md rounded-2xl border bg-white p-8 text-center shadow-sm">
         {status === "success" ? (
-          <CheckCircle2 className="mx-auto h-16 w-16 text-green-600" />
+          <CheckCircle2 className="mx-auto h-16 w-16 text-red-600" />
         ) : (
           <XCircle className="mx-auto h-16 w-16 text-red-600" />
         )}
@@ -143,7 +143,7 @@ function MomoReturnContent() {
         <p className="mt-2 text-sm text-gray-500">{message}</p>
         <Link
           href="/my-bookings"
-          className="mt-6 inline-flex rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold text-white"
+          className="mt-6 inline-flex rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white"
         >
           Xem lịch đặt
         </Link>
@@ -154,9 +154,9 @@ function MomoReturnContent() {
 
 function ReturnLoading() {
   return (
-    <main className="min-h-screen bg-gray-50 flex items-center justify-center">
+    <main className="min-h-screen bg-background flex items-center justify-center">
       <div className="text-center">
-        <Loader2 className="mx-auto h-10 w-10 animate-spin text-green-600" />
+        <Loader2 className="mx-auto h-10 w-10 animate-spin text-red-600" />
         <p className="mt-3 text-sm text-gray-500">
           Đang xử lý kết quả MoMo...
         </p>

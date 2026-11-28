@@ -169,7 +169,7 @@ export default function AdminCheckinPage() {
         </div>
         <div className="flex items-center gap-3">
           <Badge variant="outline" className="gap-1.5 py-1.5 px-3">
-            <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
+            <CheckCircle2 className="h-3.5 w-3.5 text-red-500" />
             Hôm nay: {todayCheckins} check-in
           </Badge>
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setShowHistory(!showHistory)}>
@@ -252,7 +252,7 @@ export default function AdminCheckinPage() {
           {/* Result Card */}
           <Card className={cn(
             "transition-all duration-300",
-            result?.success && "border-green-500/50 bg-green-50/50 dark:bg-green-950/10",
+            result?.success && "border-red-500/50 bg-red-50/50 dark:bg-red-950/10",
             result && !result.success && "border-red-500/50 bg-red-50/50 dark:bg-red-950/10",
           )}>
             <CardContent className="p-6">
@@ -266,8 +266,8 @@ export default function AdminCheckinPage() {
                   {/* Status Icon */}
                   <div className="flex flex-col items-center gap-2">
                     {result.success ? (
-                      <div className="h-16 w-16 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
-                        <CheckCircle2 className="h-10 w-10 text-green-600" />
+                      <div className="h-16 w-16 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
+                        <CheckCircle2 className="h-10 w-10 text-red-600" />
                       </div>
                     ) : (
                       <div className="h-16 w-16 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
@@ -276,7 +276,7 @@ export default function AdminCheckinPage() {
                     )}
                     <h3 className={cn(
                       "font-serif text-xl font-bold",
-                      result.success ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"
+                      result.success ? "text-red-700 dark:text-red-400" : "text-red-700 dark:text-red-400"
                     )}>
                       {result.message}
                     </h3>
@@ -350,10 +350,10 @@ export default function AdminCheckinPage() {
                   {history.map((h, i) => (
                     <div key={i} className={cn(
                       "flex items-center gap-3 p-2.5 rounded-lg text-sm",
-                      h.success ? "bg-green-50 dark:bg-green-950/10" : "bg-red-50 dark:bg-red-950/10"
+                      h.success ? "bg-red-50 dark:bg-red-950/10" : "bg-red-50 dark:bg-red-950/10"
                     )}>
                       {h.success ? (
-                        <CheckCircle2 className="h-4 w-4 text-green-600 shrink-0" />
+                        <CheckCircle2 className="h-4 w-4 text-red-600 shrink-0" />
                       ) : (
                         <XCircle className="h-4 w-4 text-red-600 shrink-0" />
                       )}

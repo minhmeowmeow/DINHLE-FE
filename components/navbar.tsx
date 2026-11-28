@@ -1,7 +1,7 @@
 "use client"
+import { BrandLogo, BrandWordmark } from "@/components/brand"
 
 import Link from "next/link"
-import Image from "next/image"
 import { useState, useEffect, useRef } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
@@ -37,11 +37,12 @@ const navLinks = [
     ]
   },
   { href: "/shop", label: "Cửa hàng" },
+  { href: "/training", label: "Đăng ký học" },
   { href: "/my-bookings", label: "Lịch đặt/Đơn hàng" },
   { href: "/community", label: "Cộng đồng" },
 ]
 
-export function Navbar() {
+export function Navbar({ branchCount }: { branchCount?: number } = {}) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [bookingMenuOpen, setBookingMenuOpen] = useState(false)
@@ -50,6 +51,7 @@ export function Navbar() {
   const router = useRouter()
   const { user, logout } = useAuth()
   const { totalItems } = useCart()
+  const branchLabel = branchCount ? `${branchCount} cơ sở tại Hà Nội` : "Cơ sở tại Hà Nội"
 
   useEffect(() => {
     const handleScroll = () => {
@@ -86,7 +88,7 @@ export function Navbar() {
   return (
     <>
       {/* Top Bar */}
-      <div className="hidden lg:block bg-[#0A2416] text-white/80 text-sm">
+      <div className="hidden lg:block bg-brand-surface text-white/80 text-base">
         <div className="mx-auto max-w-7xl flex items-center justify-between px-6 py-2.5">
           <div className="flex items-center gap-6">
             <span className="flex items-center gap-1.5 transition-colors hover:text-white">
@@ -95,7 +97,7 @@ export function Navbar() {
             </span>
             <span className="flex items-center gap-1.5">
               <MapPin className="h-3 w-3" />
-              3 cơ sở tại Hà Nội
+              {branchLabel}
             </span>
           </div>
           <div className="flex items-center gap-4">
@@ -109,36 +111,23 @@ export function Navbar() {
         className={cn(
           "sticky top-0 z-50 transition-all duration-300 relative overflow-visible",
           scrolled
-            ? "bg-[#0A2416]/90 backdrop-blur-md shadow-lg shadow-black/25"
-            : "bg-[#0A2416] border-b border-white/10"
+            ? "bg-white/95 backdrop-blur-md shadow-sm shadow-red-950/5"
+            : "bg-white border-b border-border"
         )}
       >
         {/* Three.js 3D Background */}
         <Navbar3DBackground />
 
-        <div className="relative z-10 px-4 sm:px-6 lg:px-8 h-16 sm:h-20">
-          <div className="flex items-center justify-between h-full gap-4 sm:gap-8">
+        <div className="relative z-10 px-4 sm:px-6 lg:px-8 h-20 sm:h-24">
+          <div className="flex items-center justify-between h-full gap-2 sm:gap-5">
             {/* Logo - Bên trái */}
-            <Link href="/" className="flex items-center gap-2 sm:gap-3 group shrink-0">
-              <Image
-                src="/logo.jpg"
-                alt="BadmintonHub"
-                width={42}
-                height={42}
-                className="rounded-xl transition-transform duration-300 group-hover:scale-105 border border-white/10"
-              />
-              <div className="flex flex-col leading-none">
-                <span className="font-serif text-lg sm:text-xl font-extrabold tracking-tight text-white">
-                  Badminton<span className="text-[#FF6B35]">Hub</span>
-                </span>
-                <span className="hidden sm:inline text-[11px] font-medium tracking-widest uppercase text-white/60">
-                  Hệ thống sân cầu lông
-                </span>
-              </div>
+            <Link href="/" className="flex items-center gap-2.5 sm:gap-3.5 group shrink-0">
+              <BrandLogo className="h-14 w-14 sm:h-[72px] sm:w-[72px]" priority />
+              <BrandWordmark className="h-12 sm:h-[62px] w-auto text-foreground" />
             </Link>
 
             {/* Desktop Nav - Giữa */}
-            <nav className="hidden md:flex items-center gap-3 flex-1 justify-center">
+            <nav className="hidden 2xl:flex items-center gap-1 flex-1 justify-center">
             {navLinks.map(link => {
               if (link.submenu) {
                 // Dropdown menu item
@@ -151,10 +140,10 @@ export function Navbar() {
                     <button
                       onClick={() => setBookingMenuOpen(!bookingMenuOpen)}
                       className={cn(
-                        "relative flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 whitespace-nowrap group",
+                        "relative flex items-center gap-1.5 min-h-12 px-3 py-3 text-base font-semibold rounded-lg transition-all duration-200 whitespace-nowrap group",
                         isBookingMenuActive
-                          ? "text-[#FF6B35] bg-[#FF6B35]/10"
-                          : "text-white/80 hover:text-white hover:bg-white/10"
+                          ? "text-primary bg-primary/10"
+                          : "text-muted-foreground hover:text-primary hover:bg-accent"
                       )}
                     >
                       <span>{link.label}</span>
@@ -163,14 +152,14 @@ export function Navbar() {
                         bookingMenuOpen && "rotate-180"
                       )} />
                       {isBookingMenuActive && (
-                        <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-5 h-0.5 bg-[#FF6B35] rounded-full" />
+                        <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-5 h-0.5 bg-primary rounded-full" />
                       )}
                     </button>
 
                     {/* Dropdown Content */}
                     <div 
                       className={cn(
-                        "absolute top-full left-0 mt-2 w-64 bg-[#0B2C1C] rounded-xl shadow-xl border border-white/10 overflow-hidden transition-all duration-300 origin-top z-50",
+                        "absolute top-full left-0 mt-2 w-80 bg-popover rounded-xl shadow-xl border border-border overflow-hidden transition-all duration-300 origin-top z-50",
                         bookingMenuOpen 
                           ? "opacity-100 scale-100 translate-y-0" 
                           : "opacity-0 scale-95 -translate-y-2 pointer-events-none"
@@ -187,20 +176,20 @@ export function Navbar() {
                               className={cn(
                                 "flex items-start gap-3 p-3 rounded-lg transition-all duration-200 group/item relative",
                                 isActive
-                                  ? "bg-[#FF6B35]/10 text-[#FF6B35]"
-                                  : "hover:bg-white/5 text-white/80 hover:text-white"
+                                  ? "bg-primary/10 text-primary"
+                                  : "hover:bg-accent text-muted-foreground hover:text-primary"
                               )}
                             >
                               <div className="flex-1">
                                 <div className="flex items-center gap-2">
-                                  <span className="font-semibold text-sm">{item.label}</span>
+                                  <span className="font-semibold text-base">{item.label}</span>
                                   {item.badge && (
-                                    <span className="px-1.5 py-0.5 bg-[#FF6B35] text-white text-[9px] font-bold rounded-full animate-pulse">
+                                    <span className="px-1.5 py-0.5 bg-primary text-primary-foreground text-xs font-bold rounded-full animate-pulse">
                                       {item.badge}
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-xs text-white/50 mt-0.5">{item.description}</p>
+                                <p className="text-sm text-muted-foreground mt-0.5">{item.description}</p>
                               </div>
                             </Link>
                           )
@@ -217,15 +206,15 @@ export function Navbar() {
                     key={link.href}
                     href={link.href}
                     className={cn(
-                      "relative flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 whitespace-nowrap",
+                      "relative flex items-center gap-1.5 min-h-12 px-3 py-3 text-base font-semibold rounded-lg transition-all duration-200 whitespace-nowrap",
                       isActive
-                        ? "text-[#FF6B35] bg-[#FF6B35]/10"
-                        : "text-white/80 hover:text-white hover:bg-white/10"
+                        ? "text-primary bg-primary/10"
+                        : "text-muted-foreground hover:text-primary hover:bg-accent"
                     )}
                   >
                     <span>{link.label}</span>
                     {isActive && (
-                      <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-5 h-0.5 bg-[#FF6B35] rounded-full" />
+                      <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-5 h-0.5 bg-primary rounded-full" />
                     )}
                   </Link>
                 )
@@ -234,13 +223,13 @@ export function Navbar() {
           </nav>
 
           {/* Desktop Actions */}
-          <div className="hidden md:flex items-center justify-end gap-2 shrink-0">
+          <div className="hidden 2xl:flex items-center justify-end gap-2 shrink-0">
             {/* Cart */}
             <Link href="/shop">
-              <Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg text-white/80 hover:text-white hover:bg-white/10 relative transition-all duration-200">
+              <Button variant="ghost" size="icon" className="h-12 w-12 rounded-lg text-muted-foreground hover:text-primary hover:bg-accent relative transition-all duration-200">
                 <ShoppingCart className="h-5 w-5" />
                 {totalItems > 0 && (
-                  <span className="absolute -top-1 -right-1 h-4 w-4 flex items-center justify-center rounded-full bg-[#FF6B35] text-[9px] text-white font-bold">
+                  <span className="absolute -top-1 -right-1 h-4 w-4 flex items-center justify-center rounded-full bg-primary text-xs text-primary-foreground font-bold">
                     {totalItems > 9 ? '9+' : totalItems}
                   </span>
                 )}
@@ -251,20 +240,20 @@ export function Navbar() {
               user.role === "guest" ? (
                 /* Guest user - show register/login options */
                 <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-amber-500/10 border border-amber-500/20">
-                    <div className="h-6 w-6 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center text-[10px] font-bold">
+                  <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-accent border border-primary/20">
+                    <div className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
                       K
                     </div>
-                    <span className="text-xs text-amber-400 font-medium">Khách</span>
+                    <span className="text-sm text-primary font-medium">Khách</span>
                   </div>
                   <Link href="/login" onClick={() => logout()}>
-                    <Button className="h-10 px-4 text-sm font-bold rounded-lg bg-[#FF6B35] text-white hover:bg-[#e85a28] shadow-md shadow-orange-950/25 transition-all duration-200 hover:-translate-y-0.5">
+                    <Button className="h-12 px-4 text-base font-bold rounded-lg bg-primary text-primary-foreground hover:bg-primary-hover shadow-md shadow-red-950/10 transition-all duration-200 hover:-translate-y-0.5">
                       <LogIn className="h-4 w-4 mr-1.5" />
                       Đăng nhập
                     </Button>
                   </Link>
                   <Link href="/register" onClick={() => logout()}>
-                    <Button variant="outline" className="h-10 px-4 border-white/20 text-white bg-transparent hover:bg-white/10 hover:text-white text-sm font-semibold rounded-lg transition-all duration-200">
+                    <Button variant="outline" className="h-12 px-4 border-border text-foreground bg-transparent hover:bg-accent hover:text-primary text-base font-semibold rounded-lg transition-all duration-200">
                       Đăng ký
                     </Button>
                   </Link>
@@ -274,43 +263,57 @@ export function Navbar() {
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="ghost"
-                    className="h-9 rounded-lg text-white/80 hover:text-white hover:bg-white/10 gap-1.5 px-2 transition-all duration-200"
+                    className="h-12 rounded-lg text-muted-foreground hover:text-primary hover:bg-accent gap-1.5 px-2 transition-all duration-200"
                   >
-                    <div className="h-7 w-7 rounded-full bg-[#FF6B35]/20 text-[#FF6B35] flex items-center justify-center text-xs font-bold">
+                    <div className="h-7 w-7 rounded-full bg-primary/20 text-primary flex items-center justify-center text-sm font-bold">
                       {user.fullName.charAt(0).toUpperCase()}
                     </div>
-                    <span className="text-sm font-semibold max-w-[100px] truncate">{user.fullName}</span>
+                    <span className="text-base font-semibold max-w-[100px] truncate">{user.fullName}</span>
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52 bg-[#0B2C1C] text-white border-white/10">
+                <DropdownMenuContent align="end" className="w-64 bg-popover text-foreground border-border">
                   <div className="px-3 py-2">
-                    <p className="text-sm font-semibold">{user.fullName}</p>
-                    <p className="text-xs text-white/60">@{user.username}</p>
+                    <p className="text-base font-semibold">{user.fullName}</p>
+                    <p className="text-sm text-muted-foreground">@{user.username}</p>
                   </div>
-                  <DropdownMenuSeparator className="bg-white/10" />
-                  <DropdownMenuItem asChild className="hover:bg-white/5 focus:bg-white/5 cursor-pointer">
+                  <DropdownMenuSeparator className="bg-accent" />
+                  <DropdownMenuItem asChild className="hover:bg-accent focus:bg-accent cursor-pointer">
                     <Link href="/my-bookings" className="cursor-pointer w-full flex items-center">
                       <User className="h-4 w-4 mr-2" /> Lịch đặt của tôi
                     </Link>
                   </DropdownMenuItem>
                   {user.role === "admin" && (
-                    <DropdownMenuItem asChild className="hover:bg-white/5 focus:bg-white/5 cursor-pointer">
+                    <DropdownMenuItem asChild className="hover:bg-accent focus:bg-accent cursor-pointer">
                       <Link href="/admin" className="cursor-pointer w-full flex items-center">
                         <Shield className="h-4 w-4 mr-2" /> Quản trị
                       </Link>
                     </DropdownMenuItem>
                   )}
                   {user.role === "employee" && (
-                    <DropdownMenuItem asChild className="hover:bg-white/5 focus:bg-white/5 cursor-pointer">
+                    <DropdownMenuItem asChild className="hover:bg-accent focus:bg-accent cursor-pointer">
                       <Link href="/employee" className="cursor-pointer w-full flex items-center">
                         <Shield className="h-4 w-4 mr-2" /> Nhân viên
                       </Link>
                     </DropdownMenuItem>
                   )}
-                  <DropdownMenuSeparator className="bg-white/10" />
+                  {user.role === "coach" && (
+                    <DropdownMenuItem asChild className="hover:bg-accent focus:bg-accent cursor-pointer">
+                      <Link href="/coach" className="cursor-pointer w-full flex items-center">
+                        <Shield className="h-4 w-4 mr-2" /> Lớp dạy &amp; Điểm danh
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  {user.role === "student" && (
+                    <DropdownMenuItem asChild className="hover:bg-accent focus:bg-accent cursor-pointer">
+                      <Link href="/student" className="cursor-pointer w-full flex items-center">
+                        <Shield className="h-4 w-4 mr-2" /> Điểm danh &amp; Học phí
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuSeparator className="bg-accent" />
                   <DropdownMenuItem
                     onClick={() => { logout(); router.push("/") }}
-                    className="text-rose-400 hover:bg-rose-500/10 focus:text-rose-400 focus:bg-rose-500/10 cursor-pointer"
+                    className="text-primary hover:bg-red-500/10 focus:text-primary focus:bg-red-500/10 cursor-pointer"
                   >
                     <LogOut className="h-4 w-4 mr-2" /> Đăng xuất
                   </DropdownMenuItem>
@@ -321,14 +324,14 @@ export function Navbar() {
               <div className="flex items-center gap-2">
                 <Link href="/login">
                   <Button
-                    className="h-10 rounded-lg bg-[#FF6B35] text-white hover:bg-[#e85a28] gap-2 px-4 text-sm font-bold shadow-md shadow-orange-950/25 transition-all duration-200 hover:-translate-y-0.5"
+                    className="h-12 rounded-lg bg-primary text-primary-foreground hover:bg-primary-hover gap-2 px-4 text-base font-bold shadow-md shadow-red-950/10 transition-all duration-200 hover:-translate-y-0.5"
                   >
                     <LogIn className="h-4 w-4" />
                     <span>Đăng nhập</span>
                   </Button>
                 </Link>
                 <Link href="/register">
-                  <Button variant="outline" className="h-10 rounded-lg border-white/20 text-white bg-transparent hover:bg-white/10 hover:text-white px-4 text-sm font-semibold transition-all duration-200">
+                  <Button variant="outline" className="h-12 rounded-lg border-border text-foreground bg-transparent hover:bg-accent hover:text-primary px-4 text-base font-semibold transition-all duration-200">
                     Đăng ký
                   </Button>
                 </Link>
@@ -339,21 +342,24 @@ export function Navbar() {
           {(!user || user.role === "guest") && (
             <Link
               href="/login"
-              className="md:hidden ml-auto"
+              className="2xl:hidden ml-auto"
               onClick={() => {
                 if (user?.role === "guest") logout()
               }}
             >
-              <Button className="h-10 rounded-xl bg-[#FF6B35] text-white hover:bg-[#e85a28] px-3 text-sm font-bold shadow-md shadow-orange-950/25">
-                <LogIn className="h-4 w-4 mr-1.5" />
-                Đăng nhập
+              <Button aria-label="Đăng nhập" className="h-12 min-w-12 rounded-xl bg-primary text-primary-foreground hover:bg-primary-hover px-3 text-base font-bold shadow-md shadow-red-950/10">
+                <LogIn className="h-5 w-5" />
+                <span className="hidden sm:inline">Đăng nhập</span>
               </Button>
             </Link>
           )}
 
           {/* Mobile Menu Toggle */}
           <button
-            className="md:hidden flex items-center justify-center h-11 w-11 rounded-xl text-white/80 hover:bg-white/10 transition-all duration-200 active:scale-95"
+            type="button"
+            aria-label={mobileOpen ? "Đóng menu" : "Mở menu"}
+            aria-expanded={mobileOpen}
+            className="2xl:hidden flex shrink-0 items-center justify-center h-12 w-12 rounded-xl text-muted-foreground hover:bg-accent transition-all duration-200 active:scale-95"
             onClick={() => setMobileOpen(!mobileOpen)}
           >
             {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -364,8 +370,8 @@ export function Navbar() {
         {/* Mobile Menu */}
         <div
           className={cn(
-            "md:hidden overflow-hidden transition-all duration-300 ease-in-out bg-[#0A2416]",
-            mobileOpen ? "max-h-[600px] border-t border-white/10" : "max-h-0"
+            "2xl:hidden overflow-hidden transition-all duration-300 ease-in-out bg-white",
+            mobileOpen ? "max-h-[calc(100dvh-6rem)] overflow-y-auto border-t border-border" : "max-h-0"
           )}
         >
           <div className="px-4 pb-5 pt-3">
@@ -379,10 +385,10 @@ export function Navbar() {
                       <button
                         onClick={() => setBookingMenuOpen(!bookingMenuOpen)}
                         className={cn(
-                          "w-full flex items-center justify-between gap-3 px-4 py-3 text-sm font-semibold rounded-xl transition-all duration-200",
+                          "w-full flex items-center justify-between gap-3 px-4 py-3 text-base font-semibold rounded-xl transition-all duration-200",
                           anySubmenuActive
-                            ? "text-[#FF6B35] bg-[#FF6B35]/10"
-                            : "text-white/80 hover:text-white hover:bg-white/10"
+                            ? "text-primary bg-primary/10"
+                            : "text-muted-foreground hover:text-primary hover:bg-accent"
                         )}
                       >
                         <div className="flex items-center gap-2">
@@ -406,17 +412,17 @@ export function Navbar() {
                                 href={item.href}
                                 onClick={() => setMobileOpen(false)}
                                 className={cn(
-                                  "flex items-start gap-2 px-4 py-2.5 text-sm font-medium rounded-lg transition-all duration-200",
+                                  "flex items-start gap-2 px-4 py-2.5 text-base font-medium rounded-lg transition-all duration-200",
                                   isActive
-                                    ? "text-[#FF6B35] bg-[#FF6B35]/10"
-                                    : "text-white/80 hover:text-white hover:bg-white/10"
+                                    ? "text-primary bg-primary/10"
+                                    : "text-muted-foreground hover:text-primary hover:bg-accent"
                                 )}
                               >
                                 <div className="flex-1">
                                   <div className="flex items-center gap-1.5">
                                     <span>{item.label}</span>
                                     {item.badge && (
-                                      <span className="px-1.5 py-0.5 bg-[#FF6B35] text-white text-[8px] font-bold rounded-full">
+                                      <span className="px-1.5 py-0.5 bg-primary text-primary-foreground text-xs font-bold rounded-full">
                                         {item.badge}
                                       </span>
                                     )}
@@ -437,10 +443,10 @@ export function Navbar() {
                       href={link.href}
                       onClick={() => setMobileOpen(false)}
                       className={cn(
-                        "flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl transition-all duration-200",
+                        "flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl transition-all duration-200",
                         isActive
-                          ? "text-[#FF6B35] bg-[#FF6B35]/10"
-                          : "text-white/80 hover:text-white hover:bg-white/10"
+                          ? "text-primary bg-primary/10"
+                          : "text-muted-foreground hover:text-primary hover:bg-accent"
                       )}
                     >
                       <span>{link.label}</span>
@@ -451,27 +457,27 @@ export function Navbar() {
             </nav>
             
             {/* Mobile Auth */}
-            <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-white/10">
+            <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-border">
               {user && user.role === "guest" ? (
                 /* Mobile Guest */
                 <div className="space-y-3">
                   <div className="flex items-center gap-3 px-4 py-2">
-                    <div className="h-8 w-8 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center text-sm font-bold">
+                    <div className="h-8 w-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-base font-bold">
                       K
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-amber-400">Khách vãng lai</p>
-                      <p className="text-xs text-amber-600/70">Đăng nhập để có thêm ưu đãi</p>
+                      <p className="text-base font-semibold text-primary">Khách vãng lai</p>
+                      <p className="text-sm text-muted-foreground">Đăng nhập để có thêm ưu đãi</p>
                     </div>
                   </div>
                   <div className="flex gap-2 px-4">
                     <Link href="/login" className="flex-1" onClick={() => { logout(); setMobileOpen(false) }}>
-                      <Button className="w-full h-11 rounded-xl font-bold bg-[#FF6B35] text-white hover:bg-[#e85a28] transition-all duration-200">
+                      <Button className="w-full h-11 rounded-xl font-bold bg-primary text-primary-foreground hover:bg-primary-hover transition-all duration-200">
                         Đăng nhập
                       </Button>
                     </Link>
                     <Link href="/register" className="flex-1" onClick={() => { logout(); setMobileOpen(false) }}>
-                      <Button variant="outline" className="w-full h-11 rounded-xl font-semibold border-white/20 text-white bg-transparent hover:bg-white/10 hover:text-white transition-all duration-200">
+                      <Button variant="outline" className="w-full h-11 rounded-xl font-semibold border-border text-foreground bg-transparent hover:bg-accent hover:text-primary transition-all duration-200">
                         Đăng ký
                       </Button>
                     </Link>
@@ -480,19 +486,19 @@ export function Navbar() {
               ) : user ? (
                 <>
                   <div className="flex items-center gap-3 px-4 py-2">
-                    <div className="h-8 w-8 rounded-full bg-[#FF6B35]/20 text-[#FF6B35] flex items-center justify-center text-sm font-bold">
+                    <div className="h-8 w-8 rounded-full bg-primary/20 text-primary flex items-center justify-center text-base font-bold">
                       {user.fullName.charAt(0).toUpperCase()}
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-white">{user.fullName}</p>
-                      <p className="text-xs text-white/60">@{user.username}</p>
+                      <p className="text-base font-semibold text-foreground">{user.fullName}</p>
+                      <p className="text-sm text-muted-foreground">@{user.username}</p>
                     </div>
                   </div>
                   {user.role === "admin" && (
                     <Link
                       href="/admin"
                       onClick={() => setMobileOpen(false)}
-                      className="flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl text-white/80 hover:text-white hover:bg-white/10 transition-all duration-200"
+                      className="flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl text-muted-foreground hover:text-primary hover:bg-accent transition-all duration-200"
                     >
                       <Shield className="h-4 w-4" /> Quản trị
                     </Link>
@@ -501,14 +507,32 @@ export function Navbar() {
                     <Link
                       href="/employee"
                       onClick={() => setMobileOpen(false)}
-                      className="flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl text-white/80 hover:text-white hover:bg-white/10 transition-all duration-200"
+                      className="flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl text-muted-foreground hover:text-primary hover:bg-accent transition-all duration-200"
                     >
                       <Shield className="h-4 w-4" /> Nhân viên
                     </Link>
                   )}
+                  {user.role === "coach" && (
+                    <Link
+                      href="/coach"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl text-muted-foreground hover:text-primary hover:bg-accent transition-all duration-200"
+                    >
+                      <Shield className="h-4 w-4" /> Lớp dạy &amp; Điểm danh
+                    </Link>
+                  )}
+                  {user.role === "student" && (
+                    <Link
+                      href="/student"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl text-muted-foreground hover:text-primary hover:bg-accent transition-all duration-200"
+                    >
+                      <Shield className="h-4 w-4" /> Điểm danh &amp; Học phí
+                    </Link>
+                  )}
                   <button
                     onClick={() => { logout(); setMobileOpen(false); router.push("/") }}
-                    className="flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl text-rose-400 hover:bg-rose-500/10 transition-all duration-200 w-full text-left"
+                    className="flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl text-primary hover:bg-red-500/10 transition-all duration-200 w-full text-left"
                   >
                     <LogOut className="h-4 w-4" /> Đăng xuất
                   </button>
@@ -516,12 +540,12 @@ export function Navbar() {
               ) : (
                 <div className="flex gap-2 px-4">
                   <Link href="/login" className="flex-1" onClick={() => setMobileOpen(false)}>
-                    <Button className="w-full h-11 rounded-xl bg-[#FF6B35] text-white hover:bg-[#e85a28] font-bold transition-all duration-200">
+                    <Button className="w-full h-11 rounded-xl bg-primary text-primary-foreground hover:bg-primary-hover font-bold transition-all duration-200">
                       Đăng nhập
                     </Button>
                   </Link>
                   <Link href="/register" className="flex-1" onClick={() => setMobileOpen(false)}>
-                    <Button variant="outline" className="w-full h-11 border-white/20 text-white bg-transparent hover:bg-white/10 hover:text-white rounded-xl font-semibold transition-all duration-200">
+                    <Button variant="outline" className="w-full h-11 border-border text-foreground bg-transparent hover:bg-accent hover:text-primary rounded-xl font-semibold transition-all duration-200">
                       Đăng ký
                     </Button>
                   </Link>
@@ -529,12 +553,12 @@ export function Navbar() {
               )}
             </div>
             {/* Mobile top info */}
-            <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-white/10 text-xs text-white/50">
+            <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-border text-sm text-muted-foreground">
               <span className="flex items-center gap-2">
-                <Phone className="h-3.5 w-3.5" /> Hotline: <strong className="text-white">1900 1234</strong>
+                <Phone className="h-3.5 w-3.5" /> Hotline: <strong className="text-foreground">1900 1234</strong>
               </span>
               <span className="flex items-center gap-2">
-                <MapPin className="h-3.5 w-3.5" /> 3 cơ sở tại Hà Nội
+                <MapPin className="h-3.5 w-3.5" /> {branchLabel}
               </span>
             </div>
           </div>

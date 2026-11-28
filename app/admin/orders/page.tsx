@@ -75,15 +75,15 @@ function describeAdminSlip(raw: any) {
 // ── Status badge ──
 function OrderStatusBadge({ status }: { status: string }) {
   const map: Record<string, { label: string; cls: string }> = {
-    pending: { label: "Chờ xử lý", cls: "bg-amber-100 text-amber-700 border-amber-200" },
-    processing: { label: "Đang xử lý", cls: "bg-blue-100 text-blue-700 border-blue-200" },
-    approved: { label: "Đã duyệt", cls: "bg-cyan-100 text-cyan-700 border-cyan-200" },
-    confirmed: { label: "Xác nhận", cls: "bg-cyan-100 text-cyan-700 border-cyan-200" },
-    "in-transit": { label: "Vận chuyển", cls: "bg-indigo-100 text-indigo-700 border-indigo-200" },
-    shipping: { label: "Đang giao", cls: "bg-indigo-100 text-indigo-700 border-indigo-200" },
-    completed: { label: "Hoàn thành", cls: "bg-green-100 text-green-700 border-green-200" },
-    delivered: { label: "Đã nhận", cls: "bg-green-100 text-green-700 border-green-200" },
-    processed: { label: "Đã xử lý", cls: "bg-green-100 text-green-700 border-green-200" },
+    pending: { label: "Chờ xử lý", cls: "bg-red-100 text-red-700 border-red-200" },
+    processing: { label: "Đang xử lý", cls: "bg-red-100 text-red-700 border-red-200" },
+    approved: { label: "Đã duyệt", cls: "bg-red-100 text-red-700 border-red-200" },
+    confirmed: { label: "Xác nhận", cls: "bg-red-100 text-red-700 border-red-200" },
+    "in-transit": { label: "Vận chuyển", cls: "bg-red-100 text-red-700 border-red-200" },
+    shipping: { label: "Đang giao", cls: "bg-red-100 text-red-700 border-red-200" },
+    completed: { label: "Hoàn thành", cls: "bg-red-100 text-red-700 border-red-200" },
+    delivered: { label: "Đã nhận", cls: "bg-red-100 text-red-700 border-red-200" },
+    processed: { label: "Đã xử lý", cls: "bg-red-100 text-red-700 border-red-200" },
     cancelled: { label: "Đã huỷ", cls: "bg-red-100 text-red-700 border-red-200" },
     rejected: { label: "Từ chối", cls: "bg-red-100 text-red-700 border-red-200" },
     draft: { label: "Nháp", cls: "bg-gray-100 text-gray-600 border-gray-200" },
@@ -94,11 +94,11 @@ function OrderStatusBadge({ status }: { status: string }) {
 
 function OrderTypeBadge({ type }: { type: string }) {
   const map: Record<string, { label: string; icon: React.ReactNode; cls: string }> = {
-    import: { label: "Nhập kho", icon: <ArrowDownToLine className="h-3 w-3" />, cls: "bg-green-50 text-green-700 border-green-200" },
-    export: { label: "Xuất kho", icon: <ArrowUpFromLine className="h-3 w-3" />, cls: "bg-orange-50 text-orange-700 border-orange-200" },
-    transfer: { label: "Điều chuyển", icon: <ArrowLeftRight className="h-3 w-3" />, cls: "bg-blue-50 text-blue-700 border-blue-200" },
-    sale: { label: "Bán hàng", icon: <ShoppingCart className="h-3 w-3" />, cls: "bg-purple-50 text-purple-700 border-purple-200" },
-    po: { label: "Đặt hàng", icon: <Truck className="h-3 w-3" />, cls: "bg-cyan-50 text-cyan-700 border-cyan-200" },
+    import: { label: "Nhập kho", icon: <ArrowDownToLine className="h-3 w-3" />, cls: "bg-red-50 text-red-700 border-red-200" },
+    export: { label: "Xuất kho", icon: <ArrowUpFromLine className="h-3 w-3" />, cls: "bg-red-50 text-red-700 border-red-200" },
+    transfer: { label: "Điều chuyển", icon: <ArrowLeftRight className="h-3 w-3" />, cls: "bg-red-50 text-red-700 border-red-200" },
+    sale: { label: "Bán hàng", icon: <ShoppingCart className="h-3 w-3" />, cls: "bg-red-50 text-red-700 border-red-200" },
+    po: { label: "Đặt hàng", icon: <Truck className="h-3 w-3" />, cls: "bg-red-50 text-red-700 border-red-200" },
   }
   const v = map[type] || { label: type, icon: <FileText className="h-3 w-3" />, cls: "bg-gray-50 text-gray-600" }
   return <Badge variant="outline" className={cn("text-[10px] gap-1", v.cls)}>{v.icon}{v.label}</Badge>
@@ -373,11 +373,11 @@ export default function AdminAllOrdersPage() {
       {/* KPI */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5 mb-6">
         {[
-          { title: "Nhập kho", value: typeCounts.import, icon: <ArrowDownToLine className="h-5 w-5" />, color: "bg-green-100 text-green-600" },
-          { title: "Xuất kho", value: typeCounts.export, icon: <ArrowUpFromLine className="h-5 w-5" />, color: "bg-orange-100 text-orange-600" },
-          { title: "Điều chuyển", value: typeCounts.transfer, icon: <ArrowLeftRight className="h-5 w-5" />, color: "bg-blue-100 text-blue-600" },
-          { title: "Bán hàng", value: typeCounts.sale, icon: <ShoppingCart className="h-5 w-5" />, color: "bg-purple-100 text-purple-600" },
-          { title: "Đặt hàng NCC", value: typeCounts.po, icon: <Truck className="h-5 w-5" />, color: "bg-cyan-100 text-cyan-600" },
+          { title: "Nhập kho", value: typeCounts.import, icon: <ArrowDownToLine className="h-5 w-5" />, color: "bg-red-100 text-red-600" },
+          { title: "Xuất kho", value: typeCounts.export, icon: <ArrowUpFromLine className="h-5 w-5" />, color: "bg-red-100 text-red-600" },
+          { title: "Điều chuyển", value: typeCounts.transfer, icon: <ArrowLeftRight className="h-5 w-5" />, color: "bg-red-100 text-red-600" },
+          { title: "Bán hàng", value: typeCounts.sale, icon: <ShoppingCart className="h-5 w-5" />, color: "bg-red-100 text-red-600" },
+          { title: "Đặt hàng NCC", value: typeCounts.po, icon: <Truck className="h-5 w-5" />, color: "bg-red-100 text-red-600" },
         ].map((card, i) => (
           <Card key={i} className="hover:-translate-y-0.5 transition-all">
             <CardContent className="p-4">

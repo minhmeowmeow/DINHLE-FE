@@ -145,14 +145,14 @@ export default function CommunityPlayersPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
       <section className="overflow-hidden rounded-[2rem] border border-border bg-card">
-        <div className="bg-[radial-gradient(circle_at_top_left,#fed7aa,transparent_34%),linear-gradient(135deg,#0f2f24,#153a2c)] p-6 text-white sm:p-8">
-          <p className="text-xs font-bold uppercase tracking-[0.25em] text-orange-100">
+        <div className="bg-[radial-gradient(circle_at_top_left,#fecdd3,transparent_34%),linear-gradient(135deg,#991b1b,#7f1d1d)] p-6 text-white sm:p-8">
+          <p className="text-xs font-bold uppercase tracking-[0.25em] text-red-100">
             Find players
           </p>
           <h1 className="mt-2 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
             Tim nguoi choi de bat keo, ket ban hoac chat rieng
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-orange-50/85">
+          <p className="mt-2 max-w-2xl text-sm text-red-50/85">
             Tim theo ten, username, khu vuc va trinh do. Ban co the gui loi moi ket
             ban hoac mo chat 1-1 ngay tai day.
           </p>
@@ -182,7 +182,7 @@ export default function CommunityPlayersPage() {
 
           <main className="min-h-[420px]">
             {incomingRequests.length > 0 ? (
-              <div className="mb-4 rounded-3xl border border-amber-200 bg-amber-50 p-4 text-amber-950">
+              <div className="mb-4 rounded-3xl border border-red-200 bg-red-50 p-4 text-red-950">
                 <p className="font-heading text-lg font-semibold">Loi moi ket ban</p>
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   {incomingRequests.map((request) => (
@@ -210,14 +210,14 @@ export default function CommunityPlayersPage() {
                         <button
                           type="button"
                           onClick={() => handleFriendAction(request.player, 'reject')}
-                          className="grid size-8 place-items-center rounded-full border border-amber-200 bg-white hover:bg-amber-100"
+                          className="grid size-8 place-items-center rounded-full border border-red-200 bg-white hover:bg-red-100"
                         >
                           <X className="size-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleFriendAction(request.player, 'accept')}
-                          className="grid size-8 place-items-center rounded-full bg-emerald-600 text-white"
+                          className="grid size-8 place-items-center rounded-full bg-red-600 text-white"
                         >
                           <Check className="size-4" />
                         </button>
@@ -290,7 +290,7 @@ export default function CommunityPlayersPage() {
                       </div>
 
                       <p className="mt-3 line-clamp-2 min-h-10 text-sm text-muted-foreground">
-                        {player.bio || 'Nguoi choi BadmintonHub dang san sang ket noi.'}
+                        {player.bio || 'Nguoi choi ĐĨNH LÊ BADMINTON dang san sang ket noi.'}
                       </p>
 
                       <div className="mt-4 flex items-center justify-between gap-2">
@@ -397,7 +397,7 @@ function FriendButton({
       <button
         type="button"
         disabled
-        className="inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 disabled:opacity-80"
+        className="inline-flex items-center justify-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 disabled:opacity-80"
       >
         <Check className="size-3.5" />
         Ban be
@@ -420,7 +420,7 @@ function FriendButton({
           type="button"
           disabled={busy}
           onClick={() => onAction(player, 'accept')}
-          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-emerald-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-60"
+          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-red-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-60"
         >
           <Check className="size-3.5" />
           Chap nhan
@@ -437,7 +437,7 @@ function FriendButton({
       className={cn(
         'inline-flex items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60',
         player.friendshipStatus === 'outgoing'
-          ? 'border-amber-200 bg-amber-50 text-amber-700'
+          ? 'border-red-200 bg-red-50 text-red-700'
           : 'border-border bg-background hover:bg-secondary',
       )}
     >

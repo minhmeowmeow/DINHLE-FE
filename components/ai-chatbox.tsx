@@ -16,7 +16,7 @@ const starterMessages: ChatMessage[] = [
     id: 'welcome',
     role: 'assistant',
     content:
-      'Xin chào, mình là trợ lý BadmintonHub. Bạn có thể hỏi về đặt sân, lịch cố định, đổi lịch, thanh toán, check-in hoặc cách dùng hệ thống.',
+      'Xin chào, mình là trợ lý ĐĨNH LÊ BADMINTON. Bạn có thể hỏi về đặt sân, lịch cố định, đổi lịch, thanh toán, check-in hoặc cách dùng hệ thống.',
   },
 ]
 
@@ -97,13 +97,13 @@ export function AiChatbox() {
   return (
     <div className="fixed bottom-5 right-5 z-50">
       {open && (
-        <div className="mb-3 flex h-[520px] w-[min(calc(100vw-2rem),380px)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-900/18">
-          <div className="flex items-center gap-3 border-b border-slate-100 bg-[#0A2416] px-4 py-3 text-white">
+        <div className="mb-3 flex h-[520px] w-[min(calc(100vw-2rem),380px)] flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-2xl shadow-zinc-900/18">
+          <div className="flex items-center gap-3 border-b border-border bg-brand-surface px-4 py-3 text-white">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/12">
               <Bot className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold">Trợ lý BadmintonHub</p>
+              <p className="text-sm font-bold">Trợ lý ĐĨNH LÊ BADMINTON</p>
               <p className="text-xs text-white/70">Hỏi nhanh về đặt sân và hệ thống</p>
             </div>
             <button
@@ -116,7 +116,7 @@ export function AiChatbox() {
             </button>
           </div>
 
-          <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50 px-4 py-4">
+          <div className="flex-1 space-y-3 overflow-y-auto bg-muted px-4 py-4">
             {messages.map((message) => (
               <div
                 key={message.id}
@@ -129,8 +129,8 @@ export function AiChatbox() {
                   className={cn(
                     'max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm leading-relaxed',
                     message.role === 'user'
-                      ? 'bg-[#0A2416] text-white'
-                      : 'border border-slate-200 bg-white text-slate-700',
+                      ? 'bg-brand-surface text-white'
+                      : 'border border-border bg-white text-zinc-700',
                   )}
                 >
                   {message.content}
@@ -139,7 +139,7 @@ export function AiChatbox() {
             ))}
             {loading && (
               <div className="flex justify-start">
-                <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-500">
+                <div className="flex items-center gap-2 rounded-2xl border border-border bg-white px-3 py-2 text-sm text-zinc-500">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Đang trả lời...
                 </div>
@@ -147,7 +147,7 @@ export function AiChatbox() {
             )}
           </div>
 
-          <div className="border-t border-slate-100 bg-white p-3">
+          <div className="border-t border-border bg-white p-3">
             <div className="mb-2 flex gap-2 overflow-x-auto pb-1">
               {quickReplies.map((reply) => (
                 <button
@@ -155,7 +155,7 @@ export function AiChatbox() {
                   type="button"
                   disabled={loading}
                   onClick={() => void submit(reply)}
-                  className="shrink-0 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-[#FF6B35]/50 hover:bg-[#FF6B35]/10 disabled:opacity-50"
+                  className="shrink-0 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-zinc-600 transition-colors hover:border-primary/50 hover:bg-primary/10 disabled:opacity-50"
                 >
                   {reply}
                 </button>
@@ -179,7 +179,7 @@ export function AiChatbox() {
               <Button
                 type="submit"
                 size="icon"
-                className="h-11 w-11 shrink-0 rounded-xl bg-[#FF6B35] text-white hover:bg-[#e85f2f]"
+                className="h-11 w-11 shrink-0 rounded-xl bg-primary text-white hover:bg-primary-hover"
                 disabled={loading || !input.trim()}
                 aria-label="Gửi câu hỏi"
               >
@@ -193,8 +193,8 @@ export function AiChatbox() {
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="flex h-14 w-14 items-center justify-center rounded-full bg-[#FF6B35] text-white shadow-xl shadow-orange-600/30 transition-transform hover:scale-105"
-        aria-label="Mở trợ lý BadmintonHub"
+        className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-white shadow-xl shadow-red-600/30 transition-transform hover:scale-105"
+        aria-label="Mở trợ lý ĐĨNH LÊ BADMINTON"
       >
         {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
       </button>

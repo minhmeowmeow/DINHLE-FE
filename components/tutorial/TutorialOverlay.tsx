@@ -189,7 +189,7 @@ export function TutorialOverlay() {
             style={{ top: paddedRect.top + paddedRect.height }}
           />
           <motion.div
-            className="fixed rounded-2xl border-2 border-green-300 shadow-[0_0_0_9999px_rgba(0,0,0,0.05),0_0_28px_rgba(34,197,94,0.7)]"
+            className="fixed rounded-2xl border-2 border-red-300 shadow-[0_0_0_9999px_rgba(0,0,0,0.05),0_0_28px_rgba(201,29,38,0.7)]"
             style={{
               top: paddedRect.top,
               left: paddedRect.left,
@@ -220,7 +220,7 @@ export function TutorialOverlay() {
           </motion.div>
         </>
       ) : (
-        <div className="fixed inset-0 bg-black/65 backdrop-blur-[1px]" />
+        <div className="fixed inset-0 modal-backdrop backdrop-blur-[1px]" />
       )}
 
       <motion.div
@@ -232,14 +232,14 @@ export function TutorialOverlay() {
       >
         <div className="h-1 bg-gray-100">
           <div
-            className="h-full bg-gradient-to-r from-green-500 to-emerald-400 transition-all"
+            className="h-full bg-gradient-to-r from-red-500 to-red-400 transition-all"
             style={{ width: `${progress}%` }}
           />
         </div>
         <div className="p-4">
           <div className="mb-2 flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-green-600">
+              <p className="text-xs font-bold uppercase tracking-wide text-red-600">
                 Bước {currentStep + 1}/{total}
               </p>
               <h3 className="mt-1 text-base font-bold text-gray-950">
@@ -257,7 +257,7 @@ export function TutorialOverlay() {
           </div>
           <p className="text-sm leading-6 text-gray-600">{step.description}</p>
           {!paddedRect && (
-            <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">
+            <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
               Khu vực này có thể chỉ xuất hiện sau khi bạn hoàn thành bước trên
               trang.
             </p>
@@ -280,7 +280,7 @@ export function TutorialOverlay() {
             <button
               type="button"
               onClick={nextStep}
-              className="inline-flex h-9 items-center gap-1 rounded-xl bg-green-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-green-700"
+              className="inline-flex h-9 items-center gap-1 rounded-xl bg-red-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-red-700"
             >
               {currentStep === total - 1 ? "Hoàn tất" : "Tiếp"}
               <ArrowRight className="h-4 w-4" />

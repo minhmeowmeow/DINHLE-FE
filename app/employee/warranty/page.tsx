@@ -47,8 +47,8 @@ function isExpired(exportDate: string, months: number): boolean {
 }
 
 const statusCfg = {
-  active:     { label: "Đang bảo hành",  color: "bg-green-100 text-green-800 border-green-200", icon: <ShieldCheck className="h-3.5 w-3.5" /> },
-  processing: { label: "Đang xử lý",     color: "bg-blue-100 text-blue-800 border-blue-200",    icon: <Clock className="h-3.5 w-3.5" />       },
+  active:     { label: "Đang bảo hành",  color: "bg-red-100 text-red-800 border-red-200", icon: <ShieldCheck className="h-3.5 w-3.5" /> },
+  processing: { label: "Đang xử lý",     color: "bg-red-100 text-red-800 border-red-200",    icon: <Clock className="h-3.5 w-3.5" />       },
   resolved:   { label: "Đã xử lý",       color: "bg-gray-100 text-gray-700 border-gray-200",    icon: <ShieldCheck className="h-3.5 w-3.5" /> },
   expired:    { label: "Hết hạn",        color: "bg-red-100 text-red-800 border-red-200",        icon: <ShieldAlert className="h-3.5 w-3.5" /> },
 }
@@ -167,8 +167,8 @@ export default function WarrantyPage() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 mb-6">
         {[
           { label: "Tổng hồ sơ",    value: stats.total,      bg: "bg-muted/50 text-muted-foreground",   icon: <Package className="h-5 w-5" />     },
-          { label: "Đang BH",        value: stats.active,     bg: "bg-green-100 text-green-600",         icon: <ShieldCheck className="h-5 w-5" /> },
-          { label: "Đang xử lý",    value: stats.processing, bg: "bg-blue-100 text-blue-600",           icon: <Clock className="h-5 w-5" />       },
+          { label: "Đang BH",        value: stats.active,     bg: "bg-red-100 text-red-600",         icon: <ShieldCheck className="h-5 w-5" /> },
+          { label: "Đang xử lý",    value: stats.processing, bg: "bg-red-100 text-red-600",           icon: <Clock className="h-5 w-5" />       },
           { label: "Hết hạn",       value: stats.expired,    bg: "bg-red-100 text-red-600",             icon: <ShieldAlert className="h-5 w-5" /> },
         ].map(kpi => (
           <Card key={kpi.label}>
@@ -226,7 +226,7 @@ export default function WarrantyPage() {
                   return (
                     <TableRow key={r.orderId} className="hover:bg-muted/50">
                       <TableCell className="font-mono text-xs">
-                        <p className="font-semibold text-blue-600">{r.warrantyCode}</p>
+                        <p className="font-semibold text-red-600">{r.warrantyCode}</p>
                         <p className="text-[10px] text-muted-foreground">{r.invoiceCode}</p>
                         {r.source === "online" && (
                           <Badge variant="outline" className="mt-1 text-[10px] font-sans">Online</Badge>

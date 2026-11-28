@@ -636,7 +636,7 @@ function CommunityChatContent() {
                     <span
                       className={cn(
                         'inline-flex items-center gap-1 rounded-full px-2 py-1',
-                        socketConnected ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700',
+                        socketConnected ? 'bg-red-100 text-red-700' : 'bg-red-100 text-red-700',
                       )}
                     >
                       {socketConnected ? <Wifi className="size-3.5" /> : <WifiOff className="size-3.5" />}

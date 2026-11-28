@@ -38,7 +38,7 @@ const paymentLabels: Record<string, string> = {
 function AnimatedCheckmark() {
   return (
     <div className="flex justify-center">
-      <svg width="80" height="80" viewBox="0 0 80 80" className="text-green-500">
+      <svg width="80" height="80" viewBox="0 0 80 80" className="text-red-500">
         <circle cx="40" cy="40" r="36" fill="none" stroke="currentColor" strokeWidth="3" opacity="0.2" />
         <circle cx="40" cy="40" r="36" fill="none" stroke="currentColor" strokeWidth="3"
           strokeDasharray="226" strokeDashoffset="226"
@@ -85,7 +85,7 @@ export default function OrderSuccessPage() {
     if (!order) return
     const invoiceText = [
       "====================================",
-      "       HÓA ĐƠN - BADMINTONHUB",
+      "       HÓA ĐƠN - ĐĨNH LÊ BADMINTON",
       "====================================",
       `Mã đơn hàng: ${getOrderDisplayCode(order)}`,
       `Ngày đặt: ${new Date(order.createdAt).toLocaleString("vi-VN")}`,
@@ -112,7 +112,7 @@ export default function OrderSuccessPage() {
       "",
       order.note ? `Ghi chú: ${order.note}` : "",
       "",
-      "Cảm ơn bạn đã mua hàng tại BadmintonHub!",
+      "Cảm ơn bạn đã mua hàng tại ĐĨNH LÊ BADMINTON!",
     ].filter(Boolean).join("\n")
 
     const blob = new Blob([invoiceText], { type: "text/plain;charset=utf-8" })
@@ -157,7 +157,7 @@ export default function OrderSuccessPage() {
                   className="p-1 rounded hover:bg-muted transition-colors"
                   title="Sao chép mã đơn"
                 >
-                  {copied ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4 text-muted-foreground" />}
+                  {copied ? <CheckCircle2 className="h-4 w-4 text-red-500" /> : <Copy className="h-4 w-4 text-muted-foreground" />}
                 </button>
               </div>
             )}
@@ -175,11 +175,11 @@ export default function OrderSuccessPage() {
                   ].map((step, i) => (
                     <div key={i} className="flex flex-col items-center gap-1">
                       <div className={`h-10 w-10 rounded-full flex items-center justify-center ${
-                        step.active ? "bg-green-100 text-green-600" : "bg-muted text-muted-foreground"
+                        step.active ? "bg-red-100 text-red-600" : "bg-muted text-muted-foreground"
                       }`}>
                         {step.icon}
                       </div>
-                      <span className={`text-xs font-medium ${step.active ? "text-green-700" : "text-muted-foreground"}`}>
+                      <span className={`text-xs font-medium ${step.active ? "text-red-700" : "text-muted-foreground"}`}>
                         {step.label}
                       </span>
                     </div>
@@ -201,7 +201,7 @@ export default function OrderSuccessPage() {
                       <Button variant="outline" size="sm" className="gap-1 text-xs print:hidden" onClick={handleDownload}>
                         <Download className="h-3.5 w-3.5" /> Tải về
                       </Button>
-                      <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50">
+                      <Badge variant="outline" className="text-red-700 border-red-300 bg-red-50">
                         Chờ xử lý
                       </Badge>
                     </div>
@@ -211,7 +211,7 @@ export default function OrderSuccessPage() {
                   {/* Header */}
                   <div className="flex justify-between items-start text-sm">
                     <div>
-                      <p className="font-bold text-primary text-base">BADMINTONHUB</p>
+                      <p className="font-bold text-primary text-base">ĐĨNH LÊ BADMINTON</p>
                       <p className="text-muted-foreground text-xs mt-0.5">Cửa hàng phụ kiện cầu lông</p>
                     </div>
                     <div className="text-right">
@@ -306,12 +306,12 @@ export default function OrderSuccessPage() {
               </Card>
 
               {/* Info note */}
-              <div className="mt-4 p-4 rounded-xl bg-blue-50 border border-blue-200 animate-fade-in-up opacity-0 stagger-5" style={{ animationFillMode: 'forwards' }}>
+              <div className="mt-4 p-4 rounded-xl bg-red-50 border border-red-200 animate-fade-in-up opacity-0 stagger-5" style={{ animationFillMode: 'forwards' }}>
                 <div className="flex items-start gap-3">
-                  <Truck className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
+                  <Truck className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
                   <div className="text-sm">
-                    <p className="font-semibold text-blue-800">Đơn hàng sẽ được xử lý trong 1-2 giờ</p>
-                    <p className="text-xs text-blue-700 mt-1">
+                    <p className="font-semibold text-red-800">Đơn hàng sẽ được xử lý trong 1-2 giờ</p>
+                    <p className="text-xs text-red-700 mt-1">
                       Nhân viên sẽ nhận mã đơn <strong>{displayOrderCode}</strong>, xuất kho và gửi giao vận tới địa chỉ của bạn.
                       Thời gian giao hàng dự kiến 2-5 ngày làm việc.
                     </p>

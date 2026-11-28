@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft, Calendar, Clock, MapPin, CheckCircle2,
@@ -8,8 +8,9 @@ import {
   Loader2, ChevronLeft, ChevronRight, Info, Shield, Lock,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { cn, formatSlotRange, generateTimeSlots } from '@/lib/utils';
-import { courtApi, fixedScheduleApi } from '@/lib/api';
+import { cn, formatSlotRange, generateTimeSlots, getBusinessDate } from '@/lib/utils';
+import { useCurrentTime } from '@/hooks/use-live-refresh';
+import { courtApi, fixedScheduleApi, type CourtSlotStatus } from '@/lib/api';
 
 // ═══════════════════════════════════════════════════════════════
 // TYPES
@@ -83,8 +84,8 @@ interface CourtOption {
 // ═══════════════════════════════════════════════════════════════
 
 const OCC_STATUS_MAP: Record<string, { label: string; canAdjust: boolean; class: string }> = {
-  scheduled:   { label: 'Sắp tới',    canAdjust: true,  class: 'bg-green-50 text-green-700 border-green-100' },
-  rescheduled: { label: 'Đổi lịch',   canAdjust: true,  class: 'bg-blue-50 text-blue-700 border-blue-100' },
+  scheduled:   { label: 'Sắp tới',    canAdjust: true,  class: 'bg-red-50 text-red-700 border-red-100' },
+  rescheduled: { label: 'Đổi lịch',   canAdjust: true,  class: 'bg-red-50 text-red-700 border-red-100' },
   completed:   { label: 'Hoàn thành', canAdjust: false, class: 'bg-gray-100 text-gray-500 border-gray-200' },
   skipped:     { label: 'Bỏ qua',     canAdjust: false, class: 'bg-gray-100 text-gray-400 border-gray-200' },
   cancelled:   { label: 'Đã hủy',     canAdjust: false, class: 'bg-red-50 text-red-500 border-red-100' },
@@ -161,8 +162,6 @@ function canAdjustOccurrence(occurrence: OccurrenceDetail, adjustmentLeft: numbe
   );
 }
 
-type SlotStatus = 'available' | 'booked' | 'hold' | 'past';
-
 function timeToHour(value: string) {
   return Number(value.split(':')[0]) || 0;
 }
@@ -210,15 +209,15 @@ function AvailabilityWeekGrid({
 }) {
   const originalDuration = Math.max(1, timeToHour(selectedOcc.timeEnd) - timeToHour(selectedOcc.timeStart));
   const [weekStart, setWeekStart] = useState(() => getMonday(parseDateKey(newDate || selectedOcc.date)));
-  const [slotsByDate, setSlotsByDate] = useState<Record<string, Record<string, SlotStatus>>>({});
+  const [slotsByDate, setSlotsByDate] = useState<Record<string, Record<string, CourtSlotStatus>>>({});
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
 
-  const days = Array.from({ length: 7 }, (_, index) => {
+  const days = useMemo(() => Array.from({ length: 7 }, (_, index) => {
     const date = new Date(weekStart);
     date.setDate(weekStart.getDate() + index);
     return date;
-  });
+  }), [weekStart]);
   const weekEnd = days[6];
   const timeSlots = generateTimeSlots();
 
@@ -238,24 +237,18 @@ function AvailabilityWeekGrid({
     const loadSlots = async () => {
       setLoading(true);
       setLoadError('');
-      const next: Record<string, Record<string, SlotStatus>> = {};
+      const next: Record<string, Record<string, CourtSlotStatus>> = {};
       let hadLoadError = false;
 
       for (const day of days) {
         const dateKey = formatDateKey(day);
-        const dayMap: Record<string, SlotStatus> = {};
-        timeSlots.forEach((time) => { dayMap[time] = 'available'; });
-
         try {
           const slots = await courtApi.getSlots(courtId, dateKey);
-          slots.forEach((slot: { time: string; status: SlotStatus }) => {
-            if (dayMap[slot.time]) dayMap[slot.time] = slot.status;
-          });
+          next[dateKey] = Object.fromEntries(slots.map(({ time, status }) => [time, status]));
         } catch {
           hadLoadError = true;
         }
 
-        next[dateKey] = dayMap;
       }
 
       lockedOccurrences.forEach((occurrence) => {
@@ -273,7 +266,7 @@ function AvailabilityWeekGrid({
           hour += 1
         ) {
           const time = `${String(hour).padStart(2, '0')}:00`;
-          if (next[occurrence.date]?.[time]) {
+          if (next[occurrence.date]?.[time] && next[occurrence.date][time] !== 'training') {
             next[occurrence.date][time] = 'booked';
           }
         }
@@ -283,7 +276,7 @@ function AvailabilityWeekGrid({
         setSlotsByDate(next);
         setLoadError(
           hadLoadError
-            ? 'Một số ngày chưa tải được từ server; các slot đã có lịch vẫn được khóa đỏ.'
+            ? 'Một số ngày chưa tải được lịch trống.'
             : '',
         );
         setLoading(false);
@@ -292,7 +285,7 @@ function AvailabilityWeekGrid({
 
     loadSlots();
     return () => { cancelled = true; };
-  }, [courtId, weekStart, lockedOccurrences, selectedOcc.id]);
+  }, [courtId, days, lockedOccurrences, selectedOcc.id]);
 
   const isOriginalSlot = (dateKey: string, time: string) => (
     dateKey === selectedOcc.date &&
@@ -311,7 +304,8 @@ function AvailabilityWeekGrid({
 
     for (let hour = timeToHour(start); hour < timeToHour(end); hour += 1) {
       const time = `${String(hour).padStart(2, '0')}:00`;
-      const status = slotsByDate[dateKey]?.[time] || 'available';
+      const status = slotsByDate[dateKey]?.[time];
+      if (!status || status === 'training') return false;
       if (!isOriginalSlot(dateKey, time) && status !== 'available') return false;
     }
     return true;
@@ -323,7 +317,7 @@ function AvailabilityWeekGrid({
   };
 
   return (
-    <div className="rounded-2xl border border-green-100 bg-green-50/40 p-3">
+    <div className="rounded-2xl border border-red-100 bg-red-50/40 p-3">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Lịch trống theo tuần</p>
@@ -357,11 +351,12 @@ function AvailabilityWeekGrid({
         </div>
       </div>
 
-      <div className="mb-3 flex flex-wrap gap-3 text-[11px] text-gray-500">
-        <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded bg-green-100 ring-1 ring-green-200" /> Trống</span>
-        <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded bg-red-100 ring-1 ring-red-200" /> Đã đặt</span>
-        <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded bg-amber-100 ring-1 ring-amber-200" /> Giữ chỗ</span>
-        <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded bg-orange-500" /> Đã chọn</span>
+      <div className="mb-3 flex flex-wrap gap-3 text-[11px] text-gray-600 font-medium">
+        <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-court-available ring-1 ring-zinc-900/35" /> Trống</span>
+        <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-court-booked ring-1 ring-red-400" /> Đã đặt</span>
+        <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-court-hold ring-1 ring-amber-400" /> Giữ chỗ</span>
+        <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-teal-100 ring-1 ring-teal-400" /> Lịch học</span>
+        <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-primary" /> Đã chọn</span>
       </div>
 
       {loadError && (
@@ -379,7 +374,7 @@ function AvailabilityWeekGrid({
               return (
                 <div key={dateKey} className="rounded-lg py-1 text-center text-xs font-semibold text-gray-600">
                   <div>{WEEKDAY_LABELS[(day.getDay() + 6) % 7]}</div>
-                  <div className={cn(dateKey === newDate ? 'text-green-700' : 'text-gray-900')}>{shortDate(day)}</div>
+                  <div className={cn(dateKey === newDate ? 'text-red-700' : 'text-gray-900')}>{shortDate(day)}</div>
                 </div>
               );
             })}
@@ -392,7 +387,7 @@ function AvailabilityWeekGrid({
               </div>
               {days.map((day) => {
                 const dateKey = formatDateKey(day);
-                const status = slotsByDate[dateKey]?.[time] || 'available';
+                const status = slotsByDate[dateKey]?.[time];
                 const original = isOriginalSlot(dateKey, time);
                 const selected = isSelectedSlot(dateKey, time);
                 const selectable = canSelectStart(dateKey, time);
@@ -405,22 +400,26 @@ function AvailabilityWeekGrid({
                     disabled={disabled}
                     onClick={() => handleSelect(dateKey, time)}
                     className={cn(
-                      'h-8 rounded-md text-[10px] font-semibold transition-colors',
-                      selected
-                        ? 'bg-orange-500 text-white shadow-sm'
+                      'h-8 rounded-md border text-[10px] font-semibold transition-colors',
+                      status === 'training'
+                        ? 'bg-teal-50 border-teal-300 text-teal-900 cursor-not-allowed'
+                        : selected
+                        ? 'bg-primary border-primary-hover text-white shadow-sm'
                         : original
-                        ? 'bg-blue-50 text-blue-700 ring-1 ring-blue-200'
+                        ? 'bg-sky-100 border-sky-400 text-sky-800'
                         : status === 'available' && selectable
-                        ? 'bg-green-100 text-green-700 hover:bg-green-200'
+                        ? 'bg-court-available border-zinc-900/25 text-foreground hover:bg-red-50 hover:border-primary/60'
                         : status === 'hold'
-                        ? 'bg-amber-100 text-amber-700'
+                        ? 'bg-court-hold border-amber-400 text-amber-900'
                         : status === 'past'
-                        ? 'bg-gray-100 text-gray-400'
-                        : 'bg-red-50 text-red-400',
-                      disabled && !selected && !original && 'cursor-not-allowed opacity-60',
+                        ? 'bg-zinc-200/80 border-zinc-300 text-zinc-500'
+                        : 'bg-court-booked border-red-300 text-red-800',
+                      disabled && !selected && !original && 'cursor-not-allowed',
                     )}
                   >
-                    {selected ? (
+                    {status === 'training' ? (
+                      'Lịch học'
+                    ) : selected ? (
                       'Chọn'
                     ) : original ? (
                       'Gốc'
@@ -443,16 +442,16 @@ function AvailabilityWeekGrid({
       </div>
 
       {loading && (
-        <div className="mt-3 flex items-center gap-2 text-xs font-medium text-green-700">
+        <div className="mt-3 flex items-center gap-2 text-xs font-medium text-red-700">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
           Đang tải lịch trống...
         </div>
       )}
 
       {newDate && newTimeStart && newTimeEnd && (
-        <div className="mt-3 rounded-xl border border-green-200 bg-white px-3 py-2 text-xs text-gray-600">
+        <div className="mt-3 rounded-xl border border-red-200 bg-white px-3 py-2 text-xs text-gray-600">
           <span className="font-semibold uppercase text-gray-500">Đang chọn</span>
-          <span className="ml-2 font-bold text-green-700">{newDate} · {newTimeStart} - {newTimeEnd}</span>
+          <span className="ml-2 font-bold text-red-700">{newDate} · {newTimeStart} - {newTimeEnd}</span>
         </div>
       )}
     </div>
@@ -464,6 +463,7 @@ function AvailabilityWeekGrid({
 // ═══════════════════════════════════════════════════════════════
 
 export default function AdjustSchedulePage() {
+  const now = useCurrentTime(5000);
   const router = useRouter();
   const params = useParams();
   const searchParams = useSearchParams();
@@ -762,21 +762,21 @@ export default function AdjustSchedulePage() {
   // ── Loading / Error states ──
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <Loader2 className="h-8 w-8 text-green-600 animate-spin" />
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Loader2 className="h-8 w-8 text-red-600 animate-spin" />
       </div>
     );
   }
 
   if (error || !schedule) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="bg-white rounded-2xl border border-gray-100 p-8 text-center max-w-sm w-full">
           <AlertTriangle className="h-10 w-10 text-red-400 mx-auto mb-3" />
           <p className="text-sm text-gray-600 mb-4">{error || 'Không tìm thấy gói'}</p>
           <button
             onClick={() => router.push('/my-bookings')}
-            className="text-sm text-green-600 font-medium hover:underline"
+            className="text-sm text-red-600 font-medium hover:underline"
           >
             ← Quay về danh sách
           </button>
@@ -798,7 +798,7 @@ export default function AdjustSchedulePage() {
   const pendingAdjustments = (schedule.adjustments || []).filter((item) =>
     item.note?.startsWith(ADJUST_PENDING_MARKER),
   );
-  const minRescheduleDate = formatDateKey(new Date());
+  const minRescheduleDate = getBusinessDate(new Date(now));
   const activeCalendarMonth = calendarMonth || getMonthStartKey(newDate || selectedOcc?.date || schedule.startDate);
   const calendarDays = buildCalendarDays(activeCalendarMonth);
   const directRescheduleMode = Boolean(initialOccurrenceId && selectedOcc);
@@ -810,7 +810,7 @@ export default function AdjustSchedulePage() {
   }, new Map<string, OccurrenceDetail[]>());
 
   return (
-    <div className="min-h-screen bg-gray-50/50">
+    <div className="min-h-screen bg-background">
       {/* ── Header ── */}
       <div className="bg-white border-b border-gray-100 sticky top-0 z-20">
         <div className="max-w-7xl mx-auto px-4 h-14 flex items-center gap-3">
@@ -829,7 +829,7 @@ export default function AdjustSchedulePage() {
           <div className={cn(
             'px-3 py-1.5 rounded-xl text-xs font-semibold border',
             adjustmentLeft > 0
-              ? 'bg-green-50 text-green-700 border-green-200'
+              ? 'bg-red-50 text-red-700 border-red-200'
               : 'bg-red-50 text-red-600 border-red-200',
           )}>
             {adjustmentLeft > 0
@@ -852,7 +852,7 @@ export default function AdjustSchedulePage() {
         <div className={cn(
           'flex items-start gap-3 p-4 rounded-2xl border text-sm',
           adjustmentLeft > 0
-            ? 'bg-blue-50 border-blue-100 text-blue-700'
+            ? 'bg-red-50 border-red-100 text-red-700'
             : 'bg-red-50 border-red-100 text-red-600',
         )}>
           <Info className="h-4 w-4 mt-0.5 shrink-0" />
@@ -902,7 +902,7 @@ export default function AdjustSchedulePage() {
         )}
 
         {pendingAdjustments.length > 0 && (
-          <div className="rounded-2xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-700">
+          <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">
             <div className="flex items-start gap-3">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
@@ -922,7 +922,7 @@ export default function AdjustSchedulePage() {
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
               <div className="px-5 py-4 border-b border-gray-50">
                 <h2 className="font-semibold text-gray-800 text-sm flex items-center gap-2">
-                  <Calendar className="h-4 w-4 text-green-600" />
+                  <Calendar className="h-4 w-4 text-red-600" />
                   Chọn buổi muốn điều chỉnh
                 </h2>
                 <p className="text-xs text-gray-400 mt-0.5">
@@ -944,7 +944,7 @@ export default function AdjustSchedulePage() {
                       className={cn(
                         'w-full flex items-center gap-4 px-5 py-3.5 text-left transition-all',
                         isSelected
-                          ? 'bg-green-50 border-l-2 border-green-500'
+                          ? 'bg-red-50 border-l-2 border-red-500'
                           : canAdjustOcc
                           ? 'hover:bg-gray-50 cursor-pointer'
                           : 'opacity-50 cursor-not-allowed',
@@ -953,7 +953,7 @@ export default function AdjustSchedulePage() {
                       {/* Date badge */}
                       <div className={cn(
                         'w-10 h-10 rounded-xl flex flex-col items-center justify-center text-center shrink-0',
-                        isSelected ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-600',
+                        isSelected ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-600',
                       )}>
                         <span className="text-[10px] font-medium">{occ.dayLabel}</span>
                         <span className="text-sm font-bold leading-none">
@@ -981,7 +981,7 @@ export default function AdjustSchedulePage() {
                       {canAdjustOcc && (
                         <ChevronRight className={cn(
                           'h-4 w-4 shrink-0 transition-colors',
-                          isSelected ? 'text-green-500' : 'text-gray-300',
+                          isSelected ? 'text-red-500' : 'text-gray-300',
                         )} />
                       )}
                     </button>
@@ -1006,8 +1006,8 @@ export default function AdjustSchedulePage() {
             ) : (
               <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                 {/* Selected occ header */}
-                <div className="px-5 py-4 bg-green-50 border-b border-green-100">
-                  <p className="text-xs text-green-600 font-medium">Buổi đã chọn</p>
+                <div className="px-5 py-4 bg-red-50 border-b border-red-100">
+                  <p className="text-xs text-red-600 font-medium">Buổi đã chọn</p>
                   <p className="font-bold text-gray-900 mt-0.5">
                     {selectedOcc.dayLabel} · {selectedOcc.date}
                   </p>
@@ -1015,7 +1015,7 @@ export default function AdjustSchedulePage() {
                     {selectedOcc.courtName} · {selectedOcc.timeStart}–{selectedOcc.timeEnd}
                   </p>
                   {selectedOcc.latestAdjustment && (
-                    <div className="mt-3 grid gap-2 rounded-xl border border-blue-100 bg-white/80 p-3 text-xs sm:grid-cols-2">
+                    <div className="mt-3 grid gap-2 rounded-xl border border-red-100 bg-white/80 p-3 text-xs sm:grid-cols-2">
                       <div>
                         <p className="font-semibold uppercase text-gray-400">Lịch gốc</p>
                         <p className="mt-1 font-bold text-gray-800">
@@ -1028,11 +1028,11 @@ export default function AdjustSchedulePage() {
                         </p>
                       </div>
                       <div>
-                        <p className="font-semibold uppercase text-blue-500">Đã đổi sang</p>
-                        <p className="mt-1 font-bold text-blue-700">
+                        <p className="font-semibold uppercase text-red-500">Đã đổi sang</p>
+                        <p className="mt-1 font-bold text-red-700">
                           {selectedOcc.latestAdjustment.newDate || selectedOcc.date}
                         </p>
-                        <p className="text-blue-600">
+                        <p className="text-red-600">
                           {selectedOcc.latestAdjustment.newTimeStart || selectedOcc.timeStart}
                           {' - '}
                           {selectedOcc.latestAdjustment.newTimeEnd || selectedOcc.timeEnd}
@@ -1044,7 +1044,7 @@ export default function AdjustSchedulePage() {
 
                 <div className="p-5 space-y-4">
                   {!selectedOccCanAdjust && (
-                    <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700">
+                    <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
                       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                       <div>
                         <p className="font-semibold">Buổi này đã bị khóa điều chỉnh</p>
@@ -1075,16 +1075,16 @@ export default function AdjustSchedulePage() {
                           icon: <RefreshCw className="h-4 w-4" />,
                           label: 'Đổi ngày/giờ',
                           desc: 'Chuyển sang ngày hoặc giờ khác',
-                          color: 'border-blue-200 text-blue-700',
-                          activeColor: 'border-blue-500 bg-blue-50',
+                          color: 'border-red-200 text-red-700',
+                          activeColor: 'border-red-500 bg-red-50',
                         },
                         {
                           type: 'change_court' as AdjustmentType,
                           icon: <MapPin className="h-4 w-4" />,
                           label: 'Đổi sân',
                           desc: `Đổi sang sân khác (cùng hạng ${schedule.court.type})`,
-                          color: 'border-purple-200 text-purple-700',
-                          activeColor: 'border-purple-500 bg-purple-50',
+                          color: 'border-red-200 text-red-700',
+                          activeColor: 'border-red-500 bg-red-50',
                         },
                       ].map((opt) => (
                         <button
@@ -1182,13 +1182,13 @@ export default function AdjustSchedulePage() {
                                   className={cn(
                                     'relative min-h-[58px] rounded-xl border p-1.5 text-left transition-colors',
                                     isSelectedDate && isOriginalDate
-                                      ? 'border-green-500 bg-blue-50 text-blue-700 ring-2 ring-blue-200'
+                                      ? 'border-red-500 bg-red-50 text-red-700 ring-2 ring-red-200'
                                       : isSelectedDate
-                                      ? 'border-blue-500 bg-blue-50 text-blue-700'
+                                      ? 'border-red-500 bg-red-50 text-red-700'
                                       : isOriginalDate
-                                      ? 'border-green-500 bg-green-50 text-green-700'
+                                      ? 'border-red-500 bg-red-50 text-red-700'
                                       : dayOccurrences.length > 0
-                                      ? 'border-amber-200 bg-amber-50 text-amber-700 hover:border-amber-300'
+                                      ? 'border-red-200 bg-red-50 text-red-700 hover:border-red-300'
                                       : 'border-gray-100 bg-white text-gray-700 hover:border-gray-200 hover:bg-gray-50',
                                     !isCurrentMonth && 'opacity-45',
                                     isPast && 'cursor-not-allowed opacity-35 hover:bg-white',
@@ -1218,13 +1218,13 @@ export default function AdjustSchedulePage() {
 
                           <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-gray-500">
                             <span className="inline-flex items-center gap-1">
-                              <span className="h-2 w-2 rounded-full bg-green-500" /> Lịch gốc
+                              <span className="h-2 w-2 rounded-full bg-red-500" /> Lịch gốc
                             </span>
                             <span className="inline-flex items-center gap-1">
-                              <span className="h-2 w-2 rounded-full bg-blue-500" /> Ngày mới
+                              <span className="h-2 w-2 rounded-full bg-red-500" /> Ngày mới
                             </span>
                             <span className="inline-flex items-center gap-1">
-                              <span className="h-2 w-2 rounded-full bg-amber-400" /> Có lịch cố định
+                              <span className="h-2 w-2 rounded-full bg-red-400" /> Có lịch cố định
                             </span>
                           </div>
                         </div>
@@ -1238,7 +1238,7 @@ export default function AdjustSchedulePage() {
                               value={newDate}
                               min={minRescheduleDate}
                               onChange={(e) => handleNewDateChange(e.target.value)}
-                              className="w-full h-10 px-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500"
+                              className="w-full h-10 px-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500"
                             />
                           </label>
                           {newDate && (
@@ -1274,19 +1274,19 @@ export default function AdjustSchedulePage() {
                             type="time"
                             value={newTimeStart}
                             onChange={(e) => { setNewTimeStart(e.target.value); setSlotAvailable(null); }}
-                            className="flex-1 h-10 px-3 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500"
+                            className="flex-1 h-10 px-3 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500"
                           />
                           <span className="flex items-center text-gray-400 text-xs">đến</span>
                           <input
                             type="time"
                             value={newTimeEnd}
                             onChange={(e) => { setNewTimeEnd(e.target.value); setSlotAvailable(null); }}
-                            className="flex-1 h-10 px-3 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500"
+                            className="flex-1 h-10 px-3 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500"
                           />
                         </div>
                       </div>
                       {checkingSlot && (
-                        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-blue-50 text-blue-700 text-xs font-medium">
+                        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-red-50 text-red-700 text-xs font-medium">
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                           Đang tự kiểm tra lịch trùng...
                         </div>
@@ -1295,7 +1295,7 @@ export default function AdjustSchedulePage() {
                         <div className={cn(
                           'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium',
                           slotAvailable
-                            ? 'bg-green-50 text-green-700'
+                            ? 'bg-red-50 text-red-700'
                             : 'bg-red-50 text-red-600',
                         )}>
                           {slotAvailable
@@ -1319,7 +1319,7 @@ export default function AdjustSchedulePage() {
                           type="time"
                           value={newTimeStart}
                           onChange={(e) => { setNewTimeStart(e.target.value); setSlotAvailable(null); }}
-                          className="flex-1 h-9 px-3 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-green-500/30"
+                          className="flex-1 h-9 px-3 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-red-500/30"
                           placeholder="Giờ bắt đầu"
                         />
                         <span className="flex items-center text-gray-400 text-xs">-</span>
@@ -1327,7 +1327,7 @@ export default function AdjustSchedulePage() {
                           type="time"
                           value={newTimeEnd}
                           onChange={(e) => { setNewTimeEnd(e.target.value); setSlotAvailable(null); }}
-                          className="flex-1 h-9 px-3 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-green-500/30"
+                          className="flex-1 h-9 px-3 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-red-500/30"
                           placeholder="Giờ kết thúc"
                         />
                       </div>
@@ -1356,15 +1356,15 @@ export default function AdjustSchedulePage() {
                                 !court.available
                                   ? 'opacity-40 cursor-not-allowed border-gray-100'
                                   : newCourtId === court.id
-                                  ? 'border-purple-500 bg-purple-50'
-                                  : 'border-gray-200 hover:border-purple-300',
+                                  ? 'border-red-500 bg-red-50'
+                                  : 'border-gray-200 hover:border-red-300',
                               )}
                             >
                               <div className="flex items-center gap-2.5">
                                 <div className={cn(
                                   'w-4 h-4 rounded-full border-2 flex items-center justify-center',
                                   newCourtId === court.id
-                                    ? 'border-purple-600 bg-purple-600'
+                                    ? 'border-red-600 bg-red-600'
                                     : 'border-gray-300',
                                 )}>
                                   {newCourtId === court.id && (
@@ -1378,7 +1378,7 @@ export default function AdjustSchedulePage() {
                               <span className={cn(
                                 'text-xs px-2 py-0.5 rounded-full border',
                                 court.available
-                                  ? 'bg-green-50 text-green-600 border-green-100'
+                                  ? 'bg-red-50 text-red-600 border-red-100'
                                   : 'bg-red-50 text-red-400 border-red-100',
                               )}>
                                 {court.available ? 'Trống' : 'Đã đặt'}
@@ -1389,7 +1389,7 @@ export default function AdjustSchedulePage() {
                       )}
 
                       {newCourtId && checkingSlot && (
-                        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-blue-50 text-blue-700 text-xs font-medium">
+                        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-red-50 text-red-700 text-xs font-medium">
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                           Đang tự kiểm tra sân và giờ...
                         </div>
@@ -1398,7 +1398,7 @@ export default function AdjustSchedulePage() {
                       {slotAvailable !== null && (
                         <div className={cn(
                           'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium',
-                          slotAvailable ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600',
+                          slotAvailable ? 'bg-red-50 text-red-700' : 'bg-red-50 text-red-600',
                         )}>
                           {slotAvailable
                             ? <><CheckCircle2 className="h-3.5 w-3.5" /> Sân và giờ này còn trống!</>
@@ -1420,7 +1420,7 @@ export default function AdjustSchedulePage() {
                         onChange={(e) => setReason(e.target.value)}
                         placeholder="VD: Bận việc đột xuất, gia đình có việc..."
                         rows={2}
-                        className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm resize-none focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500"
+                        className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm resize-none focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500"
                       />
                     </div>
                   )}
@@ -1450,8 +1450,8 @@ export default function AdjustSchedulePage() {
                           : adjustType === 'skip'
                           ? 'bg-gray-600 hover:bg-gray-700 text-white shadow-sm'
                           : adjustType === 'change_court'
-                          ? 'bg-purple-600 hover:bg-purple-700 text-white shadow-sm shadow-purple-600/20'
-                          : 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm shadow-blue-600/20',
+                          ? 'bg-red-600 hover:bg-red-700 text-white shadow-sm shadow-red-600/20'
+                          : 'bg-red-600 hover:bg-red-700 text-white shadow-sm shadow-red-600/20',
                       )}
                     >
                       {submitting ? (

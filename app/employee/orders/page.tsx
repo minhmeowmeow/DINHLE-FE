@@ -58,11 +58,11 @@ interface Order {
 }
 
 const statusConfig: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
-  pending: { label: "Chờ xử lý", color: "bg-amber-100 text-amber-800 border-amber-200", icon: <Clock className="h-3.5 w-3.5" /> },
-  processing: { label: "Đang xử lý", color: "bg-blue-100 text-blue-800 border-blue-200", icon: <Package className="h-3.5 w-3.5" /> },
-  shipping: { label: "Đang giao", color: "bg-purple-100 text-purple-800 border-purple-200", icon: <Truck className="h-3.5 w-3.5" /> },
-  delivered: { label: "Đã giao", color: "bg-green-100 text-green-800 border-green-200", icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
-  refunded: { label: "Đã hoàn tiền", color: "bg-teal-100 text-teal-800 border-teal-200", icon: <RotateCcw className="h-3.5 w-3.5" /> },
+  pending: { label: "Chờ xử lý", color: "bg-red-100 text-red-800 border-red-200", icon: <Clock className="h-3.5 w-3.5" /> },
+  processing: { label: "Đang xử lý", color: "bg-red-100 text-red-800 border-red-200", icon: <Package className="h-3.5 w-3.5" /> },
+  shipping: { label: "Đang giao", color: "bg-red-100 text-red-800 border-red-200", icon: <Truck className="h-3.5 w-3.5" /> },
+  delivered: { label: "Đã giao", color: "bg-red-100 text-red-800 border-red-200", icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
+  refunded: { label: "Đã hoàn tiền", color: "bg-red-100 text-red-800 border-red-200", icon: <RotateCcw className="h-3.5 w-3.5" /> },
   cancelled: { label: "Đã hủy", color: "bg-red-100 text-red-800 border-red-200", icon: <XCircle className="h-3.5 w-3.5" /> },
 }
 
@@ -253,7 +253,7 @@ function OrderDetailDialog({ order, onApprove, onStartDelivery, onDeliver, onRef
           <CardContent>
             <div className="space-y-3 text-sm">
               <div className="flex items-center gap-3">
-                <div className="h-6 w-6 rounded-full bg-green-100 text-green-600 flex items-center justify-center">
+                <div className="h-6 w-6 rounded-full bg-red-100 text-red-600 flex items-center justify-center">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                 </div>
                 <div>
@@ -263,7 +263,7 @@ function OrderDetailDialog({ order, onApprove, onStartDelivery, onDeliver, onRef
               </div>
               {order.processedAt && (
                 <div className="flex items-center gap-3">
-                  <div className="h-6 w-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center">
+                  <div className="h-6 w-6 rounded-full bg-red-100 text-red-600 flex items-center justify-center">
                     <Package className="h-3.5 w-3.5" />
                   </div>
                   <div>
@@ -274,7 +274,7 @@ function OrderDetailDialog({ order, onApprove, onStartDelivery, onDeliver, onRef
               )}
               {order.shippedAt && (
                 <div className="flex items-center gap-3">
-                  <div className="h-6 w-6 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center">
+                  <div className="h-6 w-6 rounded-full bg-red-100 text-red-600 flex items-center justify-center">
                     <Truck className="h-3.5 w-3.5" />
                   </div>
                   <div>
@@ -285,7 +285,7 @@ function OrderDetailDialog({ order, onApprove, onStartDelivery, onDeliver, onRef
               )}
               {order.deliveredAt && (
                 <div className="flex items-center gap-3">
-                  <div className="h-6 w-6 rounded-full bg-green-100 text-green-600 flex items-center justify-center">
+                  <div className="h-6 w-6 rounded-full bg-red-100 text-red-600 flex items-center justify-center">
                     <PackageCheck className="h-3.5 w-3.5" />
                   </div>
                   <div>
@@ -303,17 +303,17 @@ function OrderDetailDialog({ order, onApprove, onStartDelivery, onDeliver, onRef
 
       {/* Warehouse stock overview + selector for pending orders */}
       {(order.status === "pending" || order.status === "confirmed") && order.deliveryMethod !== "pickup" && inventoryData && (
-        <Card className="border-blue-200 bg-blue-50">
+        <Card className="border-red-200 bg-red-50">
           <CardContent className="p-4 space-y-3">
-            <p className="text-sm font-semibold text-blue-800 flex items-center gap-2">
+            <p className="text-sm font-semibold text-red-800 flex items-center gap-2">
               <Warehouse className="h-4 w-4" /> Tồn kho theo từng kho
             </p>
 
             {/* Stock matrix table */}
-            <div className="rounded-lg border border-blue-200 overflow-hidden bg-white">
+            <div className="rounded-lg border border-red-200 overflow-hidden bg-white">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="bg-blue-100/60">
+                  <tr className="bg-red-100/60">
                     <th className="text-left py-2 px-2 font-semibold">Sản phẩm</th>
                     <th className="text-center py-2 px-1 font-semibold">Cần</th>
                     {ALL_WAREHOUSES.map(w => (
@@ -325,7 +325,7 @@ function OrderDetailDialog({ order, onApprove, onStartDelivery, onDeliver, onRef
                 </thead>
                 <tbody>
                   {orderSkus.map(os => (
-                    <tr key={os.sku} className="border-t border-blue-100">
+                    <tr key={os.sku} className="border-t border-red-100">
                       <td className="py-1.5 px-2 max-w-[180px] truncate" title={os.name}>{os.name}</td>
                       <td className="py-1.5 px-1 text-center font-semibold">{os.qtyNeeded}</td>
                       {ALL_WAREHOUSES.map(w => {
@@ -336,8 +336,8 @@ function OrderDetailDialog({ order, onApprove, onStartDelivery, onDeliver, onRef
                           <td key={w} className={cn(
                             "py-1.5 px-1 text-center font-mono font-semibold",
                             avail === 0 ? "text-red-500 bg-red-50" :
-                            !enough ? "text-amber-600 bg-amber-50" :
-                            "text-green-600 bg-green-50"
+                            !enough ? "text-red-600 bg-red-50" :
+                            "text-red-600 bg-red-50"
                           )}>
                             {avail}
                           </td>
@@ -347,14 +347,14 @@ function OrderDetailDialog({ order, onApprove, onStartDelivery, onDeliver, onRef
                   ))}
                 </tbody>
                 <tfoot>
-                  <tr className="border-t-2 border-blue-200 bg-blue-50/50">
+                  <tr className="border-t-2 border-red-200 bg-red-50/50">
                     <td colSpan={2} className="py-1.5 px-2 font-semibold text-xs">Đủ hàng?</td>
                     {ALL_WAREHOUSES.map(w => {
                       const ws = getWarehouseStock(w)
                       return (
                         <td key={w} className="py-1.5 px-1 text-center">
                           {ws.allEnough ? (
-                            <CheckCircle2 className="h-4 w-4 text-green-600 mx-auto" />
+                            <CheckCircle2 className="h-4 w-4 text-red-600 mx-auto" />
                           ) : (
                             <AlertCircle className="h-4 w-4 text-red-400 mx-auto" />
                           )}
@@ -368,7 +368,7 @@ function OrderDetailDialog({ order, onApprove, onStartDelivery, onDeliver, onRef
 
             {/* Warehouse selector */}
             <div className="pt-1">
-              <p className="text-xs text-blue-700 mb-2">Chọn kho xuất hàng:</p>
+              <p className="text-xs text-red-700 mb-2">Chọn kho xuất hàng:</p>
               <Select value={selectedWarehouse} onValueChange={setSelectedWarehouse}>
                 <SelectTrigger>
                   <SelectValue placeholder="Chọn kho xuất" />
@@ -381,7 +381,7 @@ function OrderDetailDialog({ order, onApprove, onStartDelivery, onDeliver, onRef
                         <span className="flex items-center gap-2">
                           {w}
                           {ws.allEnough ? (
-                            <span className="text-[10px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded">Đủ hàng</span>
+                            <span className="text-[10px] bg-red-100 text-red-700 px-1.5 py-0.5 rounded">Đủ hàng</span>
                           ) : (
                             <span className="text-[10px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded">Thiếu hàng</span>
                           )}
@@ -393,7 +393,7 @@ function OrderDetailDialog({ order, onApprove, onStartDelivery, onDeliver, onRef
               </Select>
 
               {selectedWarehouse && !getWarehouseStock(selectedWarehouse).allEnough && (
-                <p className="text-xs text-amber-600 mt-2 flex items-center gap-1">
+                <p className="text-xs text-red-600 mt-2 flex items-center gap-1">
                   <AlertCircle className="h-3.5 w-3.5" />
                   Kho này thiếu hàng cho một số sản phẩm. Vận chuyển sẽ đi từ kho {selectedWarehouse}.
                 </p>
@@ -459,7 +459,7 @@ function OrderDetailDialog({ order, onApprove, onStartDelivery, onDeliver, onRef
             <Button
               onClick={() => onApprove(selectedWarehouse)}
               disabled={!selectedWarehouse && order.deliveryMethod !== "pickup"}
-              className="bg-blue-600 hover:bg-blue-700 text-white gap-1"
+              className="bg-red-600 hover:bg-red-700 text-white gap-1"
             >
               <ArrowUpFromLine className="h-4 w-4" /> Duyệt & Xuất kho
             </Button>
@@ -469,23 +469,23 @@ function OrderDetailDialog({ order, onApprove, onStartDelivery, onDeliver, onRef
           </>
         )}
         {order.status === "processing" && order.deliveryMethod !== "pickup" && (
-          <Button onClick={onStartDelivery} className="bg-purple-600 hover:bg-purple-700 text-white gap-1">
+          <Button onClick={onStartDelivery} className="bg-red-600 hover:bg-red-700 text-white gap-1">
             <Truck className="h-4 w-4" /> Bắt đầu giao hàng
           </Button>
         )}
         {order.status === "processing" && order.deliveryMethod === "pickup" && (
-          <Button onClick={onDeliver} className="bg-green-600 hover:bg-green-700 text-white gap-1">
+          <Button onClick={onDeliver} className="bg-red-600 hover:bg-red-700 text-white gap-1">
             <PackageCheck className="h-4 w-4" /> Xác nhận khách đã nhận
           </Button>
         )}
         {order.status === "shipping" && (
-          <Button onClick={onDeliver} className="bg-green-600 hover:bg-green-700 text-white gap-1">
+          <Button onClick={onDeliver} className="bg-red-600 hover:bg-red-700 text-white gap-1">
             <PackageCheck className="h-4 w-4" /> Xác nhận đã giao
           </Button>
         )}
         {order.status === "delivered" && (
           <Button variant="outline" onClick={() => onRefund?.(order.id)}
-            className="gap-1 text-teal-600 border-teal-300 hover:bg-teal-50">
+            className="gap-1 text-red-600 border-red-300 hover:bg-red-50">
             <RotateCcw className="h-4 w-4" /> Hoàn tiền
           </Button>
         )}
@@ -638,8 +638,8 @@ export default function EmployeeOrdersPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-serif text-2xl font-extrabold text-slate-800">Quản lý đơn hàng</h1>
-          <p className="text-sm text-slate-500 mt-1">Nhận đơn online, duyệt đơn và xuất kho</p>
+          <h1 className="font-serif text-2xl font-extrabold text-zinc-800">Quản lý đơn hàng</h1>
+          <p className="text-sm text-zinc-500 mt-1">Nhận đơn online, duyệt đơn và xuất kho</p>
         </div>
         <Button variant="outline" onClick={loadOrders} className="gap-2">
           <RefreshCw className="h-4 w-4" /> Làm mới
@@ -649,10 +649,10 @@ export default function EmployeeOrdersPage() {
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: "Chờ xử lý", value: stats.pending, color: "text-amber-600 bg-amber-50 border-amber-200", icon: <Clock className="h-5 w-5" /> },
-          { label: "Đang xử lý", value: stats.processing, color: "text-blue-600 bg-blue-50 border-blue-200", icon: <Package className="h-5 w-5" /> },
-          { label: "Đang giao", value: stats.shipping, color: "text-purple-600 bg-purple-50 border-purple-200", icon: <Truck className="h-5 w-5" /> },
-          { label: "Đã giao", value: stats.delivered, color: "text-green-600 bg-green-50 border-green-200", icon: <CheckCircle2 className="h-5 w-5" /> },
+          { label: "Chờ xử lý", value: stats.pending, color: "text-red-600 bg-red-50 border-red-200", icon: <Clock className="h-5 w-5" /> },
+          { label: "Đang xử lý", value: stats.processing, color: "text-red-600 bg-red-50 border-red-200", icon: <Package className="h-5 w-5" /> },
+          { label: "Đang giao", value: stats.shipping, color: "text-red-600 bg-red-50 border-red-200", icon: <Truck className="h-5 w-5" /> },
+          { label: "Đã giao", value: stats.delivered, color: "text-red-600 bg-red-50 border-red-200", icon: <CheckCircle2 className="h-5 w-5" /> },
         ].map(s => (
           <Card key={s.label} className={cn("border", s.color.split(" ").pop())}>
             <CardContent className="p-4 flex items-center gap-3">
@@ -683,16 +683,16 @@ export default function EmployeeOrdersPage() {
       <Tabs defaultValue="pending">
         <TabsList>
           <TabsTrigger value="pending" className="gap-1.5">
-            Chờ xử lý <Badge className="bg-amber-500 text-white h-5 min-w-5 text-[10px] rounded-full flex items-center justify-center px-1">{stats.pending}</Badge>
+            Chờ xử lý <Badge className="bg-red-500 text-white h-5 min-w-5 text-[10px] rounded-full flex items-center justify-center px-1">{stats.pending}</Badge>
           </TabsTrigger>
           <TabsTrigger value="processing" className="gap-1.5">
-            Đang xử lý <Badge className="bg-blue-500 text-white h-5 min-w-5 text-[10px] rounded-full flex items-center justify-center px-1">{stats.processing}</Badge>
+            Đang xử lý <Badge className="bg-red-500 text-white h-5 min-w-5 text-[10px] rounded-full flex items-center justify-center px-1">{stats.processing}</Badge>
           </TabsTrigger>
           <TabsTrigger value="shipping" className="gap-1.5">
-            Đang giao <Badge className="bg-purple-500 text-white h-5 min-w-5 text-[10px] rounded-full flex items-center justify-center px-1">{stats.shipping}</Badge>
+            Đang giao <Badge className="bg-red-500 text-white h-5 min-w-5 text-[10px] rounded-full flex items-center justify-center px-1">{stats.shipping}</Badge>
           </TabsTrigger>
           <TabsTrigger value="completed" className="gap-1.5">
-            Hoàn thành <Badge className="bg-green-500 text-white h-5 min-w-5 text-[10px] rounded-full flex items-center justify-center px-1">{stats.completed}</Badge>
+            Hoàn thành <Badge className="bg-red-500 text-white h-5 min-w-5 text-[10px] rounded-full flex items-center justify-center px-1">{stats.completed}</Badge>
           </TabsTrigger>
         </TabsList>
 
@@ -723,11 +723,11 @@ export default function EmployeeOrdersPage() {
                             <span className="font-mono font-bold text-primary">{order.id}</span>
                             <StatusBadge status={order.status} />
                             {order.deliveryMethod === "pickup" ? (
-                              <Badge variant="outline" className="gap-1 text-xs bg-orange-50 text-orange-700 border-orange-200">
+                              <Badge variant="outline" className="gap-1 text-xs bg-red-50 text-red-700 border-red-200">
                                 <Store className="h-3 w-3" /> Nhận tại CH
                               </Badge>
                             ) : (
-                              <Badge variant="outline" className="gap-1 text-xs bg-indigo-50 text-indigo-700 border-indigo-200">
+                              <Badge variant="outline" className="gap-1 text-xs bg-red-50 text-red-700 border-red-200">
                                 <Truck className="h-3 w-3" /> Giao tận nơi
                               </Badge>
                             )}
@@ -787,7 +787,7 @@ export default function EmployeeOrdersPage() {
                             <Button
                               size="sm"
                               onClick={() => { setSelectedOrder(order); setDialogOpen(true) }}
-                              className="bg-blue-600 hover:bg-blue-700 text-white gap-1"
+                              className="bg-red-600 hover:bg-red-700 text-white gap-1"
                             >
                               <ArrowUpFromLine className="h-4 w-4" /> Duyệt đơn
                             </Button>

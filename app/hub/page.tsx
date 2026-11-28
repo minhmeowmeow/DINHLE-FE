@@ -48,9 +48,9 @@ export default function HubDashboard() {
   }, [inventory])
 
   const stats = [
-    { title: "Tổng SKU Hub", value: hubTotalSKU.toString(), icon: <Package className="h-5 w-5" />, color: "bg-purple-100 text-purple-600" },
-    { title: "Tổng số lượng Hub", value: hubTotalQty.toLocaleString("vi-VN"), icon: <Warehouse className="h-5 w-5" />, color: "bg-blue-100 text-blue-600" },
-    { title: "Chi nhánh sắp hết", value: branchLowStock.length.toString(), icon: <AlertTriangle className="h-5 w-5" />, color: "bg-amber-100 text-amber-600", alert: branchLowStock.length > 0 },
+    { title: "Tổng SKU Hub", value: hubTotalSKU.toString(), icon: <Package className="h-5 w-5" />, color: "bg-red-100 text-red-600" },
+    { title: "Tổng số lượng Hub", value: hubTotalQty.toLocaleString("vi-VN"), icon: <Warehouse className="h-5 w-5" />, color: "bg-red-100 text-red-600" },
+    { title: "Chi nhánh sắp hết", value: branchLowStock.length.toString(), icon: <AlertTriangle className="h-5 w-5" />, color: "bg-red-100 text-red-600", alert: branchLowStock.length > 0 },
     { title: "Chi nhánh hết hàng", value: branchOutOfStock.length.toString(), icon: <XOctagon className="h-5 w-5" />, color: "bg-red-100 text-red-600", alert: branchOutOfStock.length > 0 },
   ]
 
@@ -87,7 +87,7 @@ export default function HubDashboard() {
         <Card>
           <CardHeader>
             <CardTitle className="font-serif text-lg flex items-center gap-2">
-              <Warehouse className="h-5 w-5 text-purple-600" /> Tổng quan các kho chi nhánh
+              <Warehouse className="h-5 w-5 text-red-600" /> Tổng quan các kho chi nhánh
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
@@ -111,7 +111,7 @@ export default function HubDashboard() {
                     <TableCell className="text-center">
                       <div className="flex items-center justify-center gap-1">
                         {wh.lowCount > 0 && (
-                          <Badge className="bg-amber-100 text-amber-700 text-[10px]">
+                          <Badge className="bg-red-100 text-red-700 text-[10px]">
                             <AlertTriangle className="h-3 w-3 mr-0.5" /> {wh.lowCount}
                           </Badge>
                         )}
@@ -121,7 +121,7 @@ export default function HubDashboard() {
                           </Badge>
                         )}
                         {wh.lowCount === 0 && wh.outCount === 0 && (
-                          <Badge className="bg-green-100 text-green-700 text-[10px]">Ổn</Badge>
+                          <Badge className="bg-red-100 text-red-700 text-[10px]">Ổn</Badge>
                         )}
                       </div>
                     </TableCell>
@@ -133,10 +133,10 @@ export default function HubDashboard() {
         </Card>
 
         {/* Items needing restock */}
-        <Card className={branchLowStock.length + branchOutOfStock.length > 0 ? "border-amber-200" : ""}>
+        <Card className={branchLowStock.length + branchOutOfStock.length > 0 ? "border-red-200" : ""}>
           <CardHeader>
             <CardTitle className="font-serif text-lg flex items-center gap-2">
-              <TrendingDown className="h-5 w-5 text-amber-600" /> Chi nhánh cần bổ sung
+              <TrendingDown className="h-5 w-5 text-red-600" /> Chi nhánh cần bổ sung
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
@@ -156,7 +156,7 @@ export default function HubDashboard() {
                   const deficit = Math.max(0, item.reorderPoint * 2 - item.available)
                   return (
                     <TableRow key={`${item.sku}-${item.warehouse}-${idx}`} className={cn(
-                      item.available === 0 ? "bg-red-50/50" : "bg-amber-50/50"
+                      item.available === 0 ? "bg-red-50/50" : "bg-red-50/50"
                     )}>
                       <TableCell className="font-mono text-xs text-primary">{item.sku}</TableCell>
                       <TableCell className="text-sm">{item.name}</TableCell>
@@ -164,7 +164,7 @@ export default function HubDashboard() {
                       <TableCell className="text-center">
                         <Badge className={cn(
                           "text-xs",
-                          item.available === 0 ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"
+                          item.available === 0 ? "bg-red-100 text-red-700" : "bg-red-100 text-red-700"
                         )}>
                           {item.available}
                         </Badge>
@@ -191,10 +191,10 @@ export default function HubDashboard() {
 
       {/* Pending transfers */}
       {pendingTransfers.length > 0 && (
-        <Card className="mt-6 border-purple-200">
+        <Card className="mt-6 border-red-200">
           <CardHeader>
             <CardTitle className="font-serif text-lg flex items-center gap-2">
-              <Scale className="h-5 w-5 text-purple-600" /> Điều chuyển đang xử lý ({pendingTransfers.length})
+              <Scale className="h-5 w-5 text-red-600" /> Điều chuyển đang xử lý ({pendingTransfers.length})
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
@@ -211,7 +211,7 @@ export default function HubDashboard() {
               <TableBody>
                 {pendingTransfers.map(t => (
                   <TableRow key={t.id}>
-                    <TableCell className="font-mono text-xs text-purple-600">{t.reference}</TableCell>
+                    <TableCell className="font-mono text-xs text-red-600">{t.reference}</TableCell>
                     <TableCell className="text-sm">{t.date}</TableCell>
                     <TableCell className="text-sm">
                       <div className="flex items-center gap-1">
@@ -222,7 +222,7 @@ export default function HubDashboard() {
                     <TableCell className="text-center">
                       <Badge className={cn(
                         "text-xs",
-                        t.status === "pending" ? "bg-amber-100 text-amber-700" : "bg-blue-100 text-blue-700"
+                        t.status === "pending" ? "bg-red-100 text-red-700" : "bg-red-100 text-red-700"
                       )}>
                         {t.status === "pending" ? "Chờ xuất" : "Đang vận chuyển"}
                       </Badge>

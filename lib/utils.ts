@@ -27,7 +27,7 @@ export function formatSlotRange(startTime: string): string {
   return `${startTime}–${endH.toString().padStart(2, "0")}:00`
 }
 
-export function getWeekDays(startDate: Date = new Date()): { date: Date; label: string; dayName: string }[] {
+export function getWeekDays(startDate = calendarDateFromKey(getBusinessDate())): { date: Date; label: string; dayName: string }[] {
   const days = []
   const dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']
   for (let i = 0; i < 7; i++) {
@@ -51,64 +51,75 @@ export function formatDateLabel(date: Date): string {
   return `${date.getDate()}/${date.getMonth() + 1}`
 }
 
-const BUSINESS_TIME_ZONE = 'Asia/Ho_Chi_Minh'
+export const BUSINESS_TIME_ZONE = 'Asia/Ho_Chi_Minh'
 
-function getBusinessNowParts(now = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: BUSINESS_TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(now)
+const businessClock = new Intl.DateTimeFormat('en-US', {
+  timeZone: BUSINESS_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
 
+export function getBusinessNowParts(now = new Date()) {
+  const parts = businessClock.formatToParts(now)
   const get = (type: string) => parts.find(part => part.type === type)?.value || '0'
   const hour = Number(get('hour')) % 24
   const minute = Number(get('minute'))
 
   return {
     dateToken: `${get('year')}-${get('month')}-${get('day')}`,
-    year: Number(get('year')),
     minutes: hour * 60 + minute,
   }
 }
 
-function slotDateToken(year: number, month: number, day: number) {
-  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+export function getBusinessDate(now?: Date) {
+  return getBusinessNowParts(now).dateToken
 }
 
-export function isSlotPast(dateLabel: string | Date, time: string): boolean {
+export function calendarDateFromKey(dateKey: string) {
+  return new Date(`${dateKey}T00:00:00`)
+}
+
+export function calendarDateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+export function resolveLegacyBookingDate(label: string, today = getBusinessDate()): string | null {
+  const match = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?:\s*,.*)?$/.exec(label.trim())
+  if (!match) return null
+  const [, day, month, explicitYear] = match
+  const year = Number(today.slice(0, 4))
+  const todayTime = Date.parse(today)
+  const years = explicitYear ? [Number(explicitYear)] : [year, year - 1, year + 1]
+  const candidates = years.map((candidateYear) =>
+    `${candidateYear}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`,
+  ).filter((key) => {
+    const date = new Date(key)
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === key
+  })
+  candidates.sort((a, b) => Math.abs(Date.parse(a) - todayTime) - Math.abs(Date.parse(b) - todayTime))
+  return candidates[0] ?? null
+}
+
+export function isSlotPast(dateLabel: string | Date, time: string, currentTime = new Date()): boolean {
   // Do not disable a slot when data is incomplete.
   if (!dateLabel || !time) return false
 
   const [hour, minute = 0] = time.split(':').map(Number)
   if (Number.isNaN(hour) || Number.isNaN(minute)) return false
 
-  const now = getBusinessNowParts()
+  const now = getBusinessNowParts(currentTime)
   const slotMinutes = hour * 60 + minute
 
-  if (dateLabel instanceof Date) {
-    const token = slotDateToken(
-      dateLabel.getFullYear(),
-      dateLabel.getMonth() + 1,
-      dateLabel.getDate(),
-    )
-    if (token < now.dateToken) return true
-    if (token > now.dateToken) return false
-    return slotMinutes <= now.minutes
-  }
-
-  const parts = dateLabel.split('/')
-  if (parts.length < 2) return false
-
-  const day = Number(parts[0])
-  const month = Number(parts[1])
-  if (isNaN(day) || isNaN(month)) return false
-
-  const year = parts[2] ? Number(parts[2]) : now.year
-  const token = slotDateToken(year, month, day)
+  const token = dateLabel instanceof Date
+    ? calendarDateKey(dateLabel)
+    : /^\d{4}-\d{2}-\d{2}$/.test(dateLabel)
+      ? dateLabel
+      : resolveLegacyBookingDate(dateLabel, now.dateToken)
+  if (!token) return false
   if (token < now.dateToken) return true
   if (token > now.dateToken) return false
   return slotMinutes <= now.minutes

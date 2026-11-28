@@ -336,11 +336,11 @@ export default function CheckinPage() {
         {/* Success result */}
         {status === "success" && result && (
           <div className="space-y-3 transition-all duration-400">
-            <div className="flex items-center gap-3 p-4 rounded-xl bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800">
-              <CheckCircle2 className="h-8 w-8 text-green-600 shrink-0" />
+            <div className="flex items-center gap-3 p-4 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
+              <CheckCircle2 className="h-8 w-8 text-red-600 shrink-0" />
               <div>
-                <p className="font-semibold text-green-800 dark:text-green-300 text-lg">Check-in thành công!</p>
-                <p className="text-sm text-green-700/70 dark:text-green-400/70">Khách đã được xác nhận vào sân</p>
+                <p className="font-semibold text-red-800 dark:text-red-300 text-lg">Check-in thành công!</p>
+                <p className="text-sm text-red-700/70 dark:text-red-400/70">Khách đã được xác nhận vào sân</p>
               </div>
             </div>
 
@@ -351,7 +351,7 @@ export default function CheckinPage() {
                     <p className="font-serif font-bold text-lg">{result.customerName}</p>
                     <p className="text-sm text-muted-foreground">{result.customerPhone}</p>
                   </div>
-                  <Badge className="bg-green-100 text-green-700 border-green-200 dark:bg-green-900/30">
+                  <Badge className="bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30">
                     Đang chơi
                   </Badge>
                 </div>

@@ -243,7 +243,7 @@ function FilterSidebar({
               <RadioGroupItem value={r.toString()} />
               <span className="flex items-center gap-0.5">
                 {Array.from({ length: r }).map((_, i) => (
-                  <Star key={i} className="h-3 w-3 fill-amber-400 text-amber-400" />
+                  <Star key={i} className="h-3 w-3 fill-red-400 text-red-400" />
                 ))}
                 <span className="ml-1">trở lên</span>
               </span>
@@ -339,7 +339,7 @@ function ProductCard({ product, onAddToCart, onViewDetail, wishlist, onToggleWis
               onClick={handleAddToCart}
               className={cn(
                 "flex-1 rounded-none font-semibold gap-1 h-10 transition-all duration-200",
-                added ? "bg-green-600 hover:bg-green-600" : "bg-primary text-primary-foreground hover:bg-primary/90"
+                added ? "bg-red-600 hover:bg-red-600" : "bg-primary text-primary-foreground hover:bg-primary/90"
               )}
             >
               {added ? (
@@ -355,7 +355,7 @@ function ProductCard({ product, onAddToCart, onViewDetail, wishlist, onToggleWis
           <h3 className="text-sm font-semibold text-foreground line-clamp-2 mt-0.5 leading-snug">{product.name}</h3>
           <div className="flex items-center gap-1 mt-1.5">
             {Array.from({ length: 5 }).map((_, i) => (
-              <Star key={i} className={cn("h-3 w-3", i < Math.floor(product.rating) ? "fill-amber-400 text-amber-400" : "text-muted")} />
+              <Star key={i} className={cn("h-3 w-3", i < Math.floor(product.rating) ? "fill-red-400 text-red-400" : "text-muted")} />
             ))}
             <span className="text-xs text-muted-foreground ml-1">({product.reviews})</span>
           </div>
@@ -427,7 +427,7 @@ function ProductDetailDialog({ product, open, onOpenChange, onAddToCart, wishlis
             <div className="flex items-center gap-2 mt-2">
               <div className="flex items-center gap-0.5">
                 {Array.from({ length: 5 }).map((_, i) => (
-                  <Star key={i} className={cn("h-4 w-4", i < Math.floor(product.rating) ? "fill-amber-400 text-amber-400" : "text-muted")} />
+                  <Star key={i} className={cn("h-4 w-4", i < Math.floor(product.rating) ? "fill-red-400 text-red-400" : "text-muted")} />
                 ))}
               </div>
               <span className="text-sm font-medium">{product.rating}</span>
@@ -452,7 +452,7 @@ function ProductDetailDialog({ product, open, onOpenChange, onAddToCart, wishlis
             {/* Stock */}
             <div className="flex items-center gap-2 text-sm">
               {product.inStock ? (
-                <><span className="h-2 w-2 rounded-full bg-green-500" /><span className="text-green-700 font-medium">Còn hàng</span></>
+                <><span className="h-2 w-2 rounded-full bg-red-500" /><span className="text-red-700 font-medium">Còn hàng</span></>
               ) : (
                 <><span className="h-2 w-2 rounded-full bg-red-500" /><span className="text-red-700 font-medium">Hết hàng</span></>
               )}
@@ -714,7 +714,7 @@ export default function ShopPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50/50">
+    <div className="min-h-screen flex flex-col bg-background">
       <Navbar />
       <main className="flex-1">
         <div className="mx-auto max-w-7xl px-4 py-8">
@@ -794,7 +794,7 @@ export default function ShopPage() {
           <div className="flex gap-8">
             {/* Filter overlay for mobile */}
             {filterOpen && (
-              <div className="fixed inset-0 bg-black/30 z-40 lg:hidden" onClick={() => setFilterOpen(false)} />
+              <div className="fixed inset-0 modal-backdrop z-40 lg:hidden" onClick={() => setFilterOpen(false)} />
             )}
 
             <FilterSidebar

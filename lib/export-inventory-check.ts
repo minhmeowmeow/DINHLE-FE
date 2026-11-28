@@ -44,7 +44,7 @@ export function exportInventoryCheckSheet(options: ExportOptions) {
 
   // ─── Build header rows ───
   const headerRows: (string | number | null)[][] = [
-    ["BADMINTONHUB — PHIẾU KIỂM TRA TỒN KHO"],
+    ["ĐĨNH LÊ BADMINTON — PHIẾU KIỂM TRA TỒN KHO"],
     [],
     [
       "Ngày kiểm kê:",

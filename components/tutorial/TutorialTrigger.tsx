@@ -13,7 +13,7 @@ export function TutorialTrigger() {
       <button
         type="button"
         onClick={restartTutorial}
-        className="fixed bottom-5 right-24 z-[70] flex h-12 w-12 items-center justify-center rounded-full border border-green-200 bg-white text-green-700 shadow-xl shadow-green-900/10 transition-all hover:-translate-y-0.5 hover:border-green-400 hover:bg-green-50"
+        className="fixed bottom-5 right-24 z-[70] flex h-12 w-12 items-center justify-center rounded-full border border-red-200 bg-white text-red-700 shadow-xl shadow-red-900/10 transition-all hover:-translate-y-0.5 hover:border-red-400 hover:bg-red-50"
         aria-label="Xem hướng dẫn"
         title="Xem hướng dẫn"
       >
@@ -21,11 +21,11 @@ export function TutorialTrigger() {
       </button>
 
       {isPromptOpen && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/45 px-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[90] flex items-center justify-center modal-backdrop px-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-white/60 bg-white/95 p-5 shadow-2xl">
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wide text-green-600">
+                <p className="text-xs font-bold uppercase tracking-wide text-red-600">
                   Hướng dẫn nhanh
                 </p>
                 <h2 className="mt-1 text-xl font-bold text-gray-950">
@@ -58,7 +58,7 @@ export function TutorialTrigger() {
               <Button
                 type="button"
                 onClick={startTutorial}
-                className="gap-2 rounded-xl bg-green-600 text-white hover:bg-green-700"
+                className="gap-2 rounded-xl bg-red-600 text-white hover:bg-red-700"
               >
                 <PlayCircle className="h-4 w-4" />
                 Xem hướng dẫn

@@ -1,7 +1,10 @@
+import { displayBranchName } from "@/lib/brand"
 // ═══════════════════════════════════════════════════════════════
-// BadmintonHub — API Service Layer
+// ĐĨNH LÊ BADMINTON — API Service Layer
 // Kết nối frontend Next.js với backend NestJS
 // ═══════════════════════════════════════════════════════════════
+
+import { canLoginToPortal, type LoginPortal } from "@/lib/login-portals";
 
 const CONFIGURED_API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
@@ -54,7 +57,7 @@ export function getToken(): string | null {
 export async function apiFetch<T = any>(
   endpoint: string,
   options: RequestInit = {},
-): Promise<{ success: boolean; data?: T; message?: string; pagination?: any; status?: number }> {
+): Promise<{ success: boolean; data?: T; message?: string; pagination?: any; status?: number; errors?: unknown }> {
   const token = getToken();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -85,7 +88,7 @@ export async function apiFetch<T = any>(
       json.success === true &&
       "data" in json
     ) {
-      return { success: true, data: json.data, pagination: json.pagination };
+      return { success: true, data: json.data, pagination: json.pagination, message: json.message, errors: json.errors };
     }
     return { success: true, data: json };
   } catch (err: any) {
@@ -127,6 +130,8 @@ export const aiApi = {
 
 export interface ApiBranch {
   id: number;
+  code?: string | null;
+  courtCount?: number;
   name: string;
   address: string;
   lat: number;
@@ -134,6 +139,9 @@ export interface ApiBranch {
   phone: string | null;
   email: string | null;
 }
+
+export type CourtSlotStatus = "available" | "booked" | "hold" | "past" | "training";
+export type CourtTrainingSlots = Record<number, Record<string, string[]>>;
 
 export interface ApiCourt {
   id: number;
@@ -185,7 +193,7 @@ export interface ApiUser {
   address: string | null;
   gender: string | null;
   dateOfBirth: string | null;
-  role: "user" | "admin" | "employee" | "guest";
+  role: "user" | "admin" | "employee" | "guest" | "coach" | "student";
   warehouseId: number | null;
   branchId: number;
   createdAt: string;
@@ -272,7 +280,7 @@ function transformCourt(raw: any): ApiCourt {
 
     branchId: Number(raw.branch_id ?? raw.branchId ?? raw.branch?.id ?? 0),
 
-    branch: raw.branch_name ?? raw.branch?.name ?? raw.branchName ?? "",
+    branch: displayBranchName(raw.branch_name ?? raw.branch?.name ?? raw.branchName ?? ""),
     address: raw.branch_address ?? raw.branch?.address ?? raw.address ?? "",
     lat: parseFloat(String(raw.branch_lat ?? raw.branch?.lat ?? raw.lat ?? 0)),
     lng: parseFloat(String(raw.branch_lng ?? raw.branch?.lng ?? raw.lng ?? 0)),
@@ -364,7 +372,7 @@ function transformUser(raw: any): ApiUser {
     role: raw.role || "user",
     warehouseId: raw.warehouseId ?? raw.warehouse_id ?? null,
     branchId:
-      raw.branchId ?? raw.branch_id ?? raw.warehouseId ?? raw.warehouse_id ?? 0,
+      raw.branchId ?? raw.branch_id ?? 0,
     createdAt: (raw.createdAt || raw.created_at)?.split("T")[0] || "",
   };
 }
@@ -375,12 +383,12 @@ function transformBooking(raw: any): ApiBooking {
     id: raw.id,
     courtId: raw.courtId ?? raw.court_id ?? 0,
     courtName: raw.courtName || raw.court_name || raw.court?.name || "",
-    branchName:
+    branchName: displayBranchName(
       raw.branchName ||
       raw.branch_name ||
       raw.court?.branch?.name ||
       raw.branch?.name ||
-      "",
+      ""),
     userId: raw.userId ?? raw.user_id ?? null,
     customerName: raw.customerName || raw.customer_name || "",
     customerPhone: raw.customerPhone || raw.customer_phone || "",
@@ -495,18 +503,21 @@ function transformOrder(raw: any): ApiOrder {
 // ═══════════════════════════════════════════════════════════════
 
 export const authApi = {
-  // NestJS: POST /auth/login — body { username, password }
+  // NestJS: POST /auth/login — body { username, password, portal }
   // Response (sau khi unwrap TransformInterceptor): { token, user (snake_case) }
-  login: async (username: string, password: string) => {
+  login: async (username: string, password: string, portal: LoginPortal) => {
     const res = await apiFetch<{
       token: string;
       accessToken?: string;
       user: any;
     }>("/auth/login", {
       method: "POST",
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password, portal }),
     });
     if (res.success && res.data) {
+      if (!canLoginToPortal(res.data.user.role, portal)) {
+        return { success: false, error: "Tài khoản không thuộc khu vực đăng nhập này. Vui lòng chọn đúng khu vực." };
+      }
       const jwt = res.data.token || res.data.accessToken || "";
       if (jwt) setToken(jwt);
       return { success: true, user: transformUser(res.data.user), token: jwt };
@@ -636,21 +647,36 @@ export const authApi = {
 // BRANCHES API
 // ═══════════════════════════════════════════════════════════════
 
+function transformBranch(raw: any): ApiBranch {
+  return {
+    id: raw.id,
+    code: raw.code ?? null,
+    courtCount: raw._count?.courts ?? 0,
+    name: displayBranchName(raw.name),
+    address: raw.address,
+    lat: parseFloat(raw.lat),
+    lng: parseFloat(raw.lng),
+    phone: raw.phone,
+    email: raw.email,
+  };
+}
+
 export const branchApi = {
-  getAll: async (): Promise<ApiBranch[]> => {
-    const res = await apiFetch<any[]>("/branches");
-    if (res.success && res.data) {
-      return res.data.map((b: any) => ({
-        id: b.id,
-        name: b.name,
-        address: b.address,
-        lat: parseFloat(b.lat),
-        lng: parseFloat(b.lng),
-        phone: b.phone,
-        email: b.email,
-      }));
+  getAll: async (pickup = false): Promise<ApiBranch[]> => {
+    const res = await apiFetch<any[]>(pickup ? "/branches/pickup" : "/branches");
+    return res.success && res.data ? res.data.map(transformBranch) : [];
+  },
+  getWithCourts: async (id: number) => {
+    const res = await apiFetch<any>(`/branches/${id}`);
+    if (!res.success || !res.data) {
+      return { branch: null, courts: [], status: res.status };
     }
-    return [];
+    if (!res.data.isActive) return { branch: null, courts: [], status: 404 };
+    const branch = transformBranch(res.data);
+    const courts: ApiCourt[] = (res.data.courts ?? []).map((court: any) =>
+      transformCourt({ ...court, branch }),
+    );
+    return { branch, courts, status: 200 };
   },
 };
 
@@ -685,7 +711,9 @@ export const courtApi = {
   },
 
   getSlots: async (courtId: number, date: string) => {
-    const res = await apiFetch<any[]>(`/courts/${courtId}/slots?date=${date}`);
+    const res = await apiFetch<{ time: string; available: boolean; status: CourtSlotStatus; price: number }[]>(
+      `/courts/${courtId}/slots?date=${date}`,
+    );
     if (res.success && res.data) return res.data;
     throw new Error(res.message || "Không thể tải lịch trống");
   },
@@ -876,6 +904,12 @@ export const productApi = {
 // ═══════════════════════════════════════════════════════════════
 
 export const bookingApi = {
+  getTrainingSlots: async (branchId: string, date: string) => {
+    const params = new URLSearchParams({ branchId, date });
+    const res = await apiFetch<CourtTrainingSlots>(`/bookings/training-slots?${params}`);
+    return res.success ? res.data ?? null : null;
+  },
+
   // GET /api/bookings (Admin/Employee)
   getAll: async (filters?: {
     status?: string;
@@ -1079,7 +1113,7 @@ export const bookingApi = {
     note?: string;
     user_id?: string;
   }) => {
-    const res = await apiFetch<any>("/bookings/recurring", {
+    const res = await apiFetch<ApiBooking[]>("/bookings/recurring", {
       method: "POST",
       body: JSON.stringify(data),
     });
@@ -1087,7 +1121,7 @@ export const bookingApi = {
       success: res.success,
       message: res.message,
       data: res.data,
-      errors: (res as any).errors,
+      errors: Array.isArray(res.errors) ? (res.errors as { date: string; error: string }[]) : [],
     };
   },
 
@@ -1893,6 +1927,7 @@ export const userApi = {
     gender?: string;
     date_of_birth?: string;
     warehouse_id?: number;
+    branch_id?: number;
   }) => {
     const res = await apiFetch<any>("/users", {
       method: "POST",
@@ -1940,6 +1975,7 @@ export const paymentApi = {
     const res = await apiFetch<{
       paymentId: string;
       method: string;
+      sepayEnv?: string;
       payUrl?: string;
       qrImageUrl?: string;
       bankCode?: string;
@@ -1956,6 +1992,7 @@ export const paymentApi = {
       return {
         success: true,
         paymentId: res.data.paymentId,
+        sepayEnv: res.data.sepayEnv,
         payUrl: res.data.payUrl || null,
         method: res.data.method,
         qrImageUrl: res.data.qrImageUrl,
@@ -1996,5 +2033,9 @@ export const paymentApi = {
     return res.success && res.data
       ? res.data
       : { success: false, message: res.message || "Không thể xác minh VNPay" };
+  },
+
+  simulateSepay: async (invoiceId: string) => {
+    return apiFetch(`/payment/sepay/simulate/${invoiceId}`, { method: "POST" });
   },
 };
