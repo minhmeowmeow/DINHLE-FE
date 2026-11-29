@@ -5,6 +5,34 @@ export type PackageAudience = "kid" | "adult"
 export type TrainingGroupType = "family" | "friends"
 export type TrainingCategory = "kid" | "adult" | "private" | "group"
 
+export interface TrainingScheduleEntry {
+  date: string
+  timeStart: string
+  timeEnd: string
+  kind: "training" | "fixed" | "booking" | "hold"
+  resource: "court" | "coach" | "both"
+  label: string
+}
+
+export interface TrainingSchedulePreview {
+  entries: TrainingScheduleEntry[]
+  conflicts: TrainingScheduleEntry[]
+  conflictCount: number
+}
+
+export interface TrainingScheduleRequest {
+  branchId: number
+  courtId: number
+  coachId?: string
+  classId?: number
+  trialLessonId?: number
+  date?: string
+  weekdays: number[]
+  timeStart: string
+  timeEnd: string
+  weekStart: string
+}
+
 export const TRAINING_CATEGORY_LABELS: Record<TrainingCategory, string> = {
   kid: "Lớp Nhí",
   adult: "Lớp Lớn",
@@ -623,6 +651,13 @@ export function countCalendarSessionsInMonth(
 }
 
 export const trainingApi = {
+  previewClassSchedule: (request: TrainingScheduleRequest, signal?: AbortSignal) =>
+    apiFetch<TrainingSchedulePreview>("/training/classes/schedule-preview", {
+      method: "POST",
+      body: JSON.stringify(request),
+      signal,
+    }),
+
   deletePackage: (id: number) => apiFetch(`/training/packages/${id}`, { method: "DELETE" }),
   getPackages: async (includeInactive = false): Promise<TrainingPackageItem[]> => {
     const res = await apiFetch<TrainingPackageItem[]>(

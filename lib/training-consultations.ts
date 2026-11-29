@@ -53,6 +53,9 @@ export interface PublicTrialLesson {
 }
 
 export interface ManagedTrialLesson extends Omit<PublicTrialLesson, "package"> {
+  courtId: number | null
+  coachId: string | null
+  court?: { branchId: number } | null
   isPublished: boolean
   package: { id?: number; name: string; isActive?: boolean; deletedAt?: string | null }
   _count: { consultations: number }
@@ -65,6 +68,8 @@ export interface TrialLessonInput {
   startsAt: string
   endsAt: string
   location: string
+  courtId?: number
+  coachId?: string | null
   coachName?: string
   capacity: number
   fee: number

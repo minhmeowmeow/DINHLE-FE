@@ -1,7 +1,7 @@
 "use client"
 import { displayBranchName } from "@/lib/brand"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import {
   CalendarCheck,
@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { ClassScheduleTimeline, trainingWeekStart, useTrainingSchedulePreview } from "@/components/training/class-schedule-timeline"
 import { useBusinessDate, useLiveRefresh } from "@/hooks/use-live-refresh"
 import { getBusinessDate } from "@/lib/utils"
 import { ApiBranch, ApiCourt, branchApi, courtApi } from "@/lib/api"
@@ -33,6 +34,7 @@ import {
   TrainingClassItem,
   TrainingGroupType,
   TrainingMode,
+  TrainingScheduleRequest,
   WEEKDAY_LABELS,
   WEEKDAY_SHORT_LABELS,
 } from "@/lib/training-api"
@@ -67,6 +69,25 @@ export default function AdminTrainingClassesPage() {
   const [capacity, setCapacity] = useState(14)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
+  const [weekStart, setWeekStart] = useState("")
+  const today = useBusinessDate()
+  const currentWeekStart = trainingWeekStart(today)
+  const visibleWeek = weekStart >= currentWeekStart ? weekStart : currentWeekStart
+  const validHours = Boolean(timeStart && timeEnd && timeStart < timeEnd)
+  const scheduleRequest = useMemo<TrainingScheduleRequest | null>(() => {
+    if (!modalOpen || !branchId || !courtId || !validHours) return null
+    return {
+      branchId, courtId: Number(courtId), coachId: coachId || undefined, classId: editing?.id,
+      weekdays, timeStart, timeEnd, weekStart: visibleWeek,
+    }
+  }, [modalOpen, branchId, courtId, coachId, editing?.id, weekdays, timeStart, timeEnd, validHours, visibleWeek])
+  const schedule = useTrainingSchedulePreview(scheduleRequest)
+  const enforceConflicts = !editing || (editing.isActive && (
+    Number(courtId) !== editing.courtId || coachId !== editing.coachId || timeStart !== editing.timeStart ||
+    timeEnd !== editing.timeEnd || weekdays.length !== editing.weekdays.length ||
+    weekdays.some((day) => !editing.weekdays.includes(day))
+  ))
+  const scheduleBlocked = enforceConflicts && (schedule.loading || Boolean(schedule.data?.conflictCount))
 
   // Enrollment & schedule modal
   const [enrollClass, setEnrollClass] = useState<TrainingClassItem | null>(null)
@@ -135,6 +156,8 @@ export default function AdminTrainingClassesPage() {
     setTimeEnd("19:00")
     setCapacity(14)
     setError("")
+    setWeekStart(currentWeekStart)
+    schedule.refresh()
     setModalOpen(true)
   }
 
@@ -155,10 +178,13 @@ export default function AdminTrainingClassesPage() {
     setTimeEnd(cls.timeEnd)
     setCapacity(cls.capacity)
     setError("")
+    setWeekStart(currentWeekStart)
+    schedule.refresh()
     setModalOpen(true)
   }
 
   const toggleDay = (d: number) => {
+    setError("")
     setWeekdays((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]))
   }
 
@@ -168,6 +194,11 @@ export default function AdminTrainingClassesPage() {
       setError("Vui lòng điền tên lớp, HLV, cơ sở, sân tập và ít nhất một ngày học")
       return
     }
+    if (!validHours) {
+      setError("Giờ kết thúc phải sau giờ bắt đầu.")
+      return
+    }
+    if (saving || scheduleBlocked) return
     setSaving(true)
     setError("")
     const payload = {
@@ -196,6 +227,7 @@ export default function AdminTrainingClassesPage() {
     setSaving(false)
     if (!res.success) {
       setError(res.message || "Không thể lưu lớp học")
+      if (res.status === 409) schedule.refresh()
       return
     }
     setModalOpen(false)
@@ -298,7 +330,7 @@ export default function AdminTrainingClassesPage() {
   }
 
   const branchCourts = courts.filter((c) => c.branchId === Number(branchId))
-  const currentMonth = useBusinessDate().slice(0, 7)
+  const currentMonth = today.slice(0, 7)
   const previewMonthlyCalc =
     enrollClass && enrollClass.classType === "monthly"
       ? countCalendarSessionsInMonth(currentMonth, enrollWeekdays, enrollStartDate)
@@ -487,8 +519,8 @@ export default function AdminTrainingClassesPage() {
 
       {/* Modal Tạo / Sửa lớp */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center training-modal-backdrop p-4">
-          <div className="w-full max-w-xl max-h-[90svh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center training-modal-backdrop p-3 sm:p-4">
+          <div className="w-full max-w-4xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 sm:p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold text-zinc-900">
                 {editing ? `Cập nhật lớp: ${editing.name}` : "Tạo lớp học mới"}
@@ -497,12 +529,6 @@ export default function AdminTrainingClassesPage() {
                 <X className="h-5 w-5" />
               </button>
             </div>
-
-            {error && (
-              <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 font-semibold">
-                {error}
-              </div>
-            )}
 
             <form onSubmit={handleSaveClass} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
@@ -627,7 +653,7 @@ export default function AdminTrainingClassesPage() {
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">Huấn luyện viên *</label>
                   <select
                     value={coachId}
-                    onChange={(e) => setCoachId(e.target.value)}
+                    onChange={(e) => { setCoachId(e.target.value); setError("") }}
                     className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm"
                   >
                     {coaches.map((c) => (
@@ -644,6 +670,7 @@ export default function AdminTrainingClassesPage() {
                     onChange={(e) => {
                       setBranchId(Number(e.target.value))
                       setCourtId("")
+                      setError("")
                     }}
                     className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm"
                   >
@@ -663,7 +690,7 @@ export default function AdminTrainingClassesPage() {
                   <select
                     required
                     value={courtId}
-                    onChange={(e) => setCourtId(e.target.value)}
+                    onChange={(e) => { setCourtId(e.target.value); setError("") }}
                     className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm"
                   >
                     <option value="">Chọn sân</option>
@@ -678,8 +705,9 @@ export default function AdminTrainingClassesPage() {
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">Giờ bắt đầu *</label>
                   <input
                     type="time"
+                    required
                     value={timeStart}
-                    onChange={(e) => setTimeStart(e.target.value)}
+                    onChange={(e) => { setTimeStart(e.target.value); setError("") }}
                     className="w-full rounded-xl border border-border px-3 py-2 text-sm"
                   />
                 </div>
@@ -687,8 +715,9 @@ export default function AdminTrainingClassesPage() {
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">Giờ kết thúc *</label>
                   <input
                     type="time"
+                    required
                     value={timeEnd}
-                    onChange={(e) => setTimeEnd(e.target.value)}
+                    onChange={(e) => { setTimeEnd(e.target.value); setError("") }}
                     className="w-full rounded-xl border border-border px-3 py-2 text-sm"
                   />
                 </div>
@@ -738,11 +767,26 @@ export default function AdminTrainingClassesPage() {
                 </div>
               </div>
 
+              {courtId && validHours ? (
+                <ClassScheduleTimeline
+                  weekStart={visibleWeek} currentWeekStart={currentWeekStart} today={today}
+                  timeStart={timeStart} timeEnd={timeEnd} weekdays={weekdays}
+                  preview={schedule.data} loading={schedule.loading} error={schedule.error}
+                  onWeekChange={setWeekStart} onRetry={schedule.refresh}
+                  enforceConflicts={enforceConflicts}
+                />
+              ) : (
+                <p className="rounded-xl border border-border bg-zinc-50 p-3 text-sm text-zinc-600">
+                  {courtId ? "Giờ kết thúc phải sau giờ bắt đầu." : "Chọn sân tập để xem thời khóa biểu."}
+                </p>
+              )}
+
+              {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">{error}</p>}
               <div className="flex justify-end gap-2 pt-3 border-t border-border">
                 <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
                   Hủy
                 </Button>
-                <Button type="submit" disabled={saving} className="bg-red-600 hover:bg-red-700 text-white">
+                <Button type="submit" disabled={saving || scheduleBlocked || !validHours} className="bg-red-600 hover:bg-red-700 text-white">
                   {saving ? "Đang lưu..." : editing ? "Lưu cập nhật" : "Tạo lớp học"}
                 </Button>
               </div>
