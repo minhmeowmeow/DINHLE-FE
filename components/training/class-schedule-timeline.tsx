@@ -59,7 +59,8 @@ export function useTrainingSchedulePreview(request: TrainingScheduleRequest | nu
     const timeout = window.setTimeout(async () => {
       const response = await trainingApi.previewClassSchedule(request, controller.signal)
       if (controller.signal.aborted) return
-      setResult({ key, data: response.data, error: response.success ? undefined : response.message || "Không thể tải thời khóa biểu." })
+      const message = response.status === 400 && response.message
+      setResult({ key, data: response.data, error: response.success ? undefined : message || "Không tải được thời khóa biểu. Thử lại để kiểm tra giờ trống." })
     }, 250)
     return () => {
       window.clearTimeout(timeout)
@@ -102,6 +103,7 @@ export function ClassScheduleTimeline({
     return { ...day, key, entries, proposed: proposed[0] }
   })
   const focusedDay = days.find((day) => day.key === focusedDate) ?? days.find((day) => day.proposed) ?? days[0]
+  const visibleEntries = loading || error ? focusedDay.entries.filter((entry) => entry.kind === "proposed") : focusedDay.entries
   const entries = days.flatMap((day) => day.entries)
   const start = Math.floor(Math.min(6 * 60, ...entries.map((entry) => minutes(entry.timeStart))) / 60) * 60
   const end = Math.ceil(Math.max(22 * 60, ...entries.map((entry) => minutes(entry.timeEnd))) / 60) * 60
@@ -170,9 +172,11 @@ export function ClassScheduleTimeline({
                     const overlaps = day.proposed && entry.kind !== "proposed" && entry.timeStart < day.proposed.timeEnd && day.proposed.timeStart < entry.timeEnd
                     return (
                       <span key={index} title={`${entry.timeStart}–${entry.timeEnd} · ${entryLabel(entry)}`}
-                        className={cn("absolute min-w-[2px] truncate rounded border px-0.5 text-[10px] leading-4", styles[entry.kind].className, overlaps && "border-red-600 bg-red-50 text-red-950")}
+                        className={cn("@container absolute min-w-[2px] overflow-hidden rounded border text-center text-[10px] leading-4 tabular-nums", styles[entry.kind].className, overlaps && "border-red-600 bg-red-50 text-red-950")}
                         style={{ left: position(minutes(entry.timeStart)), right: `${100 - ((minutes(entry.timeEnd) - start) / (end - start)) * 100}%`, top: lane * 20 + 4 }}>
-                        {entry.label}
+                        <span className="invisible whitespace-nowrap @min-[28px]:visible">
+                          {entry.timeStart}<span className="hidden @min-[60px]:inline">–{entry.timeEnd}</span>
+                        </span>
                       </span>
                     )
                   })}
@@ -186,21 +190,24 @@ export function ClassScheduleTimeline({
 
       <div className="space-y-1.5 text-xs">
         <p className="font-semibold text-zinc-700">{focusedDay.dayName} · {dateLabel(focusedDay.key)}</p>
-        <div aria-live="polite">
-          {loading ? <p className="text-zinc-600">Đang kiểm tra lịch…</p> : error ? (
+        <div aria-live="polite" className="space-y-1.5">
+          {loading && <p className="text-zinc-600">Đang kiểm tra lịch…</p>}
+          {error && (
             <div className="flex flex-wrap items-center gap-2 text-red-800">
               <p>{error}</p>
               <Button type="button" size="sm" variant="outline" onClick={onRetry}>Thử lại</Button>
             </div>
-          ) : focusedDay.entries.length ? (
+          )}
+          {visibleEntries.length > 0 && (
             <ul className="flex flex-wrap gap-1.5">
-              {focusedDay.entries.map((entry, index) => (
+              {visibleEntries.map((entry, index) => (
                 <li key={index} className={cn("rounded-md border px-2 py-1", styles[entry.kind].className)}>
                   <span className="font-semibold tabular-nums">{entry.timeStart}–{entry.timeEnd}</span> · {entryLabel(entry)}
                 </li>
               ))}
             </ul>
-          ) : (
+          )}
+          {!loading && !error && visibleEntries.length === 0 && (
             <p className="text-zinc-600">{focusedDay.key < today ? "Ngày đã qua." : "Chưa có lịch trong ngày."}</p>
           )}
         </div>

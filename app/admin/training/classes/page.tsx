@@ -87,7 +87,7 @@ export default function AdminTrainingClassesPage() {
     timeEnd !== editing.timeEnd || weekdays.length !== editing.weekdays.length ||
     weekdays.some((day) => !editing.weekdays.includes(day))
   ))
-  const scheduleBlocked = enforceConflicts && (schedule.loading || Boolean(schedule.data?.conflictCount))
+  const scheduleBlocked = enforceConflicts && (schedule.loading || Boolean(schedule.error || schedule.data?.conflictCount))
 
   // Enrollment & schedule modal
   const [enrollClass, setEnrollClass] = useState<TrainingClassItem | null>(null)

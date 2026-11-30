@@ -310,7 +310,7 @@ function TrialForm({
     startsAt !== toVietnamLocalInput(item.startsAt) || endsAt !== toVietnamLocalInput(item.endsAt) ||
     (published && !item.isPublished)
   const enforceConflicts = published && needsCourt
-  const scheduleBlocked = enforceConflicts && (schedule.loading || Boolean(schedule.data?.conflictCount))
+  const scheduleBlocked = enforceConflicts && (schedule.loading || Boolean(schedule.error || schedule.data?.conflictCount))
 
   useEffect(() => {
     let active = true
