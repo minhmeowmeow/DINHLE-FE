@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import {
   CheckCircle2,
   FileSpreadsheet,
@@ -8,6 +8,7 @@ import {
   QrCode,
   RefreshCw,
   RotateCcw,
+  Search,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { SepayTuitionModal } from "@/components/training/sepay-tuition-modal"
@@ -22,7 +23,7 @@ import {
 import { useBusinessDate, useLiveRefresh } from "@/hooks/use-live-refresh"
 
 export default function AdminTrainingBillingPage() {
-  const [chosenMonth, setMonth] = useState<string | null>(null)
+  const [chosenMonth, setMonth] = useState<string>("2026-11")
   const today = useBusinessDate()
   const month = chosenMonth || today.slice(0, 7)
   const [data, setData] = useState<BillingPreviewResponse | null>(null)
@@ -30,7 +31,30 @@ export default function AdminTrainingBillingPage() {
   const [generating, setGenerating] = useState(false)
   const [applyReserved, setApplyReserved] = useState(true)
   const [sepayTarget, setSepayTarget] = useState<TuitionStatementItem | null>(null)
+  const [filterPaidStatus, setFilterPaidStatus] = useState<"all" | "paid" | "unpaid">("all")
+  const [filterGroup, setFilterGroup] = useState<"all" | "nhi" | "lon" | "rieng">("all")
+  const [searchQuery, setSearchQuery] = useState("")
   const requestSeq = useRef(0)
+
+  const filteredItems = useMemo(() => {
+    if (!data) return []
+    const q = searchQuery.trim().toLowerCase()
+    return data.items.filter((row) => {
+      if (filterPaidStatus === "paid" && row.statement?.status !== "paid") return false
+      if (filterPaidStatus === "unpaid" && (!row.statement || row.statement.status === "paid")) {
+        return false
+      }
+      if (filterGroup === "nhi" && !row.studentCode.includes("-NHI-")) return false
+      if (filterGroup === "lon" && !row.studentCode.includes("-LON-")) return false
+      if (filterGroup === "rieng" && !row.studentCode.includes("-RIENG-")) return false
+      if (q) {
+        const hit =
+          row.fullName.toLowerCase().includes(q) || row.studentCode.toLowerCase().includes(q)
+        if (!hit) return false
+      }
+      return true
+    })
+  }, [data, filterPaidStatus, filterGroup, searchQuery])
 
   const load = async (background = false) => {
     const requestId = ++requestSeq.current
@@ -75,15 +99,30 @@ export default function AdminTrainingBillingPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-white px-3 py-2 text-xs font-medium cursor-pointer">
-            <input
-              type="checkbox"
-              checked={applyReserved}
-              onChange={(e) => setApplyReserved(e.target.checked)}
-              className="accent-red-600"
-            />
-            Tự cấn trừ buổi bảo lưu
-          </label>
+          <div className="inline-flex rounded-xl border border-border bg-white p-1">
+            <button
+              type="button"
+              onClick={() => setMonth("2026-10")}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                month === "2026-10"
+                  ? "bg-red-600 text-white"
+                  : "text-zinc-600 hover:bg-muted"
+              }`}
+            >
+              Tháng 10 / 2026
+            </button>
+            <button
+              type="button"
+              onClick={() => setMonth("2026-11")}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                month === "2026-11"
+                  ? "bg-red-600 text-white"
+                  : "text-zinc-600 hover:bg-muted"
+              }`}
+            >
+              Tháng 11 / 2026
+            </button>
+          </div>
           <input
             type="month"
             value={month}
@@ -93,14 +132,27 @@ export default function AdminTrainingBillingPage() {
           <Button variant="outline" onClick={() => load()}>
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           </Button>
-          <Button
-            onClick={handleGenerateAll}
-            disabled={generating}
-            className="bg-red-600 hover:bg-red-700 text-white"
-          >
-            <FileSpreadsheet className="h-4 w-4 mr-2" />
-            {generating ? "Đang chốt bảng..." : `Chốt bảng học phí ${month}`}
-          </Button>
+          {month >= today.slice(0, 7) && (
+            <>
+              <label className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-white px-3 py-2 text-xs font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={applyReserved}
+                  onChange={(e) => setApplyReserved(e.target.checked)}
+                  className="accent-red-600"
+                />
+                Tự cấn trừ buổi bảo lưu
+              </label>
+              <Button
+                onClick={handleGenerateAll}
+                disabled={generating}
+                className="bg-red-600 hover:bg-red-700 text-white"
+              >
+                <FileSpreadsheet className="h-4 w-4 mr-2" />
+                {generating ? "Đang chốt bảng..." : `Chốt bảng học phí ${month}`}
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
@@ -109,24 +161,13 @@ export default function AdminTrainingBillingPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-border bg-white p-4">
             <p className="text-xs font-semibold text-zinc-500 uppercase">
-              Tổng buổi tính phí lịch dương
+              Học viên có học phí ({month})
             </p>
             <p className="text-2xl font-extrabold text-zinc-900 mt-1">
-              {data.summary.totalScheduledSessions} buổi
+              {data.summary.totalStudents} học viên
             </p>
             <p className="text-xs text-zinc-400 mt-0.5">
-              Đi học thực tế: {data.summary.totalAttendedSessions} ({data.summary.totalMakeupSessions} bù)
-            </p>
-          </div>
-          <div className="rounded-2xl border border-border bg-white p-4">
-            <p className="text-xs font-semibold text-zinc-500 uppercase">
-              Buổi lẻ phát sinh (150k)
-            </p>
-            <p className="text-2xl font-extrabold text-amber-700 mt-1">
-              {data.summary.totalExtraSessions} buổi
-            </p>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Đã thu cuối giờ: {formatCurrencyVND(data.summary.totalExtraPaidAtCourt)}
+              {data.summary.totalScheduledSessions} buổi ({data.summary.totalAttendedSessions} đã điểm danh)
             </p>
           </div>
           <div className="rounded-2xl border border-border bg-white p-4">
@@ -138,13 +179,67 @@ export default function AdminTrainingBillingPage() {
             </p>
           </div>
           <div className="rounded-2xl border border-border bg-white p-4">
-            <p className="text-xs font-semibold text-zinc-500 uppercase">Đã thu thành công</p>
+            <p className="text-xs font-semibold text-zinc-500 uppercase">Đã đóng</p>
             <p className="text-2xl font-extrabold text-emerald-700 mt-1">
               {formatCurrencyVND(data.summary.paidAmount)}
+            </p>
+            <p className="text-xs text-emerald-700/80 mt-0.5 font-medium">
+              {data.summary.paidCount ??
+                data.items.filter((r) => r.statement?.status === "paid").length}{" "}
+              học viên
+            </p>
+          </div>
+          <div className="rounded-2xl border border-border bg-white p-4">
+            <p className="text-xs font-semibold text-zinc-500 uppercase">Chưa đóng</p>
+            <p className="text-2xl font-extrabold text-amber-700 mt-1">
+              {formatCurrencyVND(
+                data.summary.unpaidAmount ??
+                  Math.max(0, data.summary.totalAmount - data.summary.paidAmount),
+              )}
+            </p>
+            <p className="text-xs text-amber-700/80 mt-0.5 font-medium">
+              {data.summary.unpaidCount ??
+                data.items.filter((r) => r.statement && r.statement.status !== "paid").length}{" "}
+              học viên
             </p>
           </div>
         </div>
       )}
+
+      {/* Filters */}
+      <div className="rounded-2xl border border-border bg-white p-4 flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="h-4 w-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder="Tìm mã HV hoặc họ tên..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full rounded-xl border border-border pl-9 pr-3 py-2 text-sm"
+          />
+        </div>
+        <select
+          aria-label="Lọc trạng thái đóng học phí"
+          value={filterPaidStatus}
+          onChange={(e) => setFilterPaidStatus(e.target.value as "all" | "paid" | "unpaid")}
+          className="rounded-xl border border-border bg-white px-3 py-2 text-sm font-medium"
+        >
+          <option value="all">Tất cả (Đã đóng &amp; Chưa đóng)</option>
+          <option value="paid">Đã đóng</option>
+          <option value="unpaid">Chưa đóng</option>
+        </select>
+        <select
+          aria-label="Lọc nhóm lớp"
+          value={filterGroup}
+          onChange={(e) => setFilterGroup(e.target.value as "all" | "nhi" | "lon" | "rieng")}
+          className="rounded-xl border border-border bg-white px-3 py-2 text-sm font-medium"
+        >
+          <option value="all">Tất cả nhóm lớp</option>
+          <option value="nhi">Lớp Nhí (120k)</option>
+          <option value="lon">Lớp Lớn (150k)</option>
+          <option value="rieng">Lớp Kèm riêng (300k)</option>
+        </select>
+      </div>
 
       {/* Table */}
       <div className="rounded-2xl border border-border bg-white overflow-hidden shadow-sm">
@@ -169,14 +264,14 @@ export default function AdminTrainingBillingPage() {
                     Đang tính toán lịch dương cho kỳ {month}...
                   </td>
                 </tr>
-              ) : !data || data.items.length === 0 ? (
+              ) : filteredItems.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-10 text-center text-zinc-400">
-                    Chưa có dữ liệu học viên trong kỳ {month}.
+                    Chưa có học viên nào có học phí phát sinh trong kỳ {month}.
                   </td>
                 </tr>
               ) : (
-                data.items.map((row) => {
+                filteredItems.map((row) => {
                   const st = row.statement
                   return (
                     <tr key={row.studentId} className="hover:bg-muted/70">
@@ -239,7 +334,7 @@ export default function AdminTrainingBillingPage() {
                           </span>
                         ) : st.status === "paid" ? (
                           <span className="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-xs font-bold">
-                            Đã thu ({st.paymentMethod || "paid"})
+                            Đã đóng ({st.paymentMethod === "cash" ? "Tiền mặt" : "CK"})
                           </span>
                         ) : st.status === "cancelled" ? (
                           <span className="rounded-full bg-zinc-100 text-zinc-500 px-2.5 py-0.5 text-xs font-medium">
@@ -248,7 +343,7 @@ export default function AdminTrainingBillingPage() {
                         ) : (
                           <div>
                             <span className="rounded-full bg-red-100 text-red-800 px-2.5 py-0.5 text-xs font-bold">
-                              Chờ thanh toán
+                              Chưa đóng
                             </span>
                             {st.invoice && (
                               <p className="text-[11px] font-mono text-zinc-400 mt-0.5">

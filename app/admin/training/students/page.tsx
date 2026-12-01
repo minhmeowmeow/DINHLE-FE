@@ -45,6 +45,8 @@ export default function AdminTrainingStudentsPage() {
   const [filterClass, setFilterClass] = useState("")
   const [filterBranch, setFilterBranch] = useState("")
   const [filterStatus, setFilterStatus] = useState<"" | "active" | "paused" | "left">("")
+  const [filterPeriodMonth, setFilterPeriodMonth] = useState<"" | "2026-10" | "2026-11">("2026-11")
+  const [filterTuitionStatus, setFilterTuitionStatus] = useState<"" | "paid" | "unpaid">("")
   const [search, setSearch] = useState("")
 
   // Create modal
@@ -140,6 +142,8 @@ export default function AdminTrainingStudentsPage() {
         classId: filterClass ? Number(filterClass) : undefined,
         branchId: Number(filterBranch) || undefined,
         status: filterStatus || undefined,
+        periodMonth: filterPeriodMonth || undefined,
+        tuitionStatus: filterTuitionStatus || undefined,
         search: search.trim() || undefined,
       }),
       trainingApi.getClasses(),
@@ -151,7 +155,7 @@ export default function AdminTrainingStudentsPage() {
 
   useEffect(() => {
     loadAll()
-  }, [filterMode, filterClass, filterBranch, filterStatus])
+  }, [filterMode, filterClass, filterBranch, filterStatus, filterPeriodMonth, filterTuitionStatus])
 
   useEffect(() => {
     void branchApi.getAll().then((items) => setBranches(items.filter((branch) => branch.code)))
@@ -399,6 +403,49 @@ export default function AdminTrainingStudentsPage() {
         </div>
       </div>
 
+      {/* Month Tabs (T10 vs T11) + Filters */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-xl border border-border bg-white p-1">
+          <button
+            type="button"
+            onClick={() => setFilterPeriodMonth("2026-10")}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
+              filterPeriodMonth === "2026-10"
+                ? "bg-red-600 text-white"
+                : "text-zinc-600 hover:bg-muted"
+            }`}
+          >
+            Tháng 10 / 2026
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterPeriodMonth("2026-11")}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
+              filterPeriodMonth === "2026-11"
+                ? "bg-red-600 text-white"
+                : "text-zinc-600 hover:bg-muted"
+            }`}
+          >
+            Tháng 11 / 2026
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterPeriodMonth("")}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
+              filterPeriodMonth === ""
+                ? "bg-red-600 text-white"
+                : "text-zinc-600 hover:bg-muted"
+            }`}
+          >
+            Tất cả T10 &amp; T11 ({students.length})
+          </button>
+        </div>
+        <span className="text-xs text-zinc-500">
+          Chỉ hiển thị học viên có học phí thực tế phát sinh (&gt; 0đ)
+          {filterPeriodMonth ? ` trong kỳ ${filterPeriodMonth}` : ""}.
+        </span>
+      </div>
+
       {/* Filters */}
       <div className="rounded-2xl border border-border bg-white p-4 flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[220px]">
@@ -450,10 +497,20 @@ export default function AdminTrainingStudentsPage() {
           onChange={(e) => setFilterStatus(e.target.value as "" | "active" | "paused" | "left")}
           className="rounded-xl border border-border bg-white px-3 py-2 text-sm"
         >
-          <option value="">Tất cả trạng thái</option>
+          <option value="">Tất cả trạng thái học</option>
           <option value="active">Đang theo học</option>
           <option value="paused">Học xong nghỉ ngang (Hồng)</option>
           <option value="left">Nghỉ hẳn (Đỏ)</option>
+        </select>
+        <select
+          aria-label="Lọc trạng thái học phí"
+          value={filterTuitionStatus}
+          onChange={(e) => setFilterTuitionStatus(e.target.value as "" | "paid" | "unpaid")}
+          className="rounded-xl border border-border bg-white px-3 py-2 text-sm font-medium"
+        >
+          <option value="">Học phí: Đã đóng &amp; Chưa đóng</option>
+          <option value="paid">Đã đóng</option>
+          <option value="unpaid">Chưa đóng</option>
         </select>
         <Button variant="outline" onClick={loadAll}>
           Lọc
@@ -469,7 +526,7 @@ export default function AdminTrainingStudentsPage() {
                 <th className="px-4 py-3 text-left">Mã HV / Họ tên</th>
                 <th className="px-4 py-3 text-left">Hình thức</th>
                 <th className="px-4 py-3 text-left">Lớp &amp; Lịch thứ đăng ký</th>
-                <th className="px-4 py-3 text-center">Buổi tháng này / Gói riêng</th>
+                <th className="px-4 py-3 text-center">Học phí thực tế &amp; Trạng thái</th>
                 <th className="px-4 py-3 text-right">Đơn giá</th>
                 <th className="px-4 py-3 text-center">Bù / Bảo lưu</th>
                 <th className="px-4 py-3 text-right">Chi tiết</th>
@@ -552,25 +609,44 @@ export default function AdminTrainingStudentsPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-center text-xs">
-                      {s.trainingMode === "monthly" ? (
-                        s.currentMonthSchedule ? (
-                          <div>
-                            <strong className="text-zinc-900">
-                              {s.currentMonthSchedule.scheduledSessions} buổi
-                            </strong>{" "}
-                            <span className="text-zinc-500">({s.currentMonthSchedule.month})</span>
-                            <p className="font-bold text-red-600">
-                              {formatCurrencyVND(s.currentMonthSchedule.estimatedMonthlyTuition)}
-                            </p>
-                          </div>
-                        ) : (
-                          "—"
+                      {(() => {
+                        const rows = (s.monthlyTuition || []).filter((mt) =>
+                          filterPeriodMonth ? mt.periodMonth === filterPeriodMonth : true,
                         )
-                      ) : (
-                        <span className="font-bold text-amber-900">
-                          Gói {s.packageTotalSessions ?? 10} buổi
-                        </span>
-                      )}
+                        if (rows.length > 0) {
+                          return (
+                            <div className="space-y-1.5">
+                              {rows.map((mt) => (
+                                <div key={mt.id} className="leading-tight">
+                                  <span className="text-zinc-500 font-medium">
+                                    {mt.periodMonth}: {mt.scheduledSessions} buổi ·{" "}
+                                  </span>
+                                  <strong className="text-red-600">
+                                    {formatCurrencyVND(mt.totalAmount)}
+                                  </strong>{" "}
+                                  {mt.status === "paid" ? (
+                                    <span className="inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                                      Đã đóng
+                                    </span>
+                                  ) : (
+                                    <span className="inline-block rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 border border-red-200">
+                                      Chưa đóng
+                                    </span>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )
+                        }
+                        if (s.trainingMode === "private") {
+                          return (
+                            <span className="font-bold text-amber-900">
+                              Gói {s.packageTotalSessions ?? 10} buổi
+                            </span>
+                          )
+                        }
+                        return "—"
+                      })()}
                     </td>
                     <td className="px-4 py-3 text-right font-semibold text-red-700">
                       <span className="inline-flex items-center gap-1">

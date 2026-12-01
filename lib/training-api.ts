@@ -241,6 +241,15 @@ export interface StudentSummaryItem {
     estimatedMonthlyTuition: number
   } | null
   pendingMakeupsCount: number
+  monthlyTuition?: Array<{
+    id: string
+    periodMonth: string
+    scheduledSessions: number
+    baseTuitionAmount: number
+    totalAmount: number
+    status: "paid" | "unpaid"
+    paymentMethod: string | null
+  }>
   createdAt: string
 }
 
@@ -531,6 +540,8 @@ export interface BillingPreviewResponse {
   summary: {
     month: string
     totalStudents: number
+    paidCount?: number
+    unpaidCount?: number
     totalScheduledSessions: number
     totalAttendedSessions: number
     totalMakeupSessions: number
@@ -539,6 +550,7 @@ export interface BillingPreviewResponse {
     totalExtraPaidAtCourt: number
     totalAmount: number
     paidAmount: number
+    unpaidAmount?: number
   }
   items: Array<{
     studentId: string
@@ -709,6 +721,8 @@ export const trainingApi = {
     classId?: number
     branchId?: number
     status?: string
+    periodMonth?: string
+    tuitionStatus?: "paid" | "unpaid"
     search?: string
   }): Promise<StudentSummaryItem[]> => {
     const params = new URLSearchParams()
@@ -718,6 +732,8 @@ export const trainingApi = {
     if (filters?.classId) params.set("classId", String(filters.classId))
     if (filters?.branchId) params.set("branchId", String(filters.branchId))
     if (filters?.status) params.set("status", filters.status)
+    if (filters?.periodMonth) params.set("periodMonth", filters.periodMonth)
+    if (filters?.tuitionStatus) params.set("tuitionStatus", filters.tuitionStatus)
     if (filters?.search) params.set("search", filters.search)
     const qs = params.toString()
     const res = await apiFetch<StudentSummaryItem[]>(`/training/students${qs ? `?${qs}` : ""}`)
