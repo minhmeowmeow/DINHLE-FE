@@ -44,6 +44,7 @@ export default function AdminTrainingStudentsPage() {
   const [filterMode, setFilterMode] = useState<"" | TrainingMode>("")
   const [filterClass, setFilterClass] = useState("")
   const [filterBranch, setFilterBranch] = useState("")
+  const [filterStatus, setFilterStatus] = useState<"" | "active" | "paused" | "left">("")
   const [search, setSearch] = useState("")
 
   // Create modal
@@ -138,6 +139,7 @@ export default function AdminTrainingStudentsPage() {
         trainingMode: filterMode || undefined,
         classId: filterClass ? Number(filterClass) : undefined,
         branchId: Number(filterBranch) || undefined,
+        status: filterStatus || undefined,
         search: search.trim() || undefined,
       }),
       trainingApi.getClasses(),
@@ -149,7 +151,7 @@ export default function AdminTrainingStudentsPage() {
 
   useEffect(() => {
     loadAll()
-  }, [filterMode, filterClass, filterBranch])
+  }, [filterMode, filterClass, filterBranch, filterStatus])
 
   useEffect(() => {
     void branchApi.getAll().then((items) => setBranches(items.filter((branch) => branch.code)))
@@ -442,6 +444,17 @@ export default function AdminTrainingStudentsPage() {
             </option>
           ))}
         </select>
+        <select
+          aria-label="Lọc học viên theo trạng thái"
+          value={filterStatus}
+          onChange={(e) => setFilterStatus(e.target.value as "" | "active" | "paused" | "left")}
+          className="rounded-xl border border-border bg-white px-3 py-2 text-sm"
+        >
+          <option value="">Tất cả trạng thái</option>
+          <option value="active">Đang theo học</option>
+          <option value="paused">Học xong nghỉ ngang (Hồng)</option>
+          <option value="left">Nghỉ hẳn (Đỏ)</option>
+        </select>
         <Button variant="outline" onClick={loadAll}>
           Lọc
         </Button>
@@ -479,7 +492,22 @@ export default function AdminTrainingStudentsPage() {
                 students.map((s) => (
                   <tr key={s.userId} className="hover:bg-muted/60">
                     <td className="px-4 py-3">
-                      <p className="font-mono text-xs font-bold text-red-600">{s.studentCode}</p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="font-mono text-xs font-bold text-red-600">{s.studentCode}</p>
+                        {s.status === "left" ? (
+                          <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700 border border-red-200">
+                            Nghỉ hẳn
+                          </span>
+                        ) : s.status === "paused" ? (
+                          <span className="rounded-full bg-fuchsia-100 px-2 py-0.5 text-[11px] font-bold text-fuchsia-800 border border-fuchsia-200">
+                            Học xong nghỉ ngang
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                            Đang học
+                          </span>
+                        )}
+                      </div>
                       <p className="font-semibold text-zinc-900">{s.fullName}</p>
                       <p className="text-xs text-zinc-500">
                         {branches.find((branch) => branch.id === s.branchId)?.name ?? "Chưa gán cơ sở"}
@@ -596,11 +624,11 @@ export default function AdminTrainingStudentsPage() {
 
       {/* Modal Tạo học viên */}
       {openCreate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center training-modal-backdrop p-4">
-          <div className="w-full max-w-xl max-h-[90svh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center training-modal-backdrop p-3 sm:p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="create-student-title" className="w-full max-w-xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 sm:p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold text-zinc-900">Tạo tài khoản Học viên mới</h2>
-              <button onClick={() => setOpenCreate(false)} className="p-1 text-zinc-400 hover:text-zinc-600">
+              <h2 id="create-student-title" className="text-lg font-bold text-zinc-900">Tạo tài khoản Học viên mới</h2>
+              <button onClick={() => setOpenCreate(false)} type="button" aria-label="Đóng" className="grid size-11 shrink-0 place-items-center rounded-lg text-zinc-500 hover:bg-muted">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -622,7 +650,7 @@ export default function AdminTrainingStudentsPage() {
                     setClassId("")
                     setRegisteredWeekdays([])
                   }}
-                  className="mt-1 w-full rounded-xl border border-border bg-white px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-border bg-white px-3 py-2 text-base sm:text-sm"
                 >
                   <option value="">Chọn cơ sở</option>
                   {branches.map((branch) => (
@@ -636,7 +664,7 @@ export default function AdminTrainingStudentsPage() {
                   {groupType ? "NHOM" : trainingMode === "private" ? "RIENG" : audience === "kid" ? "NHI" : "LON"}.
                 </p>
               )}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="student-training-mode" className="block text-xs font-semibold text-zinc-700 mb-1">
                     Hình thức đăng ký *
@@ -652,7 +680,7 @@ export default function AdminTrainingStudentsPage() {
                       setRegisteredWeekdays([])
                       setCreatePrice(next === "private" ? "300000" : "150000")
                     }}
-                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm font-medium"
+                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-base sm:text-sm font-medium"
                   >
                     <option value="monthly">Học theo tháng (Theo lịch thứ)</option>
                     <option value="private">Lớp kèm riêng (Gói 5/10/15/20 buổi)</option>
@@ -676,7 +704,7 @@ export default function AdminTrainingStudentsPage() {
                       setClassId("")
                       setRegisteredWeekdays([])
                     }}
-                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm font-medium"
+                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-base sm:text-sm font-medium"
                   >
                     {trainingMode === "private" ? (
                       <>
@@ -700,13 +728,13 @@ export default function AdminTrainingStudentsPage() {
                   <label className="block text-xs font-bold text-amber-950 mb-2">
                     Chọn gói số buổi Lớp kèm riêng *
                   </label>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {PRIVATE_QUOTA_OPTIONS.map((q) => (
                       <button
                         key={q}
                         type="button"
                         onClick={() => setPrivateQuota(q)}
-                        className={`rounded-xl border py-2 text-sm font-extrabold transition-colors ${
+                        className={`rounded-xl border py-2 text-base sm:text-sm font-extrabold transition-colors ${
                           privateQuota === q
                             ? "border-primary bg-primary text-white"
                             : "border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
@@ -719,7 +747,7 @@ export default function AdminTrainingStudentsPage() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">
                     Họ và tên học viên *
@@ -730,7 +758,7 @@ export default function AdminTrainingStudentsPage() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="VD: Nguyễn Minh Khôi"
-                    className="w-full rounded-xl border border-border px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -744,12 +772,12 @@ export default function AdminTrainingStudentsPage() {
                     required
                     value={createPrice}
                     onChange={(e) => setCreatePrice(e.target.value)}
-                    className="w-full rounded-xl border border-border px-3 py-2 text-sm font-bold text-red-700"
+                    className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm font-bold text-red-700"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">
                     Ngày thứ đầu tiên bắt đầu đi học *
@@ -758,7 +786,7 @@ export default function AdminTrainingStudentsPage() {
                     type="date"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full rounded-xl border border-border px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm"
                   />
                   <p className="text-[11px] text-zinc-500 mt-1">
                     Vào học giữa tháng sẽ tính từ ngày này đến hết tháng dương lịch.
@@ -771,7 +799,7 @@ export default function AdminTrainingStudentsPage() {
                   <select
                     value={classId}
                     onChange={(e) => handleSelectCreateClass(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-base sm:text-sm"
                   >
                     <option value="">— Xếp lớp sau —</option>
                     {matchingCreateClasses.map((c) => (
@@ -838,7 +866,7 @@ export default function AdminTrainingStudentsPage() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">
                     Họ tên phụ huynh / liên hệ
@@ -848,7 +876,7 @@ export default function AdminTrainingStudentsPage() {
                     value={guardianName}
                     onChange={(e) => setGuardianName(e.target.value)}
                     placeholder="Nhập tên phụ huynh (nếu có)"
-                    className="w-full rounded-xl border border-border px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -860,12 +888,12 @@ export default function AdminTrainingStudentsPage() {
                     value={guardianPhone}
                     onChange={(e) => setGuardianPhone(e.target.value)}
                     placeholder="09xxxxxxxx"
-                    className="w-full rounded-xl border border-border px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">
                     Mật khẩu ban đầu (để trống sẽ tự sinh)
@@ -875,7 +903,7 @@ export default function AdminTrainingStudentsPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Tự động sinh VD: Hv@4829"
-                    className="w-full rounded-xl border border-border px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -885,19 +913,19 @@ export default function AdminTrainingStudentsPage() {
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     placeholder="Ghi chú trình độ, sức khỏe..."
-                    className="w-full rounded-xl border border-border px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm"
                   />
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-border">
-                <Button type="button" variant="outline" onClick={() => setOpenCreate(false)}>
+              <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
+                <Button type="button" variant="outline" className="h-11" onClick={() => setOpenCreate(false)}>
                   Hủy
                 </Button>
                 <Button
                   type="submit"
                   disabled={creating}
-                  className="bg-red-600 hover:bg-red-700 text-white"
+                  className="h-11 bg-red-600 text-white hover:bg-red-700"
                 >
                   {creating ? "Đang tạo..." : "Tạo tài khoản & Khóa đơn giá"}
                 </Button>
@@ -1200,7 +1228,7 @@ export default function AdminTrainingStudentsPage() {
                     className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm"
                   >
                     <option value="active">Đang theo học</option>
-                    <option value="paused">Tạm bảo lưu / nghỉ</option>
+                    <option value="paused">Học xong nghỉ ngang / Tạm nghỉ</option>
                     <option value="left">Đã nghỉ hẳn</option>
                   </select>
                 </div>
