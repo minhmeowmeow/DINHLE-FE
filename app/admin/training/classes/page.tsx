@@ -58,8 +58,8 @@ export default function AdminTrainingClassesPage() {
   const [classType, setClassType] = useState<TrainingMode>("monthly")
   const [groupType, setGroupType] = useState<TrainingGroupType | null>(null)
   const [audience, setAudience] = useState<PackageAudience>("kid")
-  const [pricePerSession, setPricePerSession] = useState("150000")
-  const [extraSessionFee, setExtraSessionFee] = useState("150000")
+  const [pricePerSession, setPricePerSession] = useState("120000")
+  const [extraSessionFee, setExtraSessionFee] = useState("120000")
   const [coachId, setCoachId] = useState("")
   const [branchId, setBranchId] = useState<number>(0)
   const [courtId, setCourtId] = useState<string>("")
@@ -146,8 +146,8 @@ export default function AdminTrainingClassesPage() {
     setClassType("monthly")
     setGroupType(null)
     setAudience("kid")
-    setPricePerSession("150000")
-    setExtraSessionFee("150000")
+    setPricePerSession("120000")
+    setExtraSessionFee("120000")
     setCoachId(coaches[0]?.id || "")
     setBranchId(branches[0]?.id || 0)
     setCourtId("")
@@ -525,13 +525,13 @@ export default function AdminTrainingClassesPage() {
               <h2 className="text-lg font-bold text-zinc-900">
                 {editing ? `Cập nhật lớp: ${editing.name}` : "Tạo lớp học mới"}
               </h2>
-              <button onClick={() => setModalOpen(false)} className="p-1 text-zinc-400 hover:text-zinc-600">
+              <button onClick={() => setModalOpen(false)} type="button" aria-label="Đóng" className="grid size-11 shrink-0 place-items-center rounded-lg text-zinc-500 hover:bg-muted">
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             <form onSubmit={handleSaveClass} className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="training-class-type" className="block text-xs font-semibold text-zinc-700 mb-1">Loại hình lớp *</label>
                   <select
@@ -542,11 +542,14 @@ export default function AdminTrainingClassesPage() {
                       setClassType(next)
                       setGroupType(next === editing?.classType ? editing.groupType : null)
                       if (!editing) {
-                        setPricePerSession(next === "private" ? "300000" : "150000")
+                        const defaultFee =
+                          next === "private" ? "300000" : audience === "kid" ? "120000" : "150000"
+                        setPricePerSession(defaultFee)
+                        setExtraSessionFee(defaultFee)
                         setCapacity(next === "private" ? 4 : 14)
                       }
                     }}
-                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm font-medium"
+                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-base sm:text-sm font-medium"
                   >
                     <option value="monthly">Học theo tháng (Theo lịch thứ)</option>
                     <option value="private">Lớp kèm riêng (Gói 5/10/15/20 buổi)</option>
@@ -562,10 +565,16 @@ export default function AdminTrainingClassesPage() {
                       if (classType === "private") {
                         setGroupType(value ? (value as TrainingGroupType) : null)
                       } else {
-                        setAudience(value as PackageAudience)
+                        const nextAudience = value as PackageAudience
+                        setAudience(nextAudience)
+                        if (!editing) {
+                          const defaultFee = nextAudience === "kid" ? "120000" : "150000"
+                          setPricePerSession(defaultFee)
+                          setExtraSessionFee(defaultFee)
+                        }
                       }
                     }}
-                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm font-medium"
+                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-base sm:text-sm font-medium"
                   >
                     {classType === "private" ? (
                       <>
@@ -596,11 +605,11 @@ export default function AdminTrainingClassesPage() {
                   }
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-xl border border-border px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">
                     Đơn giá mặc định / buổi (VNĐ) *
@@ -612,7 +621,7 @@ export default function AdminTrainingClassesPage() {
                     required
                     value={pricePerSession}
                     onChange={(e) => setPricePerSession(e.target.value)}
-                    className="w-full rounded-xl border border-border px-3 py-2 text-sm font-semibold"
+                    className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm font-semibold"
                   />
                   <p className="text-[11px] text-zinc-500 mt-1">
                     VD 150.000đ/buổi → 8 buổi/tháng = 1.200.000đ
@@ -629,7 +638,7 @@ export default function AdminTrainingClassesPage() {
                       step={5000}
                       value={extraSessionFee}
                       onChange={(e) => setExtraSessionFee(e.target.value)}
-                      className="w-full rounded-xl border border-border px-3 py-2 text-sm font-semibold"
+                      className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm font-semibold"
                     />
                     <p className="text-[11px] text-zinc-500 mt-1">Mặc định 150.000đ/buổi thu cuối giờ</p>
                   </div>
@@ -642,19 +651,19 @@ export default function AdminTrainingClassesPage() {
                       max={30}
                       value={capacity}
                       onChange={(e) => setCapacity(Number(e.target.value))}
-                      className="w-full rounded-xl border border-border px-3 py-2 text-sm"
+                      className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm"
                     />
                   </div>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">Huấn luyện viên *</label>
                   <select
                     value={coachId}
                     onChange={(e) => { setCoachId(e.target.value); setError("") }}
-                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-base sm:text-sm"
                   >
                     {coaches.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -672,7 +681,7 @@ export default function AdminTrainingClassesPage() {
                       setCourtId("")
                       setError("")
                     }}
-                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-base sm:text-sm"
                   >
                     <option value={0} disabled>Chọn cơ sở</option>
                     {branches.map((b) => (
@@ -691,7 +700,7 @@ export default function AdminTrainingClassesPage() {
                     required
                     value={courtId}
                     onChange={(e) => { setCourtId(e.target.value); setError("") }}
-                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-base sm:text-sm"
                   >
                     <option value="">Chọn sân</option>
                     {branchCourts.map((ct) => (
@@ -708,7 +717,7 @@ export default function AdminTrainingClassesPage() {
                     required
                     value={timeStart}
                     onChange={(e) => { setTimeStart(e.target.value); setError("") }}
-                    className="w-full rounded-xl border border-border px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -718,7 +727,7 @@ export default function AdminTrainingClassesPage() {
                     required
                     value={timeEnd}
                     onChange={(e) => { setTimeEnd(e.target.value); setError("") }}
-                    className="w-full rounded-xl border border-border px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm"
                   />
                 </div>
               </div>
@@ -732,7 +741,7 @@ export default function AdminTrainingClassesPage() {
                     max={50}
                     value={capacity}
                     onChange={(e) => setCapacity(Number(e.target.value))}
-                    className="w-full rounded-xl border border-border px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm"
                   />
                 </div>
               )}

@@ -55,7 +55,7 @@ export default function AdminTrainingStudentsPage() {
   const [groupType, setGroupType] = useState<TrainingGroupType | null>(null)
   const [audience, setAudience] = useState<PackageAudience>("kid")
   const [privateQuota, setPrivateQuota] = useState<5 | 10 | 15 | 20>(10)
-  const [createPrice, setCreatePrice] = useState("150000")
+  const [createPrice, setCreatePrice] = useState("120000")
   const [startDate, setStartDate] = useState(getBusinessDate)
   const [classId, setClassId] = useState<string>("")
   const [registeredWeekdays, setRegisteredWeekdays] = useState<number[]>([])
@@ -678,7 +678,9 @@ export default function AdminTrainingStudentsPage() {
                       setGroupType(null)
                       setClassId("")
                       setRegisteredWeekdays([])
-                      setCreatePrice(next === "private" ? "300000" : "150000")
+                      setCreatePrice(
+                        next === "private" ? "300000" : audience === "kid" ? "120000" : "150000",
+                      )
                     }}
                     className="w-full rounded-xl border border-border bg-white px-3 py-2 text-base sm:text-sm font-medium"
                   >
@@ -698,9 +700,10 @@ export default function AdminTrainingStudentsPage() {
                       if (trainingMode === "private") {
                         setGroupType(value ? (value as TrainingGroupType) : null)
                       } else {
-                        setAudience(value as PackageAudience)
+                        const nextAudience = value as PackageAudience
+                        setAudience(nextAudience)
+                        setCreatePrice(nextAudience === "kid" ? "120000" : "150000")
                       }
-                      if (classId) setCreatePrice(trainingMode === "private" ? "300000" : "150000")
                       setClassId("")
                       setRegisteredWeekdays([])
                     }}
