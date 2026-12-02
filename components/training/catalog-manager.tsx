@@ -168,7 +168,6 @@ export function TrainingCatalogManager({
                   {lesson.package.name} · {lesson.location}
                 </p>
                 <p className="text-base">
-                  Tối đa {lesson.capacity} học viên ·{" "}
                   {lesson.fee ? formatCurrencyVND(lesson.fee) : "Miễn phí"} ·{" "}
                   {lesson._count.consultations} đăng ký
                 </p>
@@ -463,23 +462,13 @@ function TrialForm({
         {item && !item.courtId && (
           <p className="text-sm text-muted-foreground">Địa điểm đã ghi: {item.location}. Chọn sân để kiểm tra trùng lịch.</p>
         )}
-        <div className="grid sm:grid-cols-3 gap-3">
+        <div className="grid sm:grid-cols-2 gap-3">
           <Field id="trial-coach" label="HLV phụ trách">
             <select id="trial-coach" value={coachId} className={selectStyle}
               onChange={(e) => { setCoachId(e.target.value); setError("") }}>
               <option value="">{item?.coachName && !item.coachId ? item.coachName : "Chưa phân công"}</option>
               {resources?.coaches.map((coach) => <option key={coach.id} value={coach.id}>{coach.fullName}</option>)}
             </select>
-          </Field>
-          <Field id="trial-cap" label="Sĩ số tối đa">
-            <Input
-              id="trial-cap"
-              type="number"
-              min={1}
-              value={capacity}
-              onChange={(e) => setCapacity(e.target.value)}
-              className="h-12 text-base"
-            />
           </Field>
           <Field id="trial-fee" label="Phí học thử (VNĐ)">
             <Input

@@ -74,16 +74,15 @@ export default function AdminTrainingClassesPage() {
   const categoryName = trainingCategoryLabel(classType, audience, groupType, isGaChien)
   const [pricePerSession, setPricePerSession] = useState("120000")
   const [extraSessionFee, setExtraSessionFee] = useState("120000")
-  const [coachId, setCoachId] = useState("")
+  const [coachIds, setCoachIds] = useState<string[]>([])
   const [branchId, setBranchId] = useState<number>(0)
-  const [courtId, setCourtId] = useState<string>("")
+  const [courtIds, setCourtIds] = useState<number[]>([])
   const [weekdays, setWeekdays] = useState<number[]>(KID_DAYS)
   const [timeStart, setTimeStart] = useState("17:00")
   const [timeEnd, setTimeEnd] = useState("19:00")
   const [dayHours, setDayHours] = useState<TrainingWeekdayHours[]>([])
   const [hoursDraft, setHoursDraft] = useState<WeekdayHoursGroup | null>(null)
   const scheduleCustomized = useRef(false)
-  const [capacity, setCapacity] = useState(14)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const [weekStart, setWeekStart] = useState("")
@@ -97,15 +96,40 @@ export default function AdminTrainingClassesPage() {
   const validHours = weekdays.length > 0 && invalidWeekdays.size === 0
   const hoursGroups = validHours ? groupClassHours({ weekdays, weekdayHours, timeStart, timeEnd }) : []
   const scheduleRequest = useMemo<TrainingScheduleRequest | null>(() => {
-    if (!modalOpen || !branchId || !courtId || !validHours) return null
+    if (!modalOpen || !branchId || courtIds.length === 0 || !validHours) return null
     return {
-      branchId, courtId: Number(courtId), coachId: coachId || undefined, classId: editing?.id,
-      weekdays, weekdayHours, timeStart, timeEnd, weekStart: visibleWeek,
+      branchId,
+      courtId: courtIds[0],
+      courtIds,
+      coachId: coachIds[0] || undefined,
+      coachIds: coachIds.length > 0 ? coachIds : undefined,
+      classId: editing?.id,
+      weekdays,
+      weekdayHours,
+      timeStart,
+      timeEnd,
+      weekStart: visibleWeek,
     }
-  }, [modalOpen, branchId, courtId, coachId, editing?.id, weekdays, weekdayHours, timeStart, timeEnd, validHours, visibleWeek])
+  }, [modalOpen, branchId, courtIds, coachIds, editing?.id, weekdays, weekdayHours, timeStart, timeEnd, validHours, visibleWeek])
   const schedule = useTrainingSchedulePreview(scheduleRequest)
+  const editingCourtIdsKey = useMemo(() => {
+    if (!editing) return ""
+    const ids = editing.courtIds && editing.courtIds.length > 0
+      ? editing.courtIds
+      : editing.courtId != null ? [editing.courtId] : []
+    return [...ids].sort((a, b) => a - b).join(",")
+  }, [editing])
+  const editingCoachIdsKey = useMemo(() => {
+    if (!editing) return ""
+    const ids = editing.coachIds && editing.coachIds.length > 0
+      ? editing.coachIds
+      : editing.coachId ? [editing.coachId] : []
+    return [...ids].sort().join(",")
+  }, [editing])
+  const currentCourtIdsKey = useMemo(() => [...courtIds].sort((a, b) => a - b).join(","), [courtIds])
+  const currentCoachIdsKey = useMemo(() => [...coachIds].sort().join(","), [coachIds])
   const enforceConflicts = !editing || (editing.isActive && (
-    Number(courtId) !== editing.courtId || coachId !== editing.coachId ||
+    currentCourtIdsKey !== editingCourtIdsKey || currentCoachIdsKey !== editingCoachIdsKey ||
     weekdays.length !== editing.weekdays.length ||
     weekdays.some((day) => {
       const before = editing.weekdayHours?.find((slot) => slot.weekday === day) ?? editing
@@ -179,14 +203,20 @@ export default function AdminTrainingClassesPage() {
     setAudienceChoice(existingClass?.isGaChien ? "gachien" : existingClass?.audience ?? "kid")
     setPricePerSession(String(existingClass?.pricePerSession ?? 120000))
     setExtraSessionFee(String(existingClass?.extraSessionFee ?? 120000))
-    setCoachId(existingClass?.coachId ?? coaches[0]?.id ?? "")
+    const initialCoaches = existingClass?.coachIds?.length
+      ? existingClass.coachIds
+      : existingClass?.coachId
+        ? [existingClass.coachId]
+        : coaches[0]?.id
+          ? [coaches[0].id]
+          : []
+    setCoachIds(initialCoaches)
     setBranchId(existingClass?.branchId ?? (Number(filterBranch) || branches[0]?.id || 0))
-    setCourtId("")
+    setCourtIds([])
     setWeekdays(existingClass ? [] : KID_DAYS)
     setDayHours(existingClass ? [] : KID_WEEKEND_HOURS)
     setTimeStart(existingClass?.timeStart ?? "17:00")
     setTimeEnd(existingClass?.timeEnd ?? "19:00")
-    setCapacity(existingClass?.capacity ?? 14)
     setError("")
     setWeekStart(currentWeekStart)
     schedule.refresh()
@@ -203,15 +233,22 @@ export default function AdminTrainingClassesPage() {
     setAudienceChoice(cls.isGaChien ? "gachien" : cls.audience)
     setPricePerSession(String(cls.pricePerSession ?? 150000))
     setExtraSessionFee(String(cls.extraSessionFee ?? 150000))
-    setCoachId(cls.coachId)
+    setCoachIds(cls.coachIds && cls.coachIds.length > 0 ? cls.coachIds : cls.coachId ? [cls.coachId] : [])
     const managedBranch = branches.some((branch) => branch.id === cls.branchId)
     setBranchId(managedBranch ? cls.branchId : 0)
-    setCourtId(managedBranch && cls.courtId ? String(cls.courtId) : "")
+    setCourtIds(
+      managedBranch
+        ? cls.courtIds && cls.courtIds.length > 0
+          ? cls.courtIds
+          : cls.courtId != null
+            ? [cls.courtId]
+            : []
+        : [],
+    )
     setWeekdays(cls.weekdays || [])
     setTimeStart(cls.timeStart)
     setTimeEnd(cls.timeEnd)
     setDayHours(cls.weekdayHours ?? [])
-    setCapacity(cls.capacity)
     setError("")
     setWeekStart(currentWeekStart)
     schedule.refresh()
@@ -257,8 +294,8 @@ export default function AdminTrainingClassesPage() {
 
   const handleSaveClass = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim() || !coachId || !branchId || !courtId || weekdays.length === 0) {
-      setError("Vui lòng điền tên lớp, HLV, cơ sở, sân tập và ít nhất một ngày học")
+    if (!name.trim() || coachIds.length === 0 || !branchId || courtIds.length === 0 || weekdays.length === 0) {
+      setError("Vui lòng điền tên lớp, chọn ít nhất 1 HLV, cơ sở, ít nhất 1 sân tập và ít nhất một ngày học")
       return
     }
     if (!validHours) {
@@ -275,14 +312,15 @@ export default function AdminTrainingClassesPage() {
       isGaChien: classType === "monthly" && isGaChien,
       pricePerSession: Number(pricePerSession) || 150000,
       extraSessionFee: Number(extraSessionFee) || 150000,
-      coachId,
+      coachId: coachIds[0],
+      coachIds,
       branchId: Number(branchId),
-      courtId: Number(courtId),
+      courtId: courtIds[0],
+      courtIds,
       weekdays,
       weekdayHours,
       timeStart,
       timeEnd,
-      capacity: Number(capacity),
     }
     const res = editing
       ? await trainingApi.updateClass(editing.id, {
@@ -528,7 +566,6 @@ export default function AdminTrainingClassesPage() {
                           next === "private" ? "300000" : audience === "kid" ? "120000" : "150000"
                         setPricePerSession(defaultFee)
                         setExtraSessionFee(defaultFee)
-                        setCapacity(next === "private" ? 4 : 14)
                         applySchedulePreset(next === "monthly" ? audienceChoice : "private")
                       }
                     }}
@@ -614,7 +651,7 @@ export default function AdminTrainingClassesPage() {
                     VD 150.000đ/buổi → 8 buổi/tháng = 1.200.000đ
                   </p>
                 </div>
-                {classType === "monthly" ? (
+                {classType === "monthly" && (
                   <div>
                     <label className="block text-xs font-semibold text-zinc-700 mb-1">
                       Phí buổi học lẻ phát sinh (VNĐ)
@@ -629,36 +666,10 @@ export default function AdminTrainingClassesPage() {
                     />
                     <p className="text-[11px] text-zinc-500 mt-1">Mặc định 150.000đ/buổi thu cuối giờ</p>
                   </div>
-                ) : (
-                  <div>
-                    <label className="block text-xs font-semibold text-zinc-700 mb-1">Sĩ số tối đa</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={30}
-                      value={capacity}
-                      onChange={(e) => setCapacity(Number(e.target.value))}
-                      className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm"
-                    />
-                  </div>
                 )}
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">Huấn luyện viên *</label>
-                  <select
-                    value={coachId}
-                    onChange={(e) => { setCoachId(e.target.value); setError("") }}
-                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-base sm:text-sm"
-                  >
-                    {coaches.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.fullName} (@{c.username})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">Cơ sở *</label>
                   <select
@@ -666,7 +677,7 @@ export default function AdminTrainingClassesPage() {
                     disabled={Boolean(addingTo)}
                     onChange={(e) => {
                       setBranchId(Number(e.target.value))
-                      setCourtId("")
+                      setCourtIds([])
                       setError("")
                     }}
                     className="w-full rounded-xl border border-border bg-white px-3 py-2 text-base sm:text-sm"
@@ -679,37 +690,116 @@ export default function AdminTrainingClassesPage() {
                     ))}
                   </select>
                 </div>
+
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">Sân tập *</label>
-                  <select
-                    required
-                    value={courtId}
-                    onChange={(e) => { setCourtId(e.target.value); setError("") }}
-                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-base sm:text-sm"
-                  >
-                    <option value="">Chọn sân</option>
-                    {branchCourts.map((ct) => (
-                      <option key={ct.id} value={ct.id}>
-                        {ct.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <label className="block text-xs font-semibold text-zinc-700">
+                      Huấn luyện viên * <span className="font-normal text-zinc-500">(có thể chọn nhiều HLV)</span>
+                    </label>
+                    <span className="text-xs font-semibold text-red-700">
+                      Đã chọn {coachIds.length} HLV
+                    </span>
+                  </div>
+                  {coaches.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-border px-3 py-2 text-xs text-zinc-500">
+                      Chưa có tài khoản Huấn luyện viên nào.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2 rounded-xl border border-border bg-zinc-50/70 p-2.5">
+                      {coaches.map((c) => {
+                        const selected = coachIds.includes(c.id)
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => {
+                              setCoachIds((prev) =>
+                                prev.includes(c.id)
+                                  ? prev.filter((id) => id !== c.id)
+                                  : [...prev, c.id],
+                              )
+                              setError("")
+                            }}
+                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                              selected
+                                ? "border-red-600 bg-red-50 text-red-800 shadow-xs"
+                                : "border-border bg-white text-zinc-700 hover:border-zinc-400"
+                            }`}
+                          >
+                            <span
+                              className={`flex h-4 w-4 items-center justify-center rounded border ${
+                                selected
+                                  ? "border-red-600 bg-red-600 text-white"
+                                  : "border-zinc-300 bg-white"
+                              }`}
+                            >
+                              {selected && <Check className="h-3 w-3" />}
+                            </span>
+                            <span>{c.fullName}</span>
+                            <span className="text-[11px] text-zinc-400">@{c.username}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <label className="block text-xs font-semibold text-zinc-700">
+                      Sân tập * <span className="font-normal text-zinc-500">(có thể chọn nhiều sân)</span>
+                    </label>
+                    <span className="text-xs font-semibold text-red-700">
+                      Đã chọn {courtIds.length} sân
+                    </span>
+                  </div>
+                  {!branchId ? (
+                    <p className="rounded-xl border border-dashed border-border px-3 py-2 text-xs text-zinc-500">
+                      Chọn cơ sở trước để chọn sân tập.
+                    </p>
+                  ) : branchCourts.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-border px-3 py-2 text-xs text-zinc-500">
+                      Cơ sở này chưa có sân nào.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2 rounded-xl border border-border bg-zinc-50/70 p-2.5">
+                      {branchCourts.map((ct) => {
+                        const selected = courtIds.includes(ct.id)
+                        return (
+                          <button
+                            key={ct.id}
+                            type="button"
+                            onClick={() => {
+                              setCourtIds((prev) =>
+                                prev.includes(ct.id)
+                                  ? prev.filter((id) => id !== ct.id)
+                                  : [...prev, ct.id],
+                              )
+                              setError("")
+                            }}
+                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                              selected
+                                ? "border-red-600 bg-red-50 text-red-800 shadow-xs"
+                                : "border-border bg-white text-zinc-700 hover:border-zinc-400"
+                            }`}
+                          >
+                            <span
+                              className={`flex h-4 w-4 items-center justify-center rounded border ${
+                                selected
+                                  ? "border-red-600 bg-red-600 text-white"
+                                  : "border-zinc-300 bg-white"
+                              }`}
+                            >
+                              {selected && <Check className="h-3 w-3" />}
+                            </span>
+                            <span>{ct.name}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
-
-              {classType === "monthly" && (
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">Sĩ số tối đa</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={50}
-                    value={capacity}
-                    onChange={(e) => setCapacity(Number(e.target.value))}
-                    className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm"
-                  />
-                </div>
-              )}
 
               <section aria-labelledby="class-weekdays-heading" className="space-y-4 rounded-2xl border border-border bg-muted/35 p-3 sm:p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -837,7 +927,7 @@ export default function AdminTrainingClassesPage() {
                 )}
               </section>
 
-              {courtId && validHours ? (
+              {courtIds.length > 0 && validHours ? (
                 <ClassScheduleTimeline
                   weekStart={visibleWeek} currentWeekStart={currentWeekStart} today={today}
                   timeStart={timeStart} timeEnd={timeEnd} weekdays={weekdays} weekdayHours={weekdayHours}
@@ -845,9 +935,9 @@ export default function AdminTrainingClassesPage() {
                   onWeekChange={setWeekStart} onRetry={schedule.refresh}
                   enforceConflicts={enforceConflicts}
                 />
-              ) : (!courtId || !weekdays.length) && (
+              ) : (courtIds.length === 0 || !weekdays.length) && (
                 <p className="rounded-xl border border-border bg-zinc-50 p-3 text-sm text-zinc-600">
-                  {weekdays.length ? "Chọn sân tập để xem thời khóa biểu." : "Chọn ít nhất một ngày mở lớp."}
+                  {weekdays.length ? "Chọn ít nhất 1 sân tập để xem thời khóa biểu." : "Chọn ít nhất một ngày mở lớp."}
                 </p>
               )}
 
@@ -942,7 +1032,7 @@ export default function AdminTrainingClassesPage() {
             {/* Danh sách học viên đang trong lớp */}
             <div className="space-y-2">
               <h3 className="text-sm font-bold text-zinc-800">
-                Học viên đang theo học ({enrollClass.students.length}/{enrollClass.capacity})
+                Học viên đang theo học ({enrollClass.students.length})
               </h3>
               {enrollClass.students.length === 0 ? (
                 <p className="text-xs text-zinc-400 italic">Chưa có học viên nào trong lớp này.</p>

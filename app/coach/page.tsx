@@ -442,13 +442,17 @@ export default function CoachDashboardPage() {
                         <MapPin className="h-4 w-4 text-zinc-400" />
                         <span>
                           {displayBranchName(cls.branch?.name ?? "")}{" "}
-                          {cls.court ? `· ${cls.court.name}` : ""}
+                          {cls.courts && cls.courts.length > 0
+                            ? `· ${cls.courts.map((c) => c.name).join(", ")}`
+                            : cls.court
+                              ? `· ${cls.court.name}`
+                              : ""}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
                         <Users className="h-4 w-4 text-zinc-400" />
                         <span>
-                          Tổng sĩ số ghi danh: <strong>{cls.enrolledCount}/{cls.capacity}</strong>{" "}
+                          Tổng sĩ số ghi danh: <strong>{cls.enrolledCount}</strong>{" "}
                           học viên
                         </span>
                       </div>

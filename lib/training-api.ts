@@ -27,7 +27,9 @@ export interface TrainingSchedulePreview {
 export interface TrainingScheduleRequest {
   branchId: number
   courtId: number
+  courtIds?: number[]
   coachId?: string
+  coachIds?: string[]
   classId?: number
   trialLessonId?: number
   date?: string
@@ -360,10 +362,14 @@ export interface TrainingClassItem {
   } | null
   coachId: string
   coach: { id: string; username: string; fullName: string; phone: string } | null
+  coachIds?: string[]
+  coaches?: Array<{ id: string; username: string; fullName: string; phone: string }>
   branchId: number
   branch: { id: number; name: string; code?: string | null } | null
   courtId: number | null
   court: { id: number; name: string } | null
+  courtIds?: number[]
+  courts?: Array<{ id: number; name: string }>
   weekdays: number[]
   weekdayHours?: TrainingWeekdayHours[]
   timeStart: string
@@ -993,9 +999,11 @@ export const trainingApi = {
     pricePerSession: number
     extraSessionFee?: number
     packageId?: number
-    coachId: string
+    coachId?: string
+    coachIds?: string[]
     branchId: number
     courtId?: number | null
+    courtIds?: number[]
     weekdays: number[]
     weekdayHours?: TrainingWeekdayHours[]
     timeStart: string
@@ -1019,8 +1027,10 @@ export const trainingApi = {
       pricePerSession?: number
       extraSessionFee?: number
       coachId?: string
+      coachIds?: string[]
       branchId?: number
       courtId?: number | null
+      courtIds?: number[]
       weekdays?: number[]
       weekdayHours?: TrainingWeekdayHours[]
       timeStart?: string

@@ -100,12 +100,21 @@ export function TrainingClassCard({ group, onAdd, onEdit, onEnroll, onDelete }: 
                   {!cls.isActive && <span className="ml-2 text-xs font-medium text-zinc-500">Ngừng mở</span>}
                 </span>
                 <span className="mt-0.5 block text-xs text-zinc-600">
-                  {[cls.coach?.fullName, cls.court?.name].filter(Boolean).join(" · ")}
+                  {[
+                    cls.coaches && cls.coaches.length > 0
+                      ? cls.coaches.map((c) => c.fullName).join(", ")
+                      : cls.coach?.fullName,
+                    cls.courts && cls.courts.length > 0
+                      ? cls.courts.map((c) => c.name).join(", ")
+                      : cls.court?.name,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
               </span>
               <span className="flex shrink-0 items-center gap-1.5 text-xs text-zinc-600">
                 <Users className="h-4 w-4" aria-hidden="true" />
-                <span aria-label={`${cls.enrolledCount} trên ${cls.capacity} học viên`}>{cls.enrolledCount}/{cls.capacity}</span>
+                <span aria-label={`${cls.enrolledCount} học viên`}>{cls.enrolledCount} HV</span>
                 <ChevronDown className="ml-1 h-4 w-4 group-open:rotate-180" aria-hidden="true" />
               </span>
             </summary>

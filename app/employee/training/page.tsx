@@ -65,8 +65,18 @@ export default function EmployeeTrainingPage() {
                 {trainingCategoryLabel(cls.classType, cls.audience, cls.groupType, cls.isGaChien)}
               </div>
               <h2 className="text-lg font-bold">{cls.name}</h2>
-              <p className="text-sm">{cls.court?.name} · {formatClassHours(cls)}</p>
-              <p className="text-sm text-muted-foreground">{cls.coach?.fullName} · {cls.enrolledCount}/{cls.capacity} học viên</p>
+              <p className="text-sm">
+                {(cls.courts && cls.courts.length > 0
+                  ? cls.courts.map((c) => c.name).join(", ")
+                  : cls.court?.name) || "Chưa gán sân"}{" "}
+                · {formatClassHours(cls)}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {(cls.coaches && cls.coaches.length > 0
+                  ? cls.coaches.map((c) => c.fullName).join(", ")
+                  : cls.coach?.fullName) || "Chưa gán HLV"}{" "}
+                · {cls.enrolledCount} học viên
+              </p>
             </article>
           ))}
         </div>
