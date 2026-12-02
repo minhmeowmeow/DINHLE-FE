@@ -3,7 +3,8 @@ import { BrandLogo, BrandWordmark } from "@/components/brand"
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Award, LogOut, Shield } from "lucide-react"
+import { LogOut, Shield } from "lucide-react"
+import { AccountAvatar } from "@/components/account-avatar"
 import { Button } from "@/components/ui/button"
 import { RouteGuard } from "@/components/route-guard"
 import { TrainingNotificationBell } from "@/components/training/training-notification-bell"
@@ -40,9 +41,9 @@ export default function CoachLayout({ children }: { children: React.ReactNode })
                   </Link>
                 </Button>
               )}
-              <div className="hidden sm:flex items-center gap-2 text-sm">
-                <Award className="h-4 w-4 text-brand-highlight" />
-                <span className="min-w-0 break-words font-semibold">{user?.fullName}</span>
+              <div className="flex min-w-0 items-center gap-2 text-sm">
+                <AccountAvatar />
+                <span className="hidden min-w-0 truncate font-semibold sm:block">{user?.fullName}</span>
               </div>
               <Button
                 size="sm"

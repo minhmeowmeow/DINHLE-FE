@@ -28,6 +28,7 @@ import {
 } from "@/lib/notification-sound"
 import { NotificationToastOverlay } from "@/components/training/training-notification-bell"
 import { useAuth } from "@/lib/auth-context"
+import { followNotification, formatNotificationDate, formatNotificationDateTime } from "@/lib/notifications"
 
 type NotificationSeverity = "info" | "warning" | "critical"
 type NotificationCategory = "training" | "checkin" | "booking" | "inventory" | "sales" | "system"
@@ -72,17 +73,17 @@ function toNumberOrNull(value: unknown): number | null {
 
 function resolveWarehouseScope(user: any, warehouses: any[]): WarehouseScope | null {
   const warehouseId = toNumberOrNull(user?.warehouseId ?? user?.warehouse_id)
-  if (!warehouseId) return null
 
   const warehouse = warehouses.find((item) => toNumberOrNull(item.id) === warehouseId)
   const branchId = toNumberOrNull(
-    warehouse?.branchId ?? warehouse?.branch_id ?? warehouse?.branch?.id,
+    warehouse?.branchId ?? warehouse?.branch_id ?? warehouse?.branch?.id ?? user?.branchId,
   )
+  if (!warehouseId && !branchId) return null
 
   return {
     warehouseId,
     branchId,
-    isHub: !branchId,
+    isHub: Boolean(warehouseId && (warehouse?.isHub ?? !branchId)),
   }
 }
 
@@ -128,7 +129,7 @@ function filterByBranchScope<T extends Record<string, any>>(
 }
 
 function createNotificationRoutes(user: any, scope: WarehouseScope | null): NotificationRouteFactory {
-  const isAdmin = user?.role === "admin"
+  const isAdmin = user?.role === "admin" || user?.permissions?.staffType === "manager"
   const isHub = !isAdmin && !!scope?.isHub
   const bookingBase = isAdmin ? "/admin/bookings" : "/employee/bookings"
   const checkinBase = isAdmin ? "/admin/checkin" : "/employee/checkin"
@@ -137,12 +138,12 @@ function createNotificationRoutes(user: any, scope: WarehouseScope | null): Noti
   const salesBase = isAdmin ? "/admin/orders" : isHub ? "/hub/orders" : "/employee/approval"
 
   return {
-    booking: (booking) => `${bookingBase}?bookingId=${encodeURIComponent(booking.id)}`,
-    checkin: (booking) => `${checkinBase}?bookingId=${encodeURIComponent(booking.id)}`,
+    booking: (booking) => `${bookingBase}?bookingId=${encodeURIComponent(booking.id)}#notification-booking-${booking.id}`,
+    checkin: (booking) => `${checkinBase}?bookingId=${encodeURIComponent(booking.id)}#notification-checkin`,
     inventory: (transaction) => {
       const txId = transaction?.id ? `&txId=${encodeURIComponent(String(transaction.id))}` : ""
       const warehouseId = recordWarehouseId(transaction)
-      return `${inventoryBase}?tab=history${warehouseId ? `&warehouseId=${warehouseId}` : ""}${txId}`
+      return `${inventoryBase}?tab=history${warehouseId ? `&warehouseId=${warehouseId}` : ""}${txId}${transaction.id ? `#notification-transaction-${transaction.id}` : ""}`
     },
     transfer: (transfer) => {
       const transferId = transfer?.id ? `&transferId=${encodeURIComponent(String(transfer.id))}` : ""
@@ -150,12 +151,12 @@ function createNotificationRoutes(user: any, scope: WarehouseScope | null): Noti
     },
     sales: (order) => {
       const orderId = order?.id ? `&orderId=${encodeURIComponent(String(order.id))}` : ""
-      return `${salesBase}?type=sale${orderId}`
+      return `${salesBase}?type=sale${orderId}${order.id ? `#notification-sale-${order.id}` : ""}`
     },
     lowStock: (item) => {
       const sku = item?.sku ? `&sku=${encodeURIComponent(String(item.sku))}` : ""
       const warehouseId = recordWarehouseId(item)
-      return `${inventoryBase}?tab=overview${warehouseId ? `&warehouseId=${warehouseId}` : ""}${sku}`
+      return `${inventoryBase}?tab=overview${warehouseId ? `&warehouseId=${warehouseId}` : ""}${sku}${item.sku ? `#notification-stock-${encodeURIComponent(String(item.sku))}` : ""}`
     },
   }
 }
@@ -207,14 +208,10 @@ function makeBookingDateTime(bookingDate: string, timeValue: string) {
   const [rawHour = "0", rawMinute = "0"] = timeValue.split(":")
   const hour = Number(rawHour)
   const minute = Number(rawMinute)
-  const date = new Date(`${datePart}T00:00:00`)
-  date.setHours(Number.isFinite(hour) ? hour : 0, Number.isFinite(minute) ? minute : 0, 0, 0)
+  const dayStart = new Date(`${datePart}T00:00:00+07:00`).getTime()
+  const date = new Date(dayStart + (hour * 60 + minute) * 60000)
 
   return Number.isNaN(date.getTime()) ? null : date
-}
-
-function formatNotificationDate(date: Date) {
-  return date.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })
 }
 
 function minutesSince(now: Date, date: Date) {
@@ -230,12 +227,11 @@ function buildCheckinNotifications(
     const startAt = makeBookingDateTime(booking.bookingDate, booking.timeStart)
     const endAt = makeBookingDateTime(booking.bookingDate, booking.timeEnd)
     if (!startAt || !endAt) return []
-    if (endAt <= startAt) endAt.setDate(endAt.getDate() + 1)
+    if (endAt <= startAt) endAt.setTime(endAt.getTime() + 24 * 60 * 60 * 1000)
 
     const bookingRef = booking.bookingCode || formatBookingReference(booking.id, booking.createdAt)
     const courtText = [booking.courtName || "Sân", booking.branchName].filter(Boolean).join(" - ")
     const customerText = [booking.customerName || "Khách", booking.customerPhone].filter(Boolean).join(" | ")
-    const dateText = formatNotificationDate(startAt)
     const lateAt = new Date(startAt.getTime() + CHECKIN_GRACE_MINUTES * 60000)
 
     if (booking.status === "confirmed") {
@@ -244,7 +240,7 @@ function buildCheckinNotifications(
           id: `checkin-missed-${booking.id}`,
           title: "Lỗi sân chưa được check-in",
           message: `${courtText} đã hết khung giờ nhưng chưa được check-in. Booking ${bookingRef}${customerText ? ` - ${customerText}` : ""}.`,
-          time: `Kết thúc ${booking.timeEnd} ${dateText}`,
+          time: `${formatNotificationDate(endAt)} · Kết thúc ${booking.timeEnd}`,
           category: "checkin" as const,
           severity: "critical" as const,
           createdAt: endAt.getTime(),
@@ -258,7 +254,7 @@ function buildCheckinNotifications(
           id: `checkin-late-${booking.id}`,
           title: "Sân chưa check-in",
           message: `${courtText} đã trễ check-in ${minutesSince(now, startAt)} phút. Booking ${bookingRef}${customerText ? ` - ${customerText}` : ""}.`,
-          time: `Bắt đầu ${booking.timeStart} ${dateText}`,
+          time: `${formatNotificationDate(startAt)} · Bắt đầu ${booking.timeStart}`,
           category: "checkin" as const,
           severity: "warning" as const,
           createdAt: lateAt.getTime(),
@@ -279,7 +275,7 @@ function buildCheckinNotifications(
       id: `cleanup-${booking.id}`,
       title: "Sân đã hết giờ",
       message: `${courtText} đã hết giờ. Nhân viên đến dọn sân. Booking ${bookingRef}${customerText ? ` - ${customerText}` : ""}.`,
-      time: `Kết thúc ${booking.timeEnd} ${dateText}`,
+      time: `${formatNotificationDate(endAt)} · Kết thúc ${booking.timeEnd}`,
       category: "booking" as const,
       severity: booking.status === "playing" ? "critical" as const : "warning" as const,
       createdAt: endAt.getTime(),
@@ -329,7 +325,7 @@ function buildCancellationNotifications(
       id: `booking-cancelled-${booking.id}-${booking.cancelledAt}`,
       title: "Booking vừa bị hủy",
       message: `${courtText} đã bị hủy${cancelledBy ? ` bởi ${cancelledBy}` : ""}. Booking ${bookingRef}${customerText ? ` - ${customerText}` : ""}. Lý do: ${reasonText}`,
-      time: `Hủy lúc ${cancelledAt.toLocaleString("vi-VN")}`,
+      time: formatNotificationDateTime(cancelledAt),
       category: "booking" as const,
       severity: "warning" as const,
       createdAt: cancelledAt.getTime(),
@@ -365,7 +361,7 @@ function buildInventoryNotifications(transactions: any[], routes?: NotificationR
         id: `inventory-tx-${tx.id}`,
         title,
         message,
-        time: new Date(txTime).toLocaleString("vi-VN"),
+        time: formatNotificationDateTime(new Date(txTime)),
         category: "inventory" as const,
         severity: isImport ? ("info" as const) : ("warning" as const),
         createdAt: txTime,
@@ -417,7 +413,7 @@ function buildTransferNotifications(transfers: any[], routes?: NotificationRoute
         id: `transfer-notif-${tf.id}`,
         title,
         message: `Mã ${reference}: Điều chuyển ${itemsCount} mặt hàng từ kho "${fromWh}" sang kho "${toWh}". Trạng thái: ${statusLabel}.`,
-        time: new Date(tfTime).toLocaleString("vi-VN"),
+        time: formatNotificationDateTime(new Date(tfTime)),
         category: "inventory" as const,
         severity,
         createdAt: tfTime,
@@ -472,7 +468,7 @@ function buildSalesOrderNotifications(orders: any[], routes?: NotificationRouteF
         id: `sales-order-${o.id}`,
         title,
         message: `Mã ${formatSalesOrderReference(o.orderCode || o.order_code || o.sales_code || o.code || o.id, o.created_at || o.createdAt)}: Khách ${customer} mua ${itemsCount} sản phẩm. Tổng tiền: ${formatVND(totalAmount)}. Trạng thái: ${statusLabel}.`,
-        time: new Date(oTime).toLocaleString("vi-VN"),
+        time: formatNotificationDateTime(new Date(oTime)),
         category: "sales" as const,
         severity,
         createdAt: oTime,
@@ -491,7 +487,7 @@ function buildLowStockNotifications(lowStockItems: any[], routes?: NotificationR
       id: `low-stock-${recordWarehouseId(item) ?? "all"}-${sku}`,
       title: "Cảnh báo hết hàng / tồn thấp",
       message: `Sản phẩm "${name}" (${sku}) sắp hết hàng. Hiện chỉ còn ${quantity} trong kho. Hãy lên kế hoạch tạo đơn PO nhập thêm hàng.`,
-      time: "Cập nhật thực tế",
+      time: formatNotificationDate(new Date()),
       category: "inventory" as const,
       severity: "critical" as const,
       createdAt: Date.now(),
@@ -500,13 +496,6 @@ function buildLowStockNotifications(lowStockItems: any[], routes?: NotificationR
     }
   })
 }
-
-// Default notifications (will be replaced by real API later)
-const defaultNotifications = [
-  { id: 1, title: "Đơn hàng mới", message: "Có 3 đơn hàng mới cần xử lý", time: "5 phút trước", read: false, priority: "high" as const },
-  { id: 2, title: "Tồn kho thấp", message: "5 sản phẩm sắp hết hàng", time: "1 giờ trước", read: false, priority: "medium" as const },
-  { id: 3, title: "Hệ thống", message: "Sao lưu dữ liệu hoàn tất", time: "3 giờ trước", read: true, priority: "low" as const },
-]
 
 // Booking Status Badge
 export function BookingStatusBadge({ status }: { status: string }) {
@@ -597,6 +586,7 @@ export function NotificationBell() {
   const [isLoading, setIsLoading] = useState(false)
   const [activeCategory, setActiveCategory] = useState<NotificationCategory | "all">("all")
   const [soundEnabled, setSoundEnabled] = useState(true)
+  const [open, setOpen] = useState(false)
 
   useEffect(() => {
     setSoundEnabled(isNotificationSoundEnabled())
@@ -614,6 +604,7 @@ export function NotificationBell() {
     setIsLoading(true)
     try {
       const isAdmin = user.role === "admin"
+      const isManager = user.permissions?.staffType === "manager"
       let scope: WarehouseScope | null = null
       let scopedBranchId: number | undefined
 
@@ -622,21 +613,22 @@ export function NotificationBell() {
         const warehouses = warehouseRes.success ? warehouseRes.data : []
         scope = resolveWarehouseScope(user, warehouses)
 
-        if (!scope?.warehouseId) {
+        if (!scope && !isManager) {
           setNotifs([])
           return
         }
 
-        scopedBranchId = scope.branchId ?? undefined
+        scopedBranchId = scope?.branchId ?? undefined
       }
 
+      const allBranches = isAdmin || (isManager && !scope)
       const [bookingsRes, txRes, transfersRes, salesRes, lowStockRes, trainingRes] = await Promise.all([
-        isAdmin || scopedBranchId
+        allBranches || scopedBranchId
           ? bookingApi.getAll(scopedBranchId ? { branchId: scopedBranchId } : undefined).catch(() => ({ bookings: [] }))
           : Promise.resolve({ bookings: [] }),
         inventoryApi.getTransactions().catch(() => ({ success: false, data: [] })),
         transferApi.getAll().catch(() => ({ success: false, data: [] })),
-        isAdmin || scopedBranchId
+        allBranches || scopedBranchId
           ? salesOrderApi.getAll(scopedBranchId ? { branchId: scopedBranchId } : undefined).catch(() => ({ success: false, data: [] }))
           : Promise.resolve({ success: false, data: [] }),
         inventoryApi.getLowStock().catch(() => ({ success: false, data: [] })),
@@ -656,7 +648,7 @@ export function NotificationBell() {
       }))
 
       // Phát âm thanh tuần tự giữa các thông báo đào tạo / lịch HLV mới phát sinh
-      if (isAdmin && trainingRes.length > 0) {
+      if (trainingRes.length > 0) {
         const announced = getAnnouncedIds(user.id)
         const freshTraining = trainingRes.filter(
           (t) => !announced.has(t.id) && (t.severity === "critical" || !dismissedSet.has(t.id)),
@@ -673,6 +665,7 @@ export function NotificationBell() {
               message: t.message,
               soundType: t.soundType,
               severity: t.severity,
+              timeLabel: t.timeLabel,
               href: t.href,
             })),
           )
@@ -685,10 +678,10 @@ export function NotificationBell() {
       const rawSalesOrders = (salesRes as any)?.data || []
       const rawLowStockItems = lowStockRes.success ? lowStockRes.data : []
 
-      const transactions = isAdmin ? rawTransactions : filterByWarehouseScope(rawTransactions, scope)
-      const transfers = isAdmin ? rawTransfers : filterTransfersByWarehouseScope(rawTransfers, scope)
-      const salesOrders = isAdmin ? rawSalesOrders : filterByBranchScope(rawSalesOrders, scope)
-      const lowStockItems = isAdmin ? rawLowStockItems : filterByWarehouseScope(rawLowStockItems, scope)
+      const transactions = allBranches ? rawTransactions : filterByWarehouseScope(rawTransactions, scope)
+      const transfers = allBranches ? rawTransfers : filterTransfersByWarehouseScope(rawTransfers, scope)
+      const salesOrders = allBranches ? rawSalesOrders : filterByBranchScope(rawSalesOrders, scope)
+      const lowStockItems = allBranches ? rawLowStockItems : filterByWarehouseScope(rawLowStockItems, scope)
       const routes = createNotificationRoutes(user, scope)
 
       const generated = [
@@ -747,7 +740,8 @@ export function NotificationBell() {
 
   const openNotification = (item: AppNotification) => {
     if (!item.href) return
-    router.push(item.href)
+    setOpen(false)
+    followNotification(item.href, router.push)
   }
 
   const dismissWarnings = () => {
@@ -766,7 +760,7 @@ export function NotificationBell() {
   return (
     <>
     <NotificationToastOverlay />
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button className="relative p-2 rounded-lg hover:bg-muted transition-all duration-200 active:scale-95" aria-label="Thông báo">
           <Bell className="h-5 w-5 text-muted-foreground" />
@@ -881,7 +875,7 @@ export function NotificationBell() {
                   tabIndex={item.href ? 0 : undefined}
                   onClick={() => openNotification(item)}
                   onKeyDown={(event) => {
-                    if (!item.href) return
+                    if (!item.href || event.target !== event.currentTarget) return
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault()
                       openNotification(item)

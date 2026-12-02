@@ -1,6 +1,7 @@
 import { BrandLogo, BrandWordmark } from "@/components/brand"
+import Image from "next/image"
 import Link from "next/link"
-import { MapPin, Phone, Mail, Clock, ChevronRight } from "lucide-react"
+import { MapPin, Phone, Mail, Clock, ChevronRight, Facebook } from "lucide-react"
 
 const footerLinks = [
   { href: "/", label: "Trang chủ" },
@@ -25,21 +26,27 @@ export function Footer() {
             <p className="text-base leading-relaxed text-muted-foreground mb-6 max-w-sm">
               Hệ thống đặt sân cầu lông và cung cấp phụ kiện thể thao chính hãng hàng đầu Việt Nam.
             </p>
-            <div className="flex items-center gap-3">
-              {[
-                { name: "Facebook", letter: "F", color: "hover:bg-primary" },
-                { name: "Zalo", letter: "Z", color: "hover:bg-primary" },
-                { name: "Instagram", letter: "I", color: "hover:bg-primary" },
-                { name: "YouTube", letter: "Y", color: "hover:bg-red-600" },
-              ].map(s => (
-                <span
-                  key={s.name}
-                  title={s.name}
-                  className={`inline-flex h-11 w-11 items-center justify-center rounded-lg bg-accent text-base font-bold text-muted-foreground ${s.color} hover:text-white transition-all duration-200 cursor-pointer`}
-                >
-                  {s.letter}
+            <div className="flex flex-wrap gap-2.5">
+              <a
+                href="https://www.facebook.com/share/19mUsE4NoF/?mibextid=wwXIfr"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-blue-100 bg-blue-50 px-3 text-sm font-semibold text-blue-900 transition-colors hover:bg-blue-100"
+              >
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#1877f2] text-white">
+                  <Facebook aria-hidden className="size-4 fill-current" />
                 </span>
-              ))}
+                Facebook
+              </a>
+              <a
+                href="https://zalo.me/0394183163"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-blue-100 bg-blue-50 px-3 text-sm font-semibold text-blue-900 transition-colors hover:bg-blue-100"
+              >
+                <Image src="/brand/zalo-icon.png" alt="" width={24} height={24} />
+                Zalo 0394183163
+              </a>
             </div>
           </div>
 

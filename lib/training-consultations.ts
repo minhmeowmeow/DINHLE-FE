@@ -176,9 +176,9 @@ export const consultationApi = {
       method: "POST",
       body: JSON.stringify(data),
     }),
-  list: (page: number, status: string, type = "") =>
+  list: (page: number, status: string, type = "", id?: string) =>
     apiFetch<{ items: Consultation[]; total: number; page: number; pageSize: number }>(
-      `/training/consultations?page=${page}${status ? `&status=${status}` : ""}${type ? `&type=${type}` : ""}`,
+      `/training/consultations?page=${page}${status ? `&status=${status}` : ""}${type ? `&type=${type}` : ""}${id ? `&id=${encodeURIComponent(id)}` : ""}`,
     ),
   update: (id: string, data: { status: ConsultationStatus; internalNote?: string }) =>
     apiFetch<Consultation>(`/training/consultations/${id}`, {

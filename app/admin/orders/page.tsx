@@ -296,6 +296,7 @@ export default function AdminAllOrdersPage() {
     const orderId = searchParams.get("orderId")
     if (orderId) {
       setSearch(orderId)
+      setWarehouseFilter("all")
       setPage(1)
     }
   }, [searchParams])
@@ -447,7 +448,7 @@ export default function AdminAllOrdersPage() {
                   </TableCell>
                 </TableRow>
               ) : paginatedRows.map((row, idx) => (
-                <TableRow key={`${row.type}-${row.id}`} className={cn("hover:bg-muted/50", idx % 2 !== 0 && "bg-muted/20")}>
+                <TableRow key={`${row.type}-${row.id}`} id={row.type === "sale" ? `notification-sale-${row.raw?.rawId ?? row.raw?.id}` : undefined} className={cn("hover:bg-muted/50", idx % 2 !== 0 && "bg-muted/20")}>
                   <TableCell className="font-mono text-xs text-primary font-semibold max-w-[140px] truncate">{row.id}</TableCell>
                   <TableCell><OrderTypeBadge type={row.type} /></TableCell>
                   <TableCell className="text-sm">{row.date}</TableCell>

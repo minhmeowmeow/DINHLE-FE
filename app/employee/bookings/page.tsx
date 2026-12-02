@@ -21,7 +21,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { BookingStatusBadge, PaymentBadge } from "@/components/shared"
 import { BUSINESS_TIME_ZONE, calendarDateFromKey, calendarDateKey, formatBookingReference, formatDateLabel, formatVND, generateTimeSlots, getBusinessDate, isSlotPast } from "@/lib/utils"
 import { useCourtTrainingSlots } from "@/hooks/use-court-training-slots"
-import { branchApi, courtApi, bookingApi, userApi, ApiBooking, ApiBranch, ApiCourt, ApiUser } from "@/lib/api"
+import { branchApi, courtApi, bookingApi, ApiBooking, ApiBranch, ApiCourt } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth-context"
 import {
@@ -890,11 +890,11 @@ function ScheduleView({
 
   // User account picker state
   const [qbUserSearch, setQbUserSearch] = useState("")
-  const [qbUserResults, setQbUserResults] = useState<ApiUser[]>([])
-  const [qbSelectedUser, setQbSelectedUser] = useState<ApiUser | null>(null)
+  const [qbUserResults, setQbUserResults] = useState<Awaited<ReturnType<typeof bookingApi.searchCustomers>>>([])
+  const [qbSelectedUser, setQbSelectedUser] = useState<(typeof qbUserResults)[number] | null>(null)
   const [qbUserLoading, setQbUserLoading] = useState(false)
   const [qbUserPickerOpen, setQbUserPickerOpen] = useState(false)
-  const qbUserSearchCacheRef = useRef<Map<string, ApiUser[]>>(new Map())
+  const qbUserSearchCacheRef = useRef<Map<string, typeof qbUserResults>>(new Map())
   const qbUserSearchReqRef = useRef(0)
 
   // Debounced user search
@@ -918,14 +918,8 @@ function ScheduleView({
       const requestId = ++qbUserSearchReqRef.current
       setQbUserLoading(true)
       try {
-        const res = await userApi.getAll({ ...(keyword && { search: keyword }), limit: 10, role: 'user' })
+        const users = await bookingApi.searchCustomers(keyword)
         if (requestId !== qbUserSearchReqRef.current) return
-        let users = res.users || []
-        if (keyword && users.length === 0) {
-          const fallback = await userApi.getAll({ search: keyword, limit: 10 })
-          if (requestId !== qbUserSearchReqRef.current) return
-          users = fallback.users || []
-        }
         qbUserSearchCacheRef.current.set(cacheKey, users)
         setQbUserResults(users)
       } catch { setQbUserResults([]) }
@@ -1795,6 +1789,9 @@ export default function EmployeeBookings() {
 
     setActiveTab("all")
     setSearch(bookingId)
+    setDateFilterMode("all")
+    setViewMode("list")
+    setExpandedRow(bookingId)
   }, [searchParams])
 
   const filtered = useMemo(() => {
@@ -2198,7 +2195,7 @@ export default function EmployeeBookings() {
 
                       return (
                       <Fragment key={booking.id}>
-                        <TableRow
+                        <TableRow id={`notification-booking-${booking.id}`}
                           className={cn(
                             "cursor-pointer hover:bg-muted/50 transition-colors",
                             idx % 2 !== 0 && "bg-muted/20",

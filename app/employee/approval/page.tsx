@@ -260,6 +260,7 @@ function OrderDetail({ order }: { order: SalesOrder }) {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function ApprovalPage() {
   const searchParams = useSearchParams()
+  const [activeTab, setActiveTab] = useState("orders")
   const [orders, setOrders]           = useState<SalesOrder[]>([])
   const [loading, setLoading]         = useState(true)
   const [search, setSearch]           = useState("")
@@ -296,6 +297,7 @@ export default function ApprovalPage() {
 
     setSearch(orderId)
     setStatusFilter("all")
+    setActiveTab("orders")
   }, [searchParams])
 
   // ── Stats ───────────────────────────────────────────────────────────────
@@ -312,7 +314,7 @@ export default function ApprovalPage() {
       if (statusFilter !== "all" && o.status !== statusFilter) return false
       if (search) {
         const q = search.toLowerCase()
-        return o.id.toLowerCase().includes(q) || o.customer.toLowerCase().includes(q) || o.phone.includes(q)
+        return o.id.toLowerCase().includes(q) || o.rawId?.toLowerCase().includes(q) || o.customer.toLowerCase().includes(q) || o.phone.includes(q)
       }
       return true
     })
@@ -391,7 +393,7 @@ export default function ApprovalPage() {
         ))}
       </div>
 
-      <Tabs defaultValue="orders">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="mb-4">
           <TabsTrigger value="orders" className="gap-1.5">
             <Receipt className="h-3.5 w-3.5" /> Đơn hàng
@@ -464,7 +466,7 @@ export default function ApprovalPage() {
                   </TableHeader>
                   <TableBody>
                     {filteredOrders.map(order => (
-                      <TableRow key={order.id} className={cn("hover:bg-muted/50", order.status === "pending" && "bg-red-50/30")}>
+                      <TableRow key={order.id} id={`notification-sale-${order.rawId}`} className={cn("hover:bg-muted/50", order.status === "pending" && "bg-red-50/30")}>
                         <TableCell className="font-mono text-xs text-red-600 font-semibold">
                           <div>{getApprovalOrderCode(order)}</div>
                           {order.source === "online" && (

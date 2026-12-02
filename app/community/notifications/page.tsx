@@ -12,6 +12,7 @@ import {
 } from '@/lib/community-api'
 import { useAuth } from '@/lib/auth-context'
 import { cn } from '@/lib/utils'
+import { followNotification } from '@/lib/notifications'
 import { CommunityLeftNav } from '@/components/community/navigation'
 
 const iconMap: Record<
@@ -78,6 +79,7 @@ export default function NotificationsPage() {
   }
 
   async function handleOpenNotification(notification: CommunityNotification) {
+    followNotification(notification.link || '/community/feed', router.push)
     if (notification.unread && !notification.id.startsWith('booking-')) {
       const result = await communityApi.markNotificationRead(notification.id)
       if (result.success) {
@@ -95,7 +97,6 @@ export default function NotificationsPage() {
       )
     }
 
-    router.push(notification.link || '/community/feed')
   }
 
   if (!isAuthLoading && (!user || user.role === 'guest')) {

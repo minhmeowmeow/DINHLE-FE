@@ -286,7 +286,7 @@ export function MatchCard({
   }
 
   return (
-    <article className="flex flex-col rounded-3xl border border-border bg-card p-5 transition-shadow hover:shadow-[0_8px_30px_-12px_rgba(0,0,0,0.18)]">
+    <article id={`notification-match-${match.id}`} className="flex flex-col rounded-3xl border border-border bg-card p-5 transition-shadow hover:shadow-[0_8px_30px_-12px_rgba(0,0,0,0.18)]">
       <div className="flex items-start justify-between gap-3">
         <div>
           <span

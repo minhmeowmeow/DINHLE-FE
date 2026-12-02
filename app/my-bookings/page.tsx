@@ -1,6 +1,8 @@
 "use client"
 
 import { Navbar } from "@/components/navbar"
+import { AccountAvatar } from "@/components/account-avatar"
+import { useSearchParams } from "next/navigation"
 import { Footer } from "@/components/footer"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -23,7 +25,7 @@ import {
   RefreshCw, SkipForward, XCircle, ChevronRight, Loader2,
 } from "lucide-react"
 import QRCode from "react-qr-code"
-import { Fragment, useState, useEffect } from "react"
+import { Fragment, Suspense, useState, useEffect } from "react"
 import { formatVND, formatBookingReference, formatHDReference } from "@/lib/utils"
 import { bookingApi, courtApi, orderApi, fixedScheduleApi, type ApiBooking, type ApiOrder } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -254,7 +256,7 @@ function BookingCard({ booking, onCancel }: { booking: ApiBooking; onCancel?: (i
   }
 
   return (
-    <Card className="hover:-translate-y-0.5 transition-all duration-200 hover:shadow-md">
+    <Card id={`notification-booking-${booking.id}`} className="hover:-translate-y-0.5 transition-all duration-200 hover:shadow-md">
       <CardContent className="p-4">
         <div className="flex gap-4">
           <div className="flex flex-col items-center justify-center rounded-lg bg-primary px-3 py-2 text-primary-foreground shrink-0 min-w-[60px]">
@@ -724,6 +726,7 @@ function FixedScheduleCard({
 
   return (
     <Card
+      id={`notification-fixed-schedule-${schedule.id}`}
       className="hover:-translate-y-0.5 transition-all duration-200 hover:shadow-md cursor-pointer group"
       onClick={() => onViewDetail(schedule.id)}
     >
@@ -1180,8 +1183,9 @@ function ProfileSettingsForm() {
       )}
 
       <Card>
-        <CardHeader><CardTitle className="font-serif text-lg flex items-center gap-2"><UserIcon className="h-5 w-5 text-primary" /> Tài khoản</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="font-serif text-lg flex items-center gap-2">Tài khoản</CardTitle></CardHeader>
         <CardContent className="space-y-4">
+          <div className="flex items-center gap-3"><AccountAvatar /><span className="text-sm">Ảnh đại diện</span></div>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label className="text-sm text-muted-foreground">Tên đăng nhập</Label>
@@ -1500,9 +1504,24 @@ function OrderHistoryView() {
 
 /* ─── Main Page ─────────────────────────────────────────────── */
 export default function MyBookingsPage() {
+  return <Suspense><MyBookings /></Suspense>
+}
+
+function MyBookings() {
   const { user } = useAuth()
+  const searchParams = useSearchParams()
   const [activePage, setActivePage] = useState<SidebarPage>("bookings")
+  const [bookingTab, setBookingTab] = useState("regular")
+  const [regularTab, setRegularTab] = useState("upcoming")
   const [allBookings, setAllBookings] = useState<ApiBooking[]>([])
+
+  useEffect(() => {
+    const tab = searchParams.get("tab")
+    if (tab !== "regular" && tab !== "fixed") return
+    setActivePage("bookings")
+    setBookingTab(tab)
+    setRegularTab("upcoming")
+  }, [searchParams])
 
   useEffect(() => {
     if (!user || user.role === "guest" || activePage !== "bookings") return
@@ -1573,7 +1592,7 @@ export default function MyBookingsPage() {
                     <h1 className="font-serif text-2xl font-extrabold">Lịch đặt của tôi</h1>
 
                     {/* ✨ Tabs: Booking thường + Lịch cố định */}
-                    <Tabs defaultValue="regular" className="mt-6">
+                    <Tabs value={bookingTab} onValueChange={setBookingTab} className="mt-6">
                       <TabsList>
                         <TabsTrigger value="regular" className="gap-1.5">
                           <Calendar className="h-3.5 w-3.5" />
@@ -1587,7 +1606,7 @@ export default function MyBookingsPage() {
 
                       {/* Tab booking thường - giữ nguyên code cũ */}
                       <TabsContent value="regular" className="mt-4">
-                        <Tabs defaultValue="upcoming">
+                        <Tabs value={regularTab} onValueChange={setRegularTab}>
                           <TabsList>
                             <TabsTrigger value="upcoming">Sắp tới ({upcoming.length})</TabsTrigger>
                             <TabsTrigger value="completed">Hoàn thành ({completed.length})</TabsTrigger>

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth-context"
+import { AccountAvatar } from "@/components/account-avatar"
 import { useCart } from "@/lib/cart-context"
 
 // ═══════════════════════════════════════════════════════════════
@@ -279,16 +280,17 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
                     variant="ghost"
                     className="h-12 rounded-lg text-muted-foreground hover:text-primary hover:bg-accent gap-1.5 px-2 transition-all duration-200"
                   >
-                    <div className="h-7 w-7 rounded-full bg-primary/20 text-primary flex items-center justify-center text-sm font-bold">
-                      {user.fullName.charAt(0).toUpperCase()}
-                    </div>
+                    <AccountAvatar editable={false} className="size-7" />
                     <span className="text-base font-semibold max-w-[100px] truncate">{user.fullName}</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-64 bg-popover text-foreground border-border">
-                  <div className="px-3 py-2">
-                    <p className="text-base font-semibold">{user.fullName}</p>
-                    <p className="text-sm text-muted-foreground">@{user.username}</p>
+                  <div className="flex items-center gap-2 px-3 py-2">
+                    <AccountAvatar />
+                    <div className="min-w-0">
+                      <p className="truncate text-base font-semibold">{user.fullName}</p>
+                      <p className="truncate text-sm text-muted-foreground">@{user.username}</p>
+                    </div>
                   </div>
                   <DropdownMenuSeparator className="bg-accent" />
                   <DropdownMenuItem asChild className="hover:bg-accent focus:bg-accent cursor-pointer">
@@ -519,9 +521,7 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
               ) : user ? (
                 <>
                   <div className="flex items-center gap-3 px-4 py-2">
-                    <div className="h-8 w-8 rounded-full bg-primary/20 text-primary flex items-center justify-center text-base font-bold">
-                      {user.fullName.charAt(0).toUpperCase()}
-                    </div>
+                    <AccountAvatar />
                     <div className="min-w-0">
                       <p className="break-words text-base font-semibold text-foreground">{user.fullName}</p>
                       <p className="break-words text-sm text-muted-foreground">@{user.username}</p>

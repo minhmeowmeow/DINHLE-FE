@@ -296,8 +296,9 @@ export const communityApi = {
     return (res.data as CommunityPostDetailResponse) || null
   },
 
-  getMatches: async (filters?: { district?: string; level?: string; slot?: string }): Promise<CommunityMatchesResponse> => {
+  getMatches: async (filters?: { id?: string; district?: string; level?: string; slot?: string }): Promise<CommunityMatchesResponse> => {
     const params = new URLSearchParams()
+    if (filters?.id) params.set('id', filters.id)
     if (filters?.district) params.set('district', filters.district)
     if (filters?.level) params.set('level', filters.level)
     if (filters?.slot) params.set('slot', filters.slot)

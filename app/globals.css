@@ -329,3 +329,8 @@
 [data-slot="card"] {
   box-shadow: 0 8px 28px -14px rgb(62 14 30 / 30%);
 }
+[data-notification-focused],
+[id^="notification-"]:target {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}

@@ -15,7 +15,7 @@ import {
   ContextMenuShortcut,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
-import { branchApi, bookingApi, courtApi, inventoryApi, type ApiCourt } from "@/lib/api"
+import { branchApi, bookingApi, courtApi, inventoryApi, type ApiBranch, type ApiCourt } from "@/lib/api"
 import { formatBookingReference, formatVND } from "@/lib/utils"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth-context"
@@ -37,6 +37,13 @@ import { type CourtServiceCheckoutMetaByBooking } from "@/lib/court-services-sto
 
 type Court = ApiCourt
 type ServiceCategory = "racket" | "apparel" | "water" | "shoes"
+
+interface WarehouseBranch {
+  id: number
+  name: string
+  branchId?: number | null
+  branch_id?: number | null
+}
 
 interface ServiceOption {
   key: string
@@ -192,12 +199,6 @@ function toMinuteOfDay(time: string) {
   return h * 60 + m
 }
 
-function getBranchFromWarehouse(warehouse: string | undefined, branches: { id: number; name: string }[]) {
-  if (!warehouse) return null
-  const area = warehouse.replace("Kho ", "")
-  return branches.find((branch) => branch.name.includes(area))?.name || null
-}
-
 function buildServiceHash(lines: ServiceLine[]) {
   return JSON.stringify(
     [...lines]
@@ -216,7 +217,11 @@ function buildServiceHash(lines: ServiceLine[]) {
 export default function EmployeeCourtServicesPage() {
   const { user } = useAuth()
   const [courts, setCourts] = useState<Court[]>([])
-  const [branches, setBranches] = useState<{ id: number; name: string }[]>([])
+  const [branches, setBranches] = useState<ApiBranch[]>([])
+  const [warehouseBranches, setWarehouseBranches] = useState<WarehouseBranch[] | null>(null)
+  const assignedBranchId = Number(user?.branchId) || 0
+  const warehouseId = Number(user?.warehouseId) || 0
+  const needsWarehouseBranch = !assignedBranchId && Boolean(warehouseId || user?.warehouse)
   const [now, setNow] = useState<Date>(new Date())
   const [selectedDate, setSelectedDate] = useState<Date>(new Date())
   const [bookings, setBookings] = useState<BookingItem[]>([])
@@ -229,28 +234,35 @@ export default function EmployeeCourtServicesPage() {
   const [hubWarehouseId, setHubWarehouseId] = useState<number | null>(null)
   const [isSyncing, setIsSyncing] = useState(false)
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null)
+  const bookingRequest = useRef(0)
 
   useEffect(() => {
-    courtApi.getAll().then((data) => {
-      if (Array.isArray(data)) setCourts(data)
-    }).catch(() => setCourts([]))
-
-    branchApi.getAll().then((data: any) => {
-      if (Array.isArray(data)) {
-        setBranches(data.map((branch: any) => ({ id: branch.id, name: branch.name })))
-      }
-    }).catch(() => setBranches([]))
+    courtApi.getAll().then(setCourts).catch(() => setCourts([]))
+    branchApi.getAll().then(setBranches).catch(() => setBranches([]))
   }, [])
 
-  const employeeBranch = useMemo(
-    () => getBranchFromWarehouse(user?.warehouse, branches),
-    [user?.warehouse, branches]
-  )
+  useEffect(() => {
+    if (!needsWarehouseBranch) return
+    let active = true
+    inventoryApi.getWarehouses().then(({ data }) => {
+      if (active) setWarehouseBranches(data)
+    }).catch(() => {
+      if (active) setWarehouseBranches([])
+    })
+    return () => { active = false }
+  }, [needsWarehouseBranch])
 
-  const branchCourts = useMemo(() => {
-    if (!employeeBranch) return []
-    return courts.filter((court) => court.branch === employeeBranch)
-  }, [courts, employeeBranch])
+  const warehouse = needsWarehouseBranch ? warehouseBranches?.find((item) =>
+    warehouseId ? Number(item.id) === warehouseId : item.name === user?.warehouse,
+  ) : undefined
+  const employeeBranchId = assignedBranchId || Number(warehouse?.branchId ?? warehouse?.branch_id) || 0
+  const branchCourts = useMemo(
+    () => courts.filter((court) => employeeBranchId > 0 && court.branchId === employeeBranchId),
+    [courts, employeeBranchId],
+  )
+  const employeeBranchName = branches.find((branch) => Number(branch.id) === employeeBranchId)?.name
+    || branchCourts[0]?.branch
+    || `Cơ sở ${employeeBranchId}`
 
   useEffect(() => {
     dirtyBookingsRef.current = dirtyBookings
@@ -337,15 +349,18 @@ export default function EmployeeCourtServicesPage() {
   }, [user?.warehouseId, user?.warehouse])
 
   const fetchBookings = useCallback(async () => {
-    if (!employeeBranch) {
+    const requestId = ++bookingRequest.current
+    if (!employeeBranchId || branchCourts.length === 0) {
       setBookings([])
+      setIsSyncing(false)
       return
     }
 
     setIsSyncing(true)
     const date = formatDateInput(selectedDate)
     try {
-      const res = await bookingApi.getAll({ date, limit: 2000 }) as any
+      const res = await bookingApi.getAll({ branchId: employeeBranchId, date, limit: 2000 }) as any
+      if (requestId !== bookingRequest.current) return
       const bookingRows = res.bookings || []
       const branchCourtIds = new Set(branchCourts.map((court) => court.id))
       const mapped: BookingItem[] = bookingRows
@@ -391,23 +406,23 @@ export default function EmployeeCourtServicesPage() {
       })
       setLastSyncedAt(new Date())
     } catch {
-      setBookings([])
+      if (requestId === bookingRequest.current) setBookings([])
     } finally {
-      setIsSyncing(false)
+      if (requestId === bookingRequest.current) setIsSyncing(false)
     }
-  }, [branchCourts, employeeBranch, selectedDate])
+  }, [branchCourts, employeeBranchId, selectedDate])
 
   useEffect(() => {
     fetchBookings()
   }, [fetchBookings])
 
   useEffect(() => {
-    if (!employeeBranch) return
+    if (!employeeBranchId) return
     const intervalId = window.setInterval(() => {
       fetchBookings()
     }, 10000)
     return () => window.clearInterval(intervalId)
-  }, [employeeBranch, fetchBookings])
+  }, [employeeBranchId, fetchBookings])
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
@@ -743,11 +758,15 @@ export default function EmployeeCourtServicesPage() {
     setSelectedDate(next)
   }
 
-  if (!employeeBranch) {
+  if (!employeeBranchId) {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
         <Building2 className="h-10 w-10 opacity-40 mb-3" />
-        <p className="text-sm">Khong xac dinh duoc chi nhanh tu kho nhan vien.</p>
+        <p className="text-sm">
+          {needsWarehouseBranch && warehouseBranches === null
+            ? "Đang xác định cơ sở làm việc…"
+            : "Không xác định được cơ sở làm việc của tài khoản nhân viên."}
+        </p>
       </div>
     )
   }
@@ -789,7 +808,7 @@ export default function EmployeeCourtServicesPage() {
         <Card>
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground">Chi nhanh</p>
-            <p className="text-sm font-semibold mt-1">{employeeBranch.replace(/^(?:BadmintonHub|ĐĨNH LÊ BADMINTON)\s+/, "")}</p>
+            <p className="text-sm font-semibold mt-1">{employeeBranchName.replace(/^(?:BadmintonHub|ĐĨNH LÊ BADMINTON)\s+/, "")}</p>
           </CardContent>
         </Card>
         <Card>

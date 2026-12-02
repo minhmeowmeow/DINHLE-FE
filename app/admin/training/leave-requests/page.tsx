@@ -1,8 +1,9 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { Suspense, useEffect, useRef, useState } from "react"
 import { useLiveRefresh } from "@/hooks/use-live-refresh"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import {
   Ban,
   Check,
@@ -21,6 +22,11 @@ import {
 } from "@/lib/training-api"
 
 export default function AdminLeaveRequestsPage() {
+  return <Suspense><AdminLeaveRequests /></Suspense>
+}
+
+function AdminLeaveRequests() {
+  const requestId = useSearchParams().get("id")
   const [items, setItems] = useState<LeaveRequestItem[]>([])
   const [classes, setClasses] = useState<TrainingClassItem[]>([])
   const [statusFilter, setStatusFilter] = useState<string>("all")
@@ -34,16 +40,16 @@ export default function AdminLeaveRequestsPage() {
   const leavePager = useTrainingPagination(items, 15)
 
   const load = async (background = false) => {
-    const requestId = ++requestSeq.current
+    const serial = ++requestSeq.current
     if (!background) setLoading(true)
     const [leaveList, clsList] = await Promise.all([
-      trainingApi.getLeaveRequests({
+      trainingApi.getLeaveRequests(requestId ? { id: requestId } : {
         ...(statusFilter !== "all" ? { status: statusFilter } : {}),
         ...(classFilter ? { classId: Number(classFilter) } : {}),
       }),
       trainingApi.getClasses(),
     ])
-    if (requestId !== requestSeq.current) return
+    if (serial !== requestSeq.current) return
     setItems(leaveList)
     setClasses(clsList)
     setLoading(false)
@@ -51,7 +57,7 @@ export default function AdminLeaveRequestsPage() {
 
   useEffect(() => {
     load()
-  }, [statusFilter, classFilter])
+  }, [statusFilter, classFilter, requestId])
   useLiveRefresh(() => load(true), 15000, !loading && !actingId && !cancelTarget)
 
   const handleReview = async (id: string, action: "approve" | "reject") => {
@@ -153,7 +159,9 @@ export default function AdminLeaveRequestsPage() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-white p-4">
+      {requestId ? (
+        <Button asChild variant="outline"><Link href="/admin/training/leave-requests">Xem tất cả phiếu</Link></Button>
+      ) : <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-white p-4">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
             { id: "all", label: "Tất cả" },
@@ -189,7 +197,7 @@ export default function AdminLeaveRequestsPage() {
             </option>
           ))}
         </select>
-      </div>
+      </div>}
 
       {feedback && (
         <div

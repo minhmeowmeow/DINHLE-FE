@@ -751,7 +751,7 @@ export default function HubOrdersPage() {
   }
 
   const renderOrderCard = (order: Order) => (
-    <Card key={order.id} className="hover:shadow-md transition-shadow">
+    <Card key={order.id} id={`notification-sale-${order.rawId}`} className="hover:shadow-md transition-shadow">
       <CardContent className="p-4">
         <div className="flex flex-col sm:flex-row sm:items-center gap-4">
           {/* Order info */}

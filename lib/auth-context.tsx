@@ -8,6 +8,7 @@ export interface User {
   id: string
   username: string
   fullName: string
+  avatarUrl?: string | null
   email: string
   phone: string
   address?: string
@@ -29,6 +30,7 @@ interface AuthContextType {
   loginAsGuest: () => void
   logout: () => void
   updateProfile: (data: ProfileUpdateData) => Promise<{ success: boolean; error?: string }>
+  uploadAvatar: (image: File) => Promise<{ success: boolean; error?: string }>
   findUserByPhone: (phone: string) => { success: boolean; username?: string; maskedEmail?: string; email?: string; error?: string }
   resetPassword: (username: string, newPassword: string) => { success: boolean; error?: string }
 }
@@ -85,6 +87,7 @@ function apiUserToUser(apiUser: any): User {
     id: apiUser.id,
     username: apiUser.username,
     fullName: apiUser.fullName || apiUser.full_name || '',
+    avatarUrl: apiUser.avatarUrl ?? null,
     email: apiUser.email || '',
     phone: apiUser.phone || '',
     address: apiUser.address || undefined,
@@ -202,6 +205,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { success: false, error: res.error || "Cập nhật thất bại" }
   }, [user])
 
+  const uploadAvatar = useCallback(async (image: File) => {
+    const token = getToken()
+    if (!token) return { success: false, error: "Chưa đăng nhập" }
+    const { avatarUrl, error } = await authApi.uploadAvatar(image)
+    if (!avatarUrl) return { success: false, error: error || "Không tải được ảnh đại diện" }
+    if (getToken() !== token) return { success: false, error: "Phiên đăng nhập đã thay đổi" }
+    setUser((current) => {
+      if (!current) return current
+      const updated = { ...current, avatarUrl }
+      writeCachedUser(updated)
+      return updated
+    })
+    return { success: true }
+  }, [])
+
   // findUserByPhone & resetPassword: giữ tạm placeholder (cần thêm API endpoint nếu cần)
   const findUserByPhone = useCallback((_phone: string) => {
     return { success: false, error: "Tính năng đang cập nhật" }
@@ -212,7 +230,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, loginAsGuest, logout, updateProfile, findUserByPhone, resetPassword }}>
+    <AuthContext.Provider value={{ user, isLoading, login, register, loginAsGuest, logout, updateProfile, uploadAvatar, findUserByPhone, resetPassword }}>
       {children}
     </AuthContext.Provider>
   )

@@ -14,6 +14,7 @@ export interface QueuedNotificationAlert {
   message: string
   soundType: NotificationSoundType
   severity?: "info" | "warning" | "critical"
+  timeLabel?: string
   href?: string
 }
 

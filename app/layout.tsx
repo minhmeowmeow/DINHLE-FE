@@ -5,6 +5,7 @@ import { AuthProvider } from '@/lib/auth-context'
 import { InventoryProvider } from '@/lib/inventory-context'
 import { CartProvider } from '@/lib/cart-context'
 import { AiChatbox } from '@/components/ai-chatbox'
+import { NotificationTarget } from '@/components/notification-target'
 import { Toaster } from 'sonner'
 import './globals.css'
 
@@ -47,6 +48,7 @@ export default function RootLayout({
           <InventoryProvider>
             <CartProvider>
               {children}
+              <NotificationTarget />
               <AiChatbox />
               <Toaster theme="light" position="top-right" />
             </CartProvider>

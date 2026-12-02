@@ -5,6 +5,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useState, useEffect } from "react"
 import { NotificationBell } from "@/components/shared"
+import { AccountAvatar } from "@/components/account-avatar"
 import {
   LayoutDashboard, Package, ShoppingCart,
   ChevronLeft, ChevronRight, Menu, LogOut,
@@ -214,7 +215,16 @@ function EmployeeTopbar({ collapsed, onMobileMenu }: { collapsed: boolean; onMob
         <button type="button" aria-label="Mở menu" className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-accent lg:hidden" onClick={onMobileMenu}>
           <Menu className="h-5 w-5" />
         </button>
-        <nav className="min-w-0 break-words text-xs text-muted-foreground sm:text-sm">
+        {user && (
+          <div className="flex min-w-0 items-center gap-2 pr-2 sm:border-r">
+            <AccountAvatar />
+            <div className="min-w-0 leading-tight">
+              <p className="truncate text-xs font-semibold">{user.fullName}</p>
+              <p className="hidden truncate text-[11px] text-muted-foreground sm:block">@{user.username}</p>
+            </div>
+          </div>
+        )}
+        <nav className="hidden min-w-0 break-words text-xs text-muted-foreground sm:block sm:text-sm">
           <span>Nhân viên</span>
           <span className="mx-2">/</span>
           <span className="text-foreground font-medium">{breadcrumbMap[pathname] || 'Dashboard'}</span>
@@ -222,15 +232,6 @@ function EmployeeTopbar({ collapsed, onMobileMenu }: { collapsed: boolean; onMob
       </div>
       <div className="flex items-center gap-2.5">
         <NotificationBell />
-        {user && (
-          <div className="hidden sm:flex flex-col items-end leading-tight">
-            <span className="text-xs font-semibold text-foreground">{user.fullName}</span>
-            <span className="text-[11px] text-muted-foreground">@{user.username}</span>
-          </div>
-        )}
-        <div className="h-8 w-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold">
-          {user?.fullName?.charAt(0)?.toUpperCase() || "N"}
-        </div>
       </div>
     </header>
   )

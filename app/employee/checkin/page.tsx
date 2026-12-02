@@ -312,6 +312,7 @@ export default function CheckinPage() {
               </div>
               <Input
                 placeholder="MB-20260606-0001 hoặc UUID booking"
+                id="notification-checkin"
                 value={manualId}
                 onChange={e => setManualId(e.target.value)}
                 className="font-mono text-sm h-11"

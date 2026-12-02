@@ -385,7 +385,7 @@ const DEFAULT_MANAGER_PERMS: StaffPermissions = {
   training: true,
   courts: true,
   reports: false,
-  accounts: true,
+  accounts: false,
   canView: true,
   canEdit: true,
   canDelete: true,
@@ -411,7 +411,6 @@ const MODULE_PERMISSION_ITEMS: Array<{ key: keyof Omit<StaffPermissions, "staffT
   { key: "inventory", label: "Tổng kho & Phiếu ship", desc: "Xem tổng kho (Vin 1 & Vin 3), nhập/xuất, điều chuyển" },
   { key: "training", label: "Đào tạo & Học phí", desc: "Lớp học, học viên, HLV, chốt học phí" },
   { key: "courts", label: "Quản lý sân & Cơ sở", desc: "Thêm/sửa/xóa sân và cấu hình cơ sở" },
-  { key: "accounts", label: "Quản lý tài khoản & Lịch sử", desc: "Quản lý tài khoản và xem lịch sử thao tác (chỉ Admin mới thấy Báo cáo)" },
 ]
 
 const ACTION_PERMISSION_ITEMS: Array<{ key: keyof Omit<StaffPermissions, "staffType">; label: string; desc: string }> = [

@@ -1149,11 +1149,13 @@ export const trainingApi = {
 
   // Leave Requests (Phiếu xin nghỉ phép)
   getLeaveRequests: async (filters?: {
+    id?: string
     classId?: number
     status?: string
     leaveDate?: string
   }): Promise<LeaveRequestItem[]> => {
     const params = new URLSearchParams()
+    if (filters?.id) params.set("id", filters.id)
     if (filters?.classId) params.set("classId", String(filters.classId))
     if (filters?.status) params.set("status", filters.status)
     if (filters?.leaveDate) params.set("leaveDate", filters.leaveDate)
@@ -1266,6 +1268,7 @@ export const trainingApi = {
         status: string
         trainingMode: TrainingMode
         audience: PackageAudience
+        isGaChien: boolean
         programLabel: string
         package: {
           id: number

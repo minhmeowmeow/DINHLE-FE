@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 import { StockLevelIndicator } from "@/components/shared"
-import { formatVND, formatPNKReference, formatPOReference } from "@/lib/utils"
+import { formatVND, formatPNKReference, formatPOReference, formatPXKReference } from "@/lib/utils"
 import { purchaseOrderApi } from "@/lib/api"
 import { useInventory } from "@/lib/inventory-context"
 import { useAuth } from "@/lib/auth-context"
@@ -48,7 +48,9 @@ export default function HubInventoryPage() {
   const searchParams = useSearchParams()
   const { user } = useAuth()
   const ctx = useInventory()
-  const { inventory, adminSlips } = ctx
+  const { inventory, adminSlips, transactions } = ctx
+  const transactionId = searchParams.get("txId")
+  const selectedTransaction = transactions.find((tx) => tx.id === transactionId && tx.warehouse === "Kho Hub")
 
   const [search, setSearch] = useState("")
   const [categoryFilter, setCategoryFilter] = useState("all")
@@ -59,6 +61,8 @@ export default function HubInventoryPage() {
     const sku = searchParams.get("sku")
     if (sku) {
       setSearch(sku)
+      setCategoryFilter("all")
+      setAlertOnly(false)
       setHubInvPage(1)
     }
   }, [searchParams])
@@ -184,6 +188,24 @@ export default function HubInventoryPage() {
         </Button>
       </div>
 
+      {selectedTransaction && (
+        <Card id={`notification-transaction-${selectedTransaction.id}`} className="mb-6">
+          <CardHeader>
+            <CardTitle>
+              {selectedTransaction.type === "import" ? "Phiếu nhập kho" : "Phiếu xuất kho"}{" "}
+              {selectedTransaction.type === "import"
+                ? formatPNKReference(selectedTransaction.id, selectedTransaction.date)
+                : formatPXKReference(selectedTransaction.id, selectedTransaction.date)}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-1 text-sm">
+            <p>{selectedTransaction.productName} ({selectedTransaction.sku}) · {selectedTransaction.qty.toLocaleString("vi-VN")} sản phẩm</p>
+            <p className="text-muted-foreground">{selectedTransaction.date} · {selectedTransaction.warehouse}</p>
+            {selectedTransaction.note && <p>{selectedTransaction.note}</p>}
+          </CardContent>
+        </Card>
+      )}
+
       {pendingImportSlips.length > 0 && (
         <Card className="mb-6 border-red-200 bg-red-50/40">
           <CardHeader className="pb-2">
@@ -286,7 +308,7 @@ export default function HubInventoryPage() {
             </TableHeader>
             <TableBody>
               {paginatedFiltered.map((item, idx) => (
-                <TableRow key={item.id} className={cn(
+                <TableRow key={item.id} id={`notification-stock-${encodeURIComponent(item.sku)}`} className={cn(
                   "hover:bg-muted/50",
                   idx % 2 !== 0 && "bg-muted/20",
                   item.available === 0 && "bg-red-50/50",

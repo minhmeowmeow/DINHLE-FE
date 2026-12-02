@@ -1065,6 +1065,10 @@ export default function AdminBookings() {
 
     setActiveTab("all")
     setSearch(bookingId)
+    setBranchFilter("all")
+    setDateFilter(undefined)
+    setViewMode("list")
+    setExpandedRow(bookingId)
   }, [searchParams])
 
   const filtered = useMemo(() => {
@@ -1371,7 +1375,7 @@ export default function AdminBookings() {
                       const nextStatus = missedCheckin ? "completed" : statusFlow[booking.status]
                       return (
                       <Fragment key={booking.id}>
-                        <TableRow
+                        <TableRow id={`notification-booking-${booking.id}`}
                           className={cn(
                             "cursor-pointer hover:bg-muted/50 transition-colors",
                             idx % 2 !== 0 && "bg-muted/20",

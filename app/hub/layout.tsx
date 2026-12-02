@@ -12,6 +12,7 @@ import {
 import { cn } from "@/lib/utils"
 import { RouteGuard } from "@/components/route-guard"
 import { useAuth } from "@/lib/auth-context"
+import { AccountAvatar } from "@/components/account-avatar"
 import { InventoryProvider } from "@/lib/inventory-context"
 
 const navGroups = [
@@ -67,9 +68,7 @@ function HubSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { collap
       {!collapsed && user && (
         <div className="px-4 py-3 border-b border-sidebar-border">
           <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-xs font-bold text-primary-foreground">
-              <Warehouse className="h-4 w-4" />
-            </div>
+            <AccountAvatar />
             <div>
               <p className="text-sm font-medium text-foreground">{user.fullName}</p>
               <p className="text-xs text-muted-foreground">{user.email}</p>

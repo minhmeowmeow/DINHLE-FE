@@ -1,7 +1,8 @@
 ﻿'use client'
 
-import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense, useEffect, useState } from 'react'
+import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { Loader2, Plus, SlidersHorizontal } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import {
@@ -61,7 +62,12 @@ function isEligibleMatchBooking(booking: ApiBooking) {
 }
 
 export default function MatchesPage() {
+  return <Suspense><Matches /></Suspense>
+}
+
+function Matches() {
   const router = useRouter()
+  const matchId = useSearchParams().get('id')
   const { user } = useAuth()
   const [district, setDistrict] = useState<(typeof districts)[number]>('Tất cả')
   const [level, setLevel] = useState<(typeof levels)[number]>('Mọi trình')
@@ -75,10 +81,10 @@ export default function MatchesPage() {
     let mounted = true
     setLoading(true)
     communityApi
-      .getMatches({ district, level, slot })
+      .getMatches(matchId ? { id: matchId } : { district, level, slot })
       .then((res) => {
         if (!mounted) return
-        setMatches(normalizeMatches(res.matches))
+        setMatches(matchId ? res.matches : normalizeMatches(res.matches))
         setLoading(false)
       })
       .catch(() => {
@@ -89,7 +95,7 @@ export default function MatchesPage() {
     return () => {
       mounted = false
     }
-  }, [district, level, slot])
+  }, [district, level, slot, matchId])
 
   async function handleCreateMatch() {
     if (!user || user.role === 'guest') {
@@ -144,7 +150,11 @@ export default function MatchesPage() {
             ) : null}
           </div>
 
-          <div className="mt-5 rounded-3xl border border-border bg-card p-4">
+          {matchId ? (
+            <Link href="/community/matches" className="mt-5 inline-flex text-sm font-semibold text-primary hover:underline">
+              Xem tất cả kèo
+            </Link>
+          ) : <div className="mt-5 rounded-3xl border border-border bg-card p-4">
             <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
               <SlidersHorizontal className="size-4 text-primary" />
               Bộ lọc
@@ -154,10 +164,12 @@ export default function MatchesPage() {
               <FilterRow label="Trình độ" options={levels} value={level} onChange={setLevel} />
               <FilterRow label="Khung giờ" options={slots} value={slot} onChange={setSlot} />
             </div>
-          </div>
+          </div>}
 
           <p className="mt-5 text-sm text-muted-foreground">
-            {loading ? 'Đang tải kèo...' : `${matches.length} kèo đang tìm người`}
+            {loading ? 'Đang tải kèo...' : matchId
+              ? (matches.length ? 'Kèo từ thông báo' : 'Không tìm thấy kèo từ thông báo.')
+              : `${matches.length} kèo đang tìm người`}
           </p>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             {loading

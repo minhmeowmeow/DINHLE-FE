@@ -220,6 +220,7 @@ export interface ApiUser {
   username: string;
   userCode?: string;
   fullName: string;
+  avatarUrl?: string | null;
   email: string;
   phone: string;
   address: string | null;
@@ -399,6 +400,7 @@ function transformUser(raw: any): ApiUser {
     username: raw.username,
     userCode: raw.userCode || raw.user_code || undefined,
     fullName: raw.fullName || raw.full_name || "",
+    avatarUrl: raw.avatar_url ? `${getApiBase()}${raw.avatar_url}` : raw.avatarUrl ?? null,
     email: raw.email || "",
     phone: raw.phone || "",
     address: raw.address || null,
@@ -606,6 +608,16 @@ export const authApi = {
       return { success: true, user: transformUser(res.data) };
     }
     return { success: false, error: res.message };
+  },
+
+  uploadAvatar: async (image: File) => {
+    const body = new FormData();
+    body.append("image", image);
+    const res = await apiFetch<{ avatar_url: string }>("/auth/me/avatar", { method: "PUT", body });
+    return {
+      avatarUrl: res.success && res.data?.avatar_url ? `${getApiBase()}${res.data.avatar_url}` : undefined,
+      error: res.message,
+    };
   },
 
   // NestJS: PUT /auth/me — BE DTO dùng snake_case
@@ -942,6 +954,12 @@ export const productApi = {
 // ═══════════════════════════════════════════════════════════════
 
 export const bookingApi = {
+  searchCustomers: async (search: string) => {
+    const params = new URLSearchParams({ search });
+    const res = await apiFetch<Pick<ApiUser, "id" | "fullName" | "username" | "phone" | "email">[]>(`/bookings/customers?${params}`);
+    return res.success ? res.data ?? [] : [];
+  },
+
   getTrainingSlots: async (branchId: string, date: string) => {
     const params = new URLSearchParams({ branchId, date });
     const res = await apiFetch<CourtTrainingSlots>(`/bookings/training-slots?${params}`);

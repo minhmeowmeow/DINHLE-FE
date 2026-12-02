@@ -28,6 +28,7 @@ import {
 } from "@/lib/notification-sound"
 import { trainingApi, TrainingNotificationItem } from "@/lib/training-api"
 import { cn } from "@/lib/utils"
+import { followNotification, formatNotificationDateTime } from "@/lib/notifications"
 
 const DISMISSED_TRAINING_NOTIFS_KEY = "bh_dismissed_training_notifs"
 
@@ -49,7 +50,7 @@ export function NotificationToastOverlay() {
     <div className="fixed bottom-5 right-5 z-[100] max-w-sm w-[calc(100vw-2.5rem)] animate-in slide-in-from-bottom-4 fade-in duration-200">
       <div
         onClick={() => {
-          if (item.href) router.push(item.href)
+          if (item.href) followNotification(item.href, router.push)
           setActiveToast(null)
         }}
         className={cn(
@@ -90,6 +91,7 @@ export function NotificationToastOverlay() {
         </div>
         <p className="text-sm font-bold text-zinc-900 mt-1">{item.title}</p>
         <p className="text-xs text-zinc-600 mt-1 leading-relaxed">{item.message}</p>
+        <p className="mt-2 text-xs text-zinc-500">{item.timeLabel || formatNotificationDateTime(new Date())}</p>
       </div>
     </div>
   )
@@ -102,6 +104,12 @@ export function TrainingNotificationBell({ darkTrigger = false }: { darkTrigger?
   const [dismissed, setDismissed] = useState<string[]>([])
   const [filter, setFilter] = useState<"all" | "coach_upcoming" | "coach_due" | "student_attendance">("all")
   const [soundOn, setSoundOn] = useState(true)
+  const [open, setOpen] = useState(false)
+
+  const openNotification = (href: string) => {
+    setOpen(false)
+    followNotification(href, router.push)
+  }
 
   useEffect(() => {
     setSoundOn(isNotificationSoundEnabled())
@@ -139,6 +147,7 @@ export function TrainingNotificationBell({ darkTrigger = false }: { darkTrigger?
           message: x.message,
           soundType: x.soundType,
           severity: x.severity,
+          timeLabel: x.timeLabel,
           href: x.href,
         })),
       )
@@ -178,7 +187,7 @@ export function TrainingNotificationBell({ darkTrigger = false }: { darkTrigger?
   return (
     <>
       <NotificationToastOverlay />
-      <Popover>
+      <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button
             className={cn(
@@ -270,7 +279,15 @@ export function TrainingNotificationBell({ darkTrigger = false }: { darkTrigger?
               filtered.map((item) => (
                 <div
                   key={item.id}
-                  onClick={() => router.push(item.href)}
+                  role="link"
+                  tabIndex={0}
+                  onClick={() => openNotification(item.href)}
+                  onKeyDown={(event) => {
+                    if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                      event.preventDefault()
+                      openNotification(item.href)
+                    }
+                  }}
                   className={cn(
                     "p-3.5 border-l-4 cursor-pointer hover:bg-muted transition-colors",
                     item.severity === "critical"

@@ -47,6 +47,10 @@ const KID_WEEKEND_HOURS = WEEKEND_DAYS.map((weekday) => ({ weekday, timeStart: "
 const GA_CHIEN_HOURS = WEEKEND_DAYS.map((weekday) => ({ weekday, timeStart: "14:00", timeEnd: "16:00" }))
 type WeekdayHoursGroup = ReturnType<typeof groupClassHours>[number]
 
+function hasValidHours({ timeStart, timeEnd }: Pick<TrainingWeekdayHours, "timeStart" | "timeEnd">) {
+  return Boolean(timeStart && timeEnd && timeStart < timeEnd)
+}
+
 export default function AdminTrainingClassesPage() {
   const [classes, setClasses] = useState<TrainingClassItem[]>([])
   const [coaches, setCoaches] = useState<CoachItem[]>([])
@@ -87,7 +91,10 @@ export default function AdminTrainingClassesPage() {
   const currentWeekStart = trainingWeekStart(today)
   const visibleWeek = weekStart >= currentWeekStart ? weekStart : currentWeekStart
   const weekdayHours = useMemo(() => dayHours.filter((slot) => weekdays.includes(slot.weekday)), [dayHours, weekdays])
-  const validHours = weekdays.length > 0 && weekdayHours.every((slot) => slot.timeStart && slot.timeEnd && slot.timeStart < slot.timeEnd)
+  const invalidWeekdays = new Set(weekdays.filter((day) =>
+    !hasValidHours(weekdayHours.find((slot) => slot.weekday === day) ?? { timeStart, timeEnd }),
+  ))
+  const validHours = weekdays.length > 0 && invalidWeekdays.size === 0
   const hoursGroups = validHours ? groupClassHours({ weekdays, weekdayHours, timeStart, timeEnd }) : []
   const scheduleRequest = useMemo<TrainingScheduleRequest | null>(() => {
     if (!modalOpen || !branchId || !courtId || !validHours) return null
@@ -228,7 +235,7 @@ export default function AdminTrainingClassesPage() {
   }
 
   const applyHoursToDays = () => {
-    if (!hoursDraft?.weekdays.length || !hoursDraft.timeStart || hoursDraft.timeStart >= hoursDraft.timeEnd) return
+    if (!hoursDraft?.weekdays.length || !hasValidHours(hoursDraft)) return
 
     const { weekdays: selectedDays, timeStart, timeEnd } = hoursDraft
     scheduleCustomized.current = true
@@ -705,31 +712,61 @@ export default function AdminTrainingClassesPage() {
               )}
 
               <section aria-labelledby="class-weekdays-heading" className="space-y-4 rounded-2xl border border-border bg-muted/35 p-3 sm:p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 id="class-weekdays-heading" className="text-base font-bold text-zinc-900">Các thứ mở lớp trong tuần</h3>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 id="class-weekdays-heading" className="text-base font-bold text-zinc-900">Lịch học trong tuần</h3>
+                    <p className="mt-1 text-sm text-zinc-600">Chọn ngày mở lớp và chỉnh giờ bắt đầu, kết thúc ngay ở từng ngày.</p>
+                  </div>
                   <Button type="button" size="sm" variant="outline" disabled={weekdays.length === ORDERED_DAYS.length}
                     onClick={() => changeWeekdays(ORDERED_DAYS)}>
                     Chọn cả tuần
                   </Button>
                 </div>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                <div className="grid items-start gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {ORDERED_DAYS.map((day) => {
                     const active = weekdays.includes(day)
+                    const label = WEEKDAY_LABELS[day]
+                    const hours = weekdayHours.find((slot) => slot.weekday === day) ?? { timeStart, timeEnd }
+                    const invalid = invalidWeekdays.has(day)
+                    const errorId = `class-hours-error-${day}`
                     return (
-                      <button
-                        key={day}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => changeWeekdays(active ? weekdays.filter((d) => d !== day) : [...weekdays, day])}
-                        className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-sm font-bold transition-colors ${
-                          active
-                            ? "border-red-600 bg-red-50 text-red-900"
-                            : "border-border bg-white text-zinc-700 hover:bg-muted"
-                        }`}
-                      >
-                        {active && <Check aria-hidden className="size-4 shrink-0" />}
-                        {WEEKDAY_LABELS[day]}
-                      </button>
+                      <div key={day} className={`overflow-hidden rounded-xl border bg-white ${active ? "border-red-200" : "border-border"}`}>
+                        <button
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => changeWeekdays(active ? weekdays.filter((d) => d !== day) : [...weekdays, day])}
+                          className={`flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm font-bold transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-700 ${
+                            active ? "bg-red-50 text-red-900" : "text-zinc-700 hover:bg-muted"
+                          }`}
+                        >
+                          <span aria-hidden className={`grid size-4 shrink-0 place-items-center rounded border ${active ? "border-red-700 bg-red-700 text-white" : "border-zinc-400"}`}>
+                            {active && <Check className="size-3" />}
+                          </span>
+                          {label}
+                        </button>
+                        {active && (
+                          <div className="grid grid-cols-2 gap-2 p-2.5">
+                            <label className="min-w-0 space-y-1 text-xs font-medium text-zinc-600">
+                              <span>Bắt đầu</span>
+                              <input type="time" required aria-label={`Giờ bắt đầu ${label}`} aria-describedby={invalid ? errorId : undefined} aria-invalid={!hours.timeStart || undefined}
+                                value={hours.timeStart} onChange={(e) => updateDayHours(day, "timeStart", e.target.value)}
+                                className="block min-h-10 w-full min-w-0 rounded-lg border border-border bg-white px-2 text-base tabular-nums" />
+                            </label>
+                            <label className="min-w-0 space-y-1 text-xs font-medium text-zinc-600">
+                              <span>Kết thúc</span>
+                              <input type="time" required aria-label={`Giờ kết thúc ${label}`} aria-describedby={invalid ? errorId : undefined}
+                                aria-invalid={(!hours.timeEnd || (hours.timeStart && invalid)) ? true : undefined}
+                                value={hours.timeEnd} onChange={(e) => updateDayHours(day, "timeEnd", e.target.value)}
+                                className="block min-h-10 w-full min-w-0 rounded-lg border border-border bg-white px-2 text-base tabular-nums" />
+                            </label>
+                            {invalid && (
+                              <p id={errorId} className="col-span-2 text-xs text-red-700">
+                                {hours.timeStart && hours.timeEnd ? "Giờ kết thúc phải sau giờ bắt đầu." : "Nhập giờ bắt đầu và giờ kết thúc."}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     )
                   })}
                 </div>
@@ -791,38 +828,11 @@ export default function AdminTrainingClassesPage() {
                     )}
                     <div className="flex flex-wrap gap-2">
                       <Button type="button" size="sm" onClick={applyHoursToDays}
-                        disabled={!hoursDraft.weekdays.length || !hoursDraft.timeStart || hoursDraft.timeStart >= hoursDraft.timeEnd}>
+                        disabled={!hoursDraft.weekdays.length || !hasValidHours(hoursDraft)}>
                         Áp dụng giờ
                       </Button>
                       <Button type="button" size="sm" variant="ghost" onClick={() => setHoursDraft(null)}>Đóng</Button>
                     </div>
-                  </fieldset>
-                )}
-                {weekdays.length > 0 && (
-                  <fieldset className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    <legend className="mb-2 text-sm font-bold text-zinc-700">Giờ học từng thứ</legend>
-                    {ORDERED_DAYS.filter((day) => weekdays.includes(day)).map((day) => {
-                      const hours = weekdayHours.find((slot) => slot.weekday === day) ?? { timeStart, timeEnd }
-                      return (
-                        <div key={day} className="rounded-xl border border-border bg-white p-2.5">
-                          <p className="mb-1.5 text-sm font-semibold text-zinc-900">{WEEKDAY_LABELS[day]}</p>
-                          <div className="grid grid-cols-2 gap-2">
-                            <label className="min-w-0 space-y-1 text-xs font-medium text-zinc-600">
-                              <span>Bắt đầu</span>
-                              <input type="time" required aria-label={`Giờ bắt đầu ${WEEKDAY_LABELS[day]}`}
-                                value={hours.timeStart} onChange={(e) => updateDayHours(day, "timeStart", e.target.value)}
-                                className="block min-h-10 w-full min-w-0 rounded-lg border border-border bg-white px-2 text-base tabular-nums" />
-                            </label>
-                            <label className="min-w-0 space-y-1 text-xs font-medium text-zinc-600">
-                              <span>Kết thúc</span>
-                              <input type="time" required aria-label={`Giờ kết thúc ${WEEKDAY_LABELS[day]}`}
-                                value={hours.timeEnd} onChange={(e) => updateDayHours(day, "timeEnd", e.target.value)}
-                                className="block min-h-10 w-full min-w-0 rounded-lg border border-border bg-white px-2 text-base tabular-nums" />
-                            </label>
-                          </div>
-                        </div>
-                      )
-                    })}
                   </fieldset>
                 )}
               </section>
@@ -835,9 +845,9 @@ export default function AdminTrainingClassesPage() {
                   onWeekChange={setWeekStart} onRetry={schedule.refresh}
                   enforceConflicts={enforceConflicts}
                 />
-              ) : (
+              ) : (!courtId || !weekdays.length) && (
                 <p className="rounded-xl border border-border bg-zinc-50 p-3 text-sm text-zinc-600">
-                  {courtId ? weekdays.length ? "Giờ kết thúc phải sau giờ bắt đầu." : "Chọn ít nhất một ngày mở lớp." : "Chọn sân tập để xem thời khóa biểu."}
+                  {weekdays.length ? "Chọn sân tập để xem thời khóa biểu." : "Chọn ít nhất một ngày mở lớp."}
                 </p>
               )}
 

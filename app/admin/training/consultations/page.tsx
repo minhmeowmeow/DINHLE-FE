@@ -1,6 +1,8 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { Suspense, useCallback, useEffect, useRef, useState } from "react"
+import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import { CheckCircle2, Loader2, Mail, MessageCircle, Phone, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -9,6 +11,11 @@ import { useLiveRefresh } from "@/hooks/use-live-refresh"
 import { consultationApi, consultationLabels, formatTrialDate, type Consultation, type ConsultationStatus } from "@/lib/training-consultations"
 
 export default function TrainingConsultationsPage() {
+  return <Suspense><TrainingConsultations /></Suspense>
+}
+
+function TrainingConsultations() {
+  const requestId = useSearchParams().get("id")
   const [items, setItems] = useState<Consultation[]>([])
   const [status, setStatus] = useState("")
   const [type, setType] = useState("")
@@ -21,12 +28,14 @@ export default function TrainingConsultationsPage() {
   const load = useCallback(async (background = false) => {
     const request = ++generation.current
     if (!background) { setLoading(true); setError("") }
-    const result = await consultationApi.list(page, status, type)
+    const result = requestId
+      ? await consultationApi.list(1, "", "", requestId)
+      : await consultationApi.list(page, status, type)
     if (request !== generation.current) return
     if (result.success && result.data) { setItems(result.data.items); setTotal(result.data.total); setPageSize(result.data.pageSize); setError("") }
     else if (!background) setError(result.message || "Không tải được yêu cầu tư vấn.")
     setLoading(false)
-  }, [page, status, type])
+  }, [page, status, type, requestId])
   useEffect(() => { void load() }, [load])
   useLiveRefresh(() => load(true), 15000, !loading && page === 1)
   return <div className="space-y-6">
@@ -34,17 +43,19 @@ export default function TrainingConsultationsPage() {
       <div><h1 className="text-3xl font-bold">Tư vấn tuyển sinh</h1><p className="mt-2 text-base text-muted-foreground">Yêu cầu đăng ký từ website và tài khoản học thử, kèm thông tin học viên và người liên hệ.</p></div>
       <Button variant="outline" onClick={() => load()} disabled={loading} className="h-12 text-base"><RefreshCw className={`mr-2 h-5 w-5 ${loading ? "animate-spin" : ""}`} />Làm mới</Button>
     </div>
-    <div className="flex flex-wrap items-center gap-4 rounded-2xl border bg-white p-5">
+    {requestId ? (
+      <Button asChild variant="outline"><Link href="/admin/training/consultations">Xem tất cả yêu cầu</Link></Button>
+    ) : <div className="flex flex-wrap items-center gap-4 rounded-2xl border bg-white p-5">
       <label htmlFor="consultation-status" className="font-semibold">Tình trạng</label>
       <select id="consultation-status" value={status} onChange={e => { setStatus(e.target.value); setPage(1) }} className="h-12 rounded-xl border border-input bg-white px-4 text-base"><option value="">Tất cả yêu cầu</option>{Object.entries(consultationLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
       <span className="text-base text-muted-foreground">{total} yêu cầu</span>
       <label htmlFor="consultation-type" className="font-semibold">Loại đăng ký</label><select id="consultation-type" value={type} onChange={e => { setType(e.target.value); setPage(1) }} className="h-12 rounded-xl border border-input bg-white px-4 text-base"><option value="">Tất cả</option><option value="trial">Đăng ký học thử</option><option value="course">Gói học chính thức / tư vấn chung</option></select>
-    </div>
+    </div>}
     {error && <p role="alert" className="rounded-xl border border-primary/20 bg-accent p-4 text-primary">{error}</p>}
     {loading && <p className="flex items-center gap-3 py-4 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />Đang tải yêu cầu…</p>}
     {!loading && !error && items.length === 0 && <div className="rounded-2xl border bg-white p-12 text-center"><MessageCircle className="mx-auto mb-4 h-10 w-10 text-primary" /><p className="text-lg font-semibold">Chưa có yêu cầu trong danh sách này</p><p className="mt-2 text-muted-foreground">Yêu cầu gửi thành công trên website sẽ xuất hiện tại đây.</p></div>}
     <div className="grid gap-5 xl:grid-cols-2">{items.map(item => <ConsultationCard key={item.id} item={item} onSaved={load} />)}</div>
-    {total > 0 && (
+    {!requestId && total > 0 && (
       <div className="rounded-2xl border bg-white overflow-hidden">
         <TrainingPagination
           page={page}

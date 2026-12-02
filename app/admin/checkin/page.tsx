@@ -232,6 +232,7 @@ export default function AdminCheckinPage() {
             <CardContent>
               <div className="flex gap-2">
                 <Input
+                  id="notification-checkin"
                   placeholder="Nhập mã booking (VD: MB-040326-0600-KH00101)"
                   value={manualCode}
                   onChange={e => setManualCode(e.target.value)}

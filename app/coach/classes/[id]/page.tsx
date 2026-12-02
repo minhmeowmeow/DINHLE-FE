@@ -3,6 +3,7 @@ import { displayBranchName } from "@/lib/brand"
 
 import { use, useEffect, useRef, useState } from "react"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import {
   AlertTriangle,
   ArrowLeft,
@@ -113,6 +114,7 @@ export default function CoachClassAttendancePage({
 }) {
   const { id } = use(params)
   const classId = Number(id)
+  const searchParams = useSearchParams()
   const { user } = useAuth()
   const isAdmin = user?.role === "admin"
 
@@ -175,17 +177,14 @@ export default function CoachClassAttendancePage({
 
   useEffect(() => {
     if (!classId) return
-    const urlDate =
-      typeof window !== "undefined"
-        ? new URLSearchParams(window.location.search).get("date")
-        : null
+    const urlDate = searchParams.get("date")
     const initDate = urlDate && /^\d{4}-\d{2}-\d{2}$/.test(urlDate) ? urlDate : getBusinessDate()
     setSelectedDate(initDate)
     loadDayView(initDate, false)
     return () => {
       requestSeqRef.current += 1
     }
-  }, [classId])
+  }, [classId, searchParams])
 
   useLiveRefresh(async () => {
     const sequence = requestSeqRef.current
@@ -405,7 +404,7 @@ export default function CoachClassAttendancePage({
       })
       if (typeof document !== "undefined") {
         document
-          .getElementById(`roster-row-${unmarkedRows[0].studentId}`)
+          .getElementById(`notification-student-${unmarkedRows[0].studentId}`)
           ?.scrollIntoView({ behavior: "smooth", block: "center" })
       }
       return
@@ -927,7 +926,7 @@ export default function CoachClassAttendancePage({
                   return (
                     <div
                       key={row.studentId}
-                      id={`roster-row-${row.studentId}`}
+                      id={`notification-student-${row.studentId}`}
                       className={`p-3.5 sm:p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-4 transition-colors ${isWarnedUnmarked
                         ? "bg-red-50/80 ring-1 ring-inset ring-red-300"
                         : row.hasApprovedLeave

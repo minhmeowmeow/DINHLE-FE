@@ -2,12 +2,14 @@
 import { BrandLogo, BrandWordmark } from "@/components/brand"
 
 import { useEffect, useState } from "react"
+import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
   CalendarCheck,
   CheckCircle2,
   Clock,
+  ExternalLink,
   FileText,
   GraduationCap,
   Lock,
@@ -18,9 +20,18 @@ import {
   Send,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import { RouteGuard } from "@/components/route-guard"
 import { SepayTuitionModal } from "@/components/training/sepay-tuition-modal"
 import { TrainingNotificationBell } from "@/components/training/training-notification-bell"
+import { AccountAvatar } from "@/components/account-avatar"
 import { StudentSessionProgress } from "@/components/training/student-session-progress"
 import { useAuth } from "@/lib/auth-context"
 import { useBusinessDate, useLiveRefresh } from "@/hooks/use-live-refresh"
@@ -33,6 +44,19 @@ import {
   trainingApi,
   TuitionStatementItem,
 } from "@/lib/training-api"
+
+const studentZaloGroups = {
+  adult: {
+    label: "Nhóm Zalo lớp Lớn",
+    href: "https://zalo.me/g/oaobax190?joinSrc=9",
+    qrImage: "/training/zalo-qr-lop-lon.png",
+  },
+  kid: {
+    label: "Nhóm Zalo lớp Nhí",
+    href: "https://zalo.me/g/ljvegj656",
+    qrImage: "/training/zalo-qr-lop-nhi.png",
+  },
+}
 
 export default function StudentPortalPage() {
   return (
@@ -47,6 +71,10 @@ function StudentPortalContent() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
   const [portal, setPortal] = useState<Awaited<ReturnType<typeof trainingApi.getMyPortal>>["data"] | null>(null)
+  const profile = portal?.profile
+  const zaloGroup = profile?.trainingMode === "monthly" && !profile.isGaChien
+    ? studentZaloGroups[profile.audience]
+    : null
   const [payTarget, setPayTarget] = useState<TuitionStatementItem | null>(null)
   const [checkingOutMonth, setCheckingOutMonth] = useState<string | null>(null)
 
@@ -126,6 +154,7 @@ function StudentPortalContent() {
           </Link>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <AccountAvatar />
             <TrainingNotificationBell darkTrigger />
             <Button
               size="sm"
@@ -179,6 +208,43 @@ function StudentPortalContent() {
                     ? `Ngày bắt đầu gói: ${getBusinessDate(new Date(portal.profile.packageStartedAt))}`
                     : `Ngày bắt đầu tham gia: ${portal.profile.startDate}`}
                 </p>
+                {zaloGroup && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button asChild variant="outline" className="h-11 gap-2 rounded-xl border-white bg-white text-zinc-900 hover:bg-sky-50">
+                      <a href={zaloGroup.href} target="_blank" rel="noopener noreferrer">
+                        <Image src="/brand/zalo-icon.png" alt="" width={24} height={24} />
+                        {zaloGroup.label}
+                        <ExternalLink aria-hidden className="size-3.5 text-zinc-500" />
+                      </a>
+                    </Button>
+                    <Dialog>
+                      <DialogTrigger asChild>
+                        <Button variant="outline" className="h-11 rounded-xl border-white/40 bg-white/10 text-white hover:bg-white/20 hover:text-white">
+                          <QrCode aria-hidden className="size-4" />
+                          Xem mã QR
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="sm:max-w-md">
+                        <DialogHeader className="pr-9 text-left">
+                          <DialogTitle>{zaloGroup.label}</DialogTitle>
+                          <DialogDescription>Quét mã bằng Zalo để tham gia nhóm.</DialogDescription>
+                        </DialogHeader>
+                        <Image
+                          src={zaloGroup.qrImage}
+                          alt={`Mã QR tham gia ${zaloGroup.label}`}
+                          width={1260}
+                          height={1920}
+                          className="mx-auto h-auto max-h-[68dvh] w-full rounded-lg object-contain"
+                        />
+                        <Button asChild>
+                          <a href={zaloGroup.href} target="_blank" rel="noopener noreferrer">
+                            Mở nhóm Zalo <ExternalLink aria-hidden className="size-4" />
+                          </a>
+                        </Button>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
+                )}
               </div>
 
               <div className="rounded-2xl bg-white/10 border border-red-400/30 p-4 backdrop-blur-sm min-w-[230px]">
@@ -214,7 +280,7 @@ function StudentPortalContent() {
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2">
                   {portal.classes.map((c) => (
-                    <div key={c.id} className="rounded-xl border border-border bg-muted p-4 space-y-1">
+                    <div key={c.id} id={`notification-class-${c.id}`} className="rounded-xl border border-border bg-muted p-4 space-y-1">
                       <p className="font-bold text-zinc-900">{c.name}</p>
                       {c.classType === "monthly" ? (
                         <>
@@ -564,7 +630,7 @@ function StudentPortalContent() {
                     </thead>
                     <tbody className="divide-y divide-border">
                       {portal.attendances.map((a: any) => (
-                        <tr key={a.id}>
+                        <tr key={a.id} id={`notification-attendance-${a.id}`}>
                           <td className="px-4 py-2.5 font-medium">
                             {a.sessionDate}{" "}
                             <span className="text-xs text-zinc-400">({a.timeStart})</span>
