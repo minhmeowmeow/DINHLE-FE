@@ -1,18 +1,14 @@
 "use client"
-import { displayBranchName } from "@/lib/brand"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import {
-  CalendarCheck,
   CalendarPlus,
   Check,
   Edit3,
   Plus,
   RefreshCw,
   Trash2,
-  UserPlus,
-  Users,
   X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -42,6 +38,7 @@ import {
   TrainingWeekdayHours,
   WEEKDAY_LABELS,
 } from "@/lib/training-api"
+import { groupTrainingClasses, TrainingClassCard } from "./class-list"
 
 const ORDERED_DAYS = [1, 2, 3, 4, 5, 6, 0]
 const KID_DAYS = [2, 4, 6, 0]
@@ -63,12 +60,14 @@ export default function AdminTrainingClassesPage() {
   // Class create/edit modal
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<TrainingClassItem | null>(null)
+  const [addingTo, setAddingTo] = useState<TrainingClassItem | null>(null)
   const [name, setName] = useState("")
   const [classType, setClassType] = useState<TrainingMode>("monthly")
   const [groupType, setGroupType] = useState<TrainingGroupType | null>(null)
   const [audienceChoice, setAudienceChoice] = useState<PackageAudience | "gachien">("kid")
   const isGaChien = audienceChoice === "gachien"
   const audience = isGaChien ? "kid" : audienceChoice
+  const categoryName = trainingCategoryLabel(classType, audience, groupType, isGaChien)
   const [pricePerSession, setPricePerSession] = useState("120000")
   const [extraSessionFee, setExtraSessionFee] = useState("120000")
   const [coachId, setCoachId] = useState("")
@@ -122,7 +121,8 @@ export default function AdminTrainingClassesPage() {
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null)
   const [editingStudentDays, setEditingStudentDays] = useState<number[]>([])
   const [editingStudentStart, setEditingStudentStart] = useState<string>("")
-  const classPager = useTrainingPagination(classes, 10)
+  const classGroups = useMemo(() => groupTrainingClasses(classes), [classes])
+  const classPager = useTrainingPagination(classGroups, 10)
 
   // Delete class confirmation modal
   const [deleteClassTarget, setDeleteClassTarget] = useState<TrainingClassItem | null>(null)
@@ -130,7 +130,7 @@ export default function AdminTrainingClassesPage() {
   const [deleteClassErr, setDeleteClassErr] = useState("")
 
   const classRequest = useRef(0)
-  const loadAll = async (background = false) => {
+  const loadAll = useCallback(async (background = false) => {
     const requestId = ++classRequest.current
     if (!background) setLoading(true)
     const [cls, chs, brs, cts] = await Promise.all([
@@ -150,35 +150,36 @@ export default function AdminTrainingClassesPage() {
     setBranches(brs.filter((branch) => branch.code))
     setCourts(cts)
     setLoading(false)
-  }
+  }, [filterType, filterBranch, filterCourt])
 
   useEffect(() => {
     loadAll()
-  }, [filterType, filterBranch, filterCourt])
+  }, [loadAll])
   useLiveRefresh(
     () => loadAll(true),
     20000,
     !loading && !modalOpen && !enrollClass && !deleteClassTarget,
   )
 
-  const openCreate = () => {
+  const openCreate = (existingClass?: TrainingClassItem) => {
     scheduleCustomized.current = false
     setHoursDraft(null)
     setEditing(null)
-    setName("")
-    setClassType("monthly")
-    setGroupType(null)
-    setAudienceChoice("kid")
-    setPricePerSession("120000")
-    setExtraSessionFee("120000")
-    setCoachId(coaches[0]?.id || "")
-    setBranchId(branches[0]?.id || 0)
+    setAddingTo(existingClass ?? null)
+    setName(existingClass ? trainingCategoryLabel(existingClass.classType, existingClass.audience, existingClass.groupType, existingClass.isGaChien) : "")
+    setClassType(existingClass?.classType ?? "monthly")
+    setGroupType(existingClass?.groupType ?? null)
+    setAudienceChoice(existingClass?.isGaChien ? "gachien" : existingClass?.audience ?? "kid")
+    setPricePerSession(String(existingClass?.pricePerSession ?? 120000))
+    setExtraSessionFee(String(existingClass?.extraSessionFee ?? 120000))
+    setCoachId(existingClass?.coachId ?? coaches[0]?.id ?? "")
+    setBranchId(existingClass?.branchId ?? (Number(filterBranch) || branches[0]?.id || 0))
     setCourtId("")
-    setWeekdays(KID_DAYS)
-    setDayHours(KID_WEEKEND_HOURS)
-    setTimeStart("17:00")
-    setTimeEnd("19:00")
-    setCapacity(14)
+    setWeekdays(existingClass ? [] : KID_DAYS)
+    setDayHours(existingClass ? [] : KID_WEEKEND_HOURS)
+    setTimeStart(existingClass?.timeStart ?? "17:00")
+    setTimeEnd(existingClass?.timeEnd ?? "19:00")
+    setCapacity(existingClass?.capacity ?? 14)
     setError("")
     setWeekStart(currentWeekStart)
     schedule.refresh()
@@ -187,6 +188,7 @@ export default function AdminTrainingClassesPage() {
 
   const openEdit = (cls: TrainingClassItem) => {
     setHoursDraft(null)
+    setAddingTo(null)
     setEditing(cls)
     setName(cls.name)
     setClassType(cls.classType || "monthly")
@@ -262,7 +264,7 @@ export default function AdminTrainingClassesPage() {
     const payload = {
       name: name.trim(),
       classType,
-      audience: classType === "monthly" ? audience : undefined,
+      audience: classType === "monthly" ? audience : addingTo?.audience,
       isGaChien: classType === "monthly" && isGaChien,
       pricePerSession: Number(pricePerSession) || 150000,
       extraSessionFee: Number(extraSessionFee) || 150000,
@@ -283,6 +285,7 @@ export default function AdminTrainingClassesPage() {
       : await trainingApi.createClass({
           ...payload,
           groupType: groupType ?? undefined,
+          packageId: addingTo?.packageId ?? undefined,
         })
     setSaving(false)
     if (!res.success) {
@@ -409,7 +412,7 @@ export default function AdminTrainingClassesPage() {
                 Thêm lịch học thử
               </Link>
             </Button>
-            <Button onClick={openCreate} disabled={loading} className="bg-red-600 hover:bg-red-700 text-white">
+            <Button onClick={() => openCreate()} disabled={loading} className="bg-red-600 hover:bg-red-700 text-white">
               <Plus className="h-4 w-4" />
               Tạo lớp học mới
             </Button>
@@ -457,134 +460,19 @@ export default function AdminTrainingClassesPage() {
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        {classPager.paginatedItems.map((cls) => (
-          <div
-            key={cls.id}
-            className="rounded-2xl border border-border bg-white p-5 shadow-sm flex flex-col justify-between"
-          >
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                      cls.isGaChien
-                        ? "bg-violet-100 text-violet-900"
-                        : cls.classType === "private"
-                        ? "bg-amber-100 text-amber-900"
-                        : "bg-red-100 text-red-800"
-                    }`}
-                  >
-                    {trainingCategoryLabel(cls.classType, cls.audience, cls.groupType, cls.isGaChien)}
-                  </span>
-                </div>
-                <span className="text-xs font-mono text-zinc-400">{cls.code}</span>
-              </div>
-
-              <h3 className="text-lg font-bold text-zinc-900 mt-2">{cls.name}</h3>
-              <p className="text-sm text-zinc-600 mt-1">
-                👨‍🏫 HLV phụ trách: <strong>{cls.coach?.fullName || "—"}</strong>
-              </p>
-              <div className="mt-2 space-y-1.5">
-                <p className="text-xs font-semibold text-zinc-600">Lịch mở lớp</p>
-                <ul aria-label="Các khung giờ của lớp" className="flex flex-wrap gap-1.5">
-                  {groupClassHours(cls).map((group) => (
-                    <li key={group.weekdays[0]} className="flex flex-wrap items-baseline gap-x-2 rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 text-sm text-zinc-800">
-                      <span>{formatWeekdays(group.weekdays)}</span>
-                      <strong className="whitespace-nowrap tabular-nums">{group.timeStart}–{group.timeEnd}</strong>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <p className="text-xs text-zinc-500 mt-1">
-                📍 {cls.branch?.code ? `${cls.branch.code} · ` : ""}{displayBranchName(cls.branch?.name ?? "")}
-                {cls.court ? ` (${cls.court.name})` : ""} · 💰 Đơn giá:{" "}
-                <strong className="text-red-700">{formatCurrencyVND(cls.pricePerSession)}/buổi</strong>
-                {cls.classType === "monthly" && (
-                  <>
-                    {" "}
-                    · Buổi phát sinh lẻ: <strong>{formatCurrencyVND(cls.extraSessionFee)}</strong>
-                  </>
-                )}
-              </p>
-
-              <div className="mt-4 rounded-xl bg-muted border border-border p-3 flex items-center justify-between">
-                <span className="text-xs text-zinc-600 flex items-center gap-1.5">
-                  <Users className="h-4 w-4 text-red-600" />
-                  Sĩ số: <strong>{cls.enrolledCount} / {cls.capacity}</strong> học viên
-                </span>
-                <button
-                  onClick={() => openEnrollModal(cls)}
-                  className="text-xs font-semibold text-red-600 hover:underline flex items-center gap-1"
-                >
-                  <UserPlus className="h-3.5 w-3.5" /> Xếp học viên &amp; Chọn thứ học
-                </button>
-              </div>
-
-              {cls.students.length > 0 && (
-                <div className="mt-3 space-y-1.5">
-                  {cls.students.slice(0, 4).map((st) => (
-                    <div
-                      key={st.userId}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-zinc-50 px-3 py-1.5 text-xs"
-                    >
-                      <span>
-                        <strong className="font-mono text-red-600">{st.studentCode}</strong>{" "}
-                        {st.fullName}
-                      </span>
-                      {cls.classType === "monthly" ? (
-                        <span className="text-zinc-600">
-                          Học: <strong>{formatWeekdays(st.registeredWeekdays)}</strong>
-                          {st.makeupWeekdays.length > 0 && (
-                            <span className="text-zinc-400">
-                              {" "}
-                              · Bù: {formatWeekdays(st.makeupWeekdays)}
-                            </span>
-                          )}
-                        </span>
-                      ) : (
-                        <span className="font-semibold text-amber-800">
-                          Gói {st.packageTotalSessions ?? 10} buổi
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                  {cls.students.length > 4 && (
-                    <p className="text-[11px] text-zinc-400 pl-1">
-                      ...và {cls.students.length - 4} học viên khác
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="mt-4 pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" onClick={() => openEdit(cls)}>
-                  <Edit3 className="h-3.5 w-3.5 mr-1.5" />
-                  Sửa lớp / Lịch
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setDeleteClassErr("")
-                    setDeleteClassTarget(cls)
-                  }}
-                  className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
-                >
-                  <Trash2 className="h-3.5 w-3.5 mr-1" />
-                  Xóa lớp
-                </Button>
-              </div>
-              <Link href={`/coach/classes/${cls.id}`}>
-                <Button size="sm" className="bg-red-600 hover:bg-red-700 text-white">
-                  <CalendarCheck className="h-3.5 w-3.5 mr-1.5" />
-                  Mở sổ điểm danh
-                </Button>
-              </Link>
-            </div>
-          </div>
+      <div className="grid items-start gap-5 xl:grid-cols-2">
+        {classPager.paginatedItems.map((group) => (
+          <TrainingClassCard
+            key={group.id}
+            group={group}
+            onAdd={openCreate}
+            onEdit={openEdit}
+            onEnroll={openEnrollModal}
+            onDelete={(cls) => {
+              setDeleteClassErr("")
+              setDeleteClassTarget(cls)
+            }}
+          />
         ))}
       </div>
 
@@ -609,7 +497,7 @@ export default function AdminTrainingClassesPage() {
           <div className="w-full min-w-0 max-w-[92rem] max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white px-4 pt-4 sm:px-6 sm:pt-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold text-zinc-900">
-                {editing ? `Cập nhật lớp: ${editing.name}` : "Tạo lớp học mới"}
+                {editing ? `Sửa ca học · ${editing.name}` : addingTo ? `Thêm khung giờ · ${categoryName}` : "Tạo lớp học mới"}
               </h2>
               <button onClick={() => setModalOpen(false)} type="button" aria-label="Đóng" className="grid size-11 shrink-0 place-items-center rounded-lg text-zinc-500 hover:bg-muted">
                 <X className="h-5 w-5" />
@@ -623,6 +511,7 @@ export default function AdminTrainingClassesPage() {
                   <select
                     id="training-class-type"
                     value={classType}
+                    disabled={Boolean(addingTo)}
                     onChange={(e) => {
                       const next = e.target.value as TrainingMode
                       setClassType(next)
@@ -647,6 +536,7 @@ export default function AdminTrainingClassesPage() {
                   <select
                     id="training-class-audience"
                     value={classType === "private" ? groupType ?? "" : audienceChoice}
+                    disabled={Boolean(addingTo)}
                     onChange={(e) => {
                       const value = e.target.value
                       if (classType === "private") {
@@ -683,13 +573,14 @@ export default function AdminTrainingClassesPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">Tên lớp học *</label>
+                <label htmlFor="training-class-name" className="block text-xs font-semibold text-zinc-700 mb-1">Tên ca học *</label>
                 <input
+                  id="training-class-name"
                   type="text"
                   required
                   placeholder={
                     classType === "monthly"
-                      ? `VD: ${trainingCategoryLabel(classType, audience, groupType, isGaChien)} Vin`
+                      ? `VD: ${categoryName} Vin`
                       : "VD: Kèm riêng kỹ thuật nâng cao (HLV Tuấn)"
                   }
                   value={name}
@@ -765,6 +656,7 @@ export default function AdminTrainingClassesPage() {
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">Cơ sở *</label>
                   <select
                     value={branchId}
+                    disabled={Boolean(addingTo)}
                     onChange={(e) => {
                       setBranchId(Number(e.target.value))
                       setCourtId("")
@@ -955,7 +847,7 @@ export default function AdminTrainingClassesPage() {
                   Hủy
                 </Button>
                 <Button type="submit" disabled={saving || scheduleBlocked || !validHours} className="bg-red-600 hover:bg-red-700 text-white">
-                  {saving ? "Đang lưu..." : editing ? "Lưu cập nhật" : "Tạo lớp học"}
+                  {saving ? "Đang lưu..." : editing || addingTo ? "Lưu ca học" : "Tạo lớp học"}
                 </Button>
               </div>
             </form>
@@ -968,7 +860,7 @@ export default function AdminTrainingClassesPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center training-modal-backdrop p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-zinc-900">Xác nhận xóa lớp học</h3>
+              <h3 className="text-lg font-bold text-zinc-900">Xác nhận xóa ca học</h3>
               <button
                 onClick={() => setDeleteClassTarget(null)}
                 className="text-zinc-400 hover:text-zinc-600"
@@ -987,7 +879,7 @@ export default function AdminTrainingClassesPage() {
                 Sĩ số hiện tại: <strong>{deleteClassTarget.enrolledCount} học viên</strong>
               </p>
               <p className="text-red-700 font-semibold pt-1">
-                ⚠️ Khi xóa lớp, danh sách ghi danh và các buổi điểm danh của lớp này sẽ bị xóa vĩnh
+                ⚠️ Khi xóa ca, danh sách ghi danh và các buổi điểm danh của ca này sẽ bị xóa vĩnh
                 viễn (tài khoản của các học viên vẫn được giữ nguyên).
               </p>
             </div>
@@ -1006,7 +898,7 @@ export default function AdminTrainingClassesPage() {
                 className="bg-red-600 hover:bg-red-700 text-white font-bold"
               >
                 <Trash2 className="h-4 w-4 mr-1.5" />
-                {deletingClass ? "Đang xóa..." : "Xác nhận xóa lớp"}
+                {deletingClass ? "Đang xóa..." : "Xác nhận xóa ca"}
               </Button>
             </div>
           </div>
