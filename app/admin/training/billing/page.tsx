@@ -12,6 +12,7 @@ import {
   FileSpreadsheet,
   Info,
   Lock,
+  Minus,
   Plus,
   QrCode,
   RefreshCw,
@@ -261,21 +262,31 @@ function AddExtraSessionsDialog({ row, month, onClose, onSaved }: {
   onClose: () => void
   onSaved: () => void
 }) {
-  const [extraSessions, setExtraSessions] = useState(1)
+  const [mode, setMode] = useState<"add" | "subtract">("add")
+  const [sessionCount, setSessionCount] = useState(1)
   const [note, setNote] = useState("")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
 
   const unitPrice = row.lockedPricePerSession
+  const baseBillable = Math.max(0, row.scheduledSessions - row.reservedDeductedCount)
+  const currentExtra = row.statement ? row.statement.extraSessionsCount : row.extraSessionsCount
+  const currentBillableSessions = baseBillable + currentExtra
+  const maxSubtract = Math.max(0, currentBillableSessions)
+  const clampedCount = mode === "subtract" ? Math.min(sessionCount, Math.max(1, maxSubtract)) : sessionCount
+  const deltaSessions = mode === "add" ? clampedCount : -clampedCount
+  const nextBillableSessions = Math.max(0, currentBillableSessions + deltaSessions)
+  const creditApplied = row.tuitionCreditApplied ?? 0
   const currentTotal = row.statement ? row.statement.totalAmount : row.estimatedTotal
-  const addedAmount = Math.max(0, extraSessions) * unitPrice
-  const nextTotal = currentTotal + addedAmount
+  const nextTotal = Math.max(0, nextBillableSessions * unitPrice - creditApplied)
+  const deltaAmount = nextTotal - currentTotal
+  const canSubmit = !saving && clampedCount >= 1 && (mode === "add" || maxSubtract >= 1)
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose() }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Thêm buổi phát sinh vào học phí</DialogTitle>
+          <DialogTitle>Điều chỉnh số buổi học phí (+/-)</DialogTitle>
           <DialogDescription>
             {row.studentCode} · {row.fullName} · Kỳ {month}
           </DialogDescription>
@@ -284,57 +295,96 @@ function AddExtraSessionsDialog({ row, month, onClose, onSaved }: {
           className="space-y-4"
           onSubmit={async (event) => {
             event.preventDefault()
-            if (saving || extraSessions < 1) return
+            if (!canSubmit) return
             setSaving(true)
             setError("")
             const res = await trainingApi.addBillingExtraSessions({
               studentId: row.studentId,
               month,
-              extraSessions,
+              extraSessions: deltaSessions,
               note: note.trim() || undefined,
             })
             if (res.success) {
               onSaved()
             } else {
-              setError(res.message || "Không thể cộng thêm buổi phát sinh.")
+              setError(res.message || "Không thể điều chỉnh số buổi.")
               setSaving(false)
             }
           }}
         >
+          <div className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-zinc-50 p-1">
+            <button
+              type="button"
+              onClick={() => { setMode("add"); setError("") }}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-bold transition ${
+                mode === "add"
+                  ? "bg-red-600 text-white shadow-xs"
+                  : "text-zinc-600 hover:bg-white"
+              }`}
+            >
+              <Plus className="h-4 w-4" />
+              Cộng thêm buổi
+            </button>
+            <button
+              type="button"
+              onClick={() => { setMode("subtract"); setError("") }}
+              disabled={maxSubtract === 0}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-bold transition disabled:opacity-40 ${
+                mode === "subtract"
+                  ? "bg-amber-600 text-white shadow-xs"
+                  : "text-zinc-600 hover:bg-white"
+              }`}
+            >
+              <Minus className="h-4 w-4" />
+              Trừ bớt buổi
+            </button>
+          </div>
+
           <div className="rounded-xl border border-border bg-zinc-50 p-3 text-sm space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-zinc-600">Đơn giá theo gói học viên:</span>
+              <span className="text-zinc-600">Đơn giá gói hiện tại:</span>
               <strong className="text-red-700">{formatCurrencyVND(unitPrice)} / buổi</strong>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-zinc-600">Học phí hiện tại:</span>
-              <strong>{formatCurrencyVND(currentTotal)}</strong>
+              <span className="text-zinc-600">Số buổi tính tiền hiện tại:</span>
+              <strong>{currentBillableSessions} buổi</strong>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-zinc-600">Số buổi sau điều chỉnh:</span>
+              <strong className={mode === "add" ? "text-emerald-700" : "text-amber-700"}>
+                {nextBillableSessions} buổi ({deltaSessions > 0 ? `+${deltaSessions}` : deltaSessions})
+              </strong>
             </div>
             <div className="flex items-center justify-between border-t border-border pt-1.5">
-              <span className="text-zinc-600">Cộng thêm ({extraSessions} buổi):</span>
-              <strong className="text-amber-700">+{formatCurrencyVND(addedAmount)}</strong>
+              <span className="text-zinc-600">Học phí hiện tại:</span>
+              <span>{formatCurrencyVND(currentTotal)}</span>
             </div>
             <div className="flex items-center justify-between text-base">
               <span className="font-semibold text-zinc-900">Tổng học phí mới:</span>
-              <strong className="text-red-600">{formatCurrencyVND(nextTotal)}</strong>
+              <strong className="text-red-600">
+                {formatCurrencyVND(nextTotal)}
+                <span className="ml-1 text-xs font-medium text-zinc-500">
+                  ({deltaAmount >= 0 ? "+" : ""}{formatCurrencyVND(deltaAmount)})
+                </span>
+              </strong>
             </div>
           </div>
 
-          {row.statement?.status === "paid" && (
+          {row.statement?.status === "paid" && mode === "add" && (
             <p className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
-              Bảng học phí kỳ {month} đang ở trạng thái <strong>Đã đóng</strong>. Khi cộng thêm buổi phát sinh, hệ thống sẽ cập nhật tổng tiền mới và mở lại trạng thái <strong>Chưa đóng</strong> để theo dõi khoản phát sinh.
+              Bảng học phí kỳ {month} đang ở trạng thái <strong>Đã đóng</strong>. Khi cộng thêm buổi phát sinh, hệ thống sẽ cập nhật tổng tiền mới theo đơn giá hiện tại và mở lại trạng thái <strong>Chưa đóng</strong> để theo dõi khoản phát sinh.
             </p>
           )}
 
           <label className="block space-y-1 text-sm font-medium">
-            <span>Số buổi phát sinh thêm *</span>
+            <span>{mode === "add" ? "Số buổi cộng thêm *" : `Số buổi trừ bớt (tối đa ${maxSubtract}) *`}</span>
             <input
               type="number"
               min={1}
-              max={31}
+              max={mode === "subtract" ? Math.max(1, maxSubtract) : 31}
               required
-              value={extraSessions}
-              onChange={(e) => setExtraSessions(Math.max(1, Math.min(31, Number(e.target.value) || 1)))}
+              value={clampedCount}
+              onChange={(e) => setSessionCount(Math.max(1, Math.min(31, Number(e.target.value) || 1)))}
               className="w-full rounded-lg border border-border bg-white p-2 font-semibold"
             />
           </label>
@@ -344,7 +394,7 @@ function AddExtraSessionsDialog({ row, month, onClose, onSaved }: {
             <input
               type="text"
               maxLength={300}
-              placeholder="VD: Học thêm buổi tối T6 ngày 28/11..."
+              placeholder={mode === "add" ? "VD: Học thêm buổi tối T6 ngày 28/11..." : "VD: Trừ 1 buổi nghỉ có phép..."}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               className="w-full rounded-lg border border-border bg-white p-2"
@@ -354,8 +404,16 @@ function AddExtraSessionsDialog({ row, month, onClose, onSaved }: {
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Hủy</Button>
-            <Button type="submit" disabled={saving} className="bg-red-600 hover:bg-red-700 text-white">
-              {saving ? "Đang cộng buổi…" : `Cộng +${extraSessions} buổi (${formatCurrencyVND(addedAmount)})`}
+            <Button
+              type="submit"
+              disabled={!canSubmit}
+              className={mode === "add" ? "bg-red-600 hover:bg-red-700 text-white" : "bg-amber-600 hover:bg-amber-700 text-white"}
+            >
+              {saving
+                ? "Đang lưu…"
+                : mode === "add"
+                  ? `Cộng +${clampedCount} buổi`
+                  : `Trừ −${clampedCount} buổi`}
             </Button>
           </div>
         </form>
@@ -979,10 +1037,10 @@ export default function AdminTrainingBillingPage() {
                             size="sm"
                             variant="outline"
                             onClick={() => setExtraTarget(row)}
-                            title="Cộng thêm buổi phát sinh theo đơn giá gói của học viên"
+                            title="Cộng hoặc trừ buổi học theo đơn giá gói hiện tại của học viên"
                           >
                             <Plus className="h-3.5 w-3.5 mr-1" />
-                            Thêm buổi
+                            +/− Buổi
                           </Button>
                           {st && st.status === "issued" && (
                             <>
