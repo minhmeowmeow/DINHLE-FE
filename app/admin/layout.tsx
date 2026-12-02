@@ -5,6 +5,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { NotificationBell } from "@/components/shared"
+import { AccountAvatar } from "@/components/account-avatar"
 import { Button } from "@/components/ui/button"
 import {
   LayoutDashboard, CalendarCheck, Package, FileText, BarChart3,
@@ -51,7 +52,7 @@ const navGroups = [
       { href: "/admin/accounts", icon: <Users className="h-5 w-5" />, label: "Tài khoản" },
       { href: "/admin/inventory", icon: <Package className="h-5 w-5" />, label: "Tồn kho" },
       { href: "/admin/products/import", icon: <PackagePlus className="h-5 w-5" />, label: "Import SP" },
-      { href: "/admin/purchase-orders", icon: <Truck className="h-5 w-5" />, label: "Đặt hàng" },
+      { href: "/admin/purchase-orders", icon: <Truck className="h-5 w-5" />, label: "Gửi Nhập Kho" },
       { href: "/admin/orders", icon: <ClipboardList className="h-5 w-5" />, label: "Quản lý đơn" },
     ],
   },
@@ -79,13 +80,12 @@ function AdminSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { coll
 
   const canSeeAdminItem = (href: string): boolean => {
     // Chỉ duy nhất Admin mới thấy phần Báo cáo & Rà soát chứng từ
-    if (href === "/admin/reports" || href === "/admin/document-audit") return isAdmin
+    if (href === "/admin/reports" || href === "/admin/document-audit" || href === "/admin/accounts") return isAdmin
     if (isAdmin || !perms) return true
     if (href === "/admin") return perms.canView !== false
     if (href.startsWith("/admin/bookings") || href === "/admin/checkin") return perms.bookings
     if (href.startsWith("/admin/training")) return perms.training
     if (href === "/admin/courts") return perms.courts
-    if (href === "/admin/accounts") return perms.accounts
     if (href === "/admin/inventory" || href === "/admin/purchase-orders") return perms.inventory
     if (href === "/admin/products/import" || href === "/admin/orders") return perms.sales
     if (href === "/admin/api-test") return false
@@ -208,7 +208,7 @@ function AdminTopbar({ collapsed, onMobileMenu }: { collapsed: boolean; onMobile
     '/admin/accounts': 'Tài khoản',
     '/admin/inventory': 'Tồn kho',
     '/admin/products/import': 'Import Sản phẩm',
-    '/admin/purchase-orders': 'Đặt hàng',
+    '/admin/purchase-orders': 'Gửi Nhập Kho',
     '/admin/orders': 'Quản lý đơn',
     '/admin/reports': 'Báo cáo',
     '/admin/document-audit': 'Rà soát chứng từ',
@@ -224,7 +224,16 @@ function AdminTopbar({ collapsed, onMobileMenu }: { collapsed: boolean; onMobile
         <button type="button" aria-label="Mở menu" className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-accent lg:hidden" onClick={onMobileMenu}>
           <Menu className="h-5 w-5" />
         </button>
-        <nav className="min-w-0 break-words text-xs text-muted-foreground sm:text-sm">
+        {user && (
+          <div className="flex min-w-0 items-center gap-2 pr-2 sm:border-r">
+            <AccountAvatar />
+            <div className="min-w-0 leading-tight">
+              <p className="truncate text-xs font-semibold">{user.fullName}</p>
+              <p className="hidden truncate text-[11px] text-muted-foreground sm:block">@{user.username}</p>
+            </div>
+          </div>
+        )}
+        <nav className="hidden min-w-0 break-words text-xs text-muted-foreground sm:block sm:text-sm">
           <span>Admin</span>
           <span className="mx-2">/</span>
           <span className="text-foreground font-medium">{breadcrumbMap[pathname] || 'Dashboard'}</span>
@@ -232,15 +241,6 @@ function AdminTopbar({ collapsed, onMobileMenu }: { collapsed: boolean; onMobile
       </div>
       <div className="flex items-center gap-2.5">
         <NotificationBell />
-        {user && (
-          <div className="hidden sm:flex flex-col items-end leading-tight">
-            <span className="text-xs font-semibold text-foreground">{user.fullName}</span>
-            <span className="text-[11px] text-muted-foreground">@{user.username}</span>
-          </div>
-        )}
-        <div className="h-8 w-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold">
-          {user?.fullName?.charAt(0)?.toUpperCase() || "A"}
-        </div>
       </div>
     </header>
   )
@@ -253,12 +253,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname()
   const router = useRouter()
 
-  // Chặn truy cập trực tiếp trang Báo cáo đối với tài khoản không phải Admin
+  const adminOnlyPage = /^\/admin\/(accounts|reports|document-audit)(\/|$)/.test(pathname)
+  const blocked = Boolean(user && user.role !== "admin" && adminOnlyPage)
   useEffect(() => {
-    if (user && user.role !== "admin" && (pathname.startsWith("/admin/reports") || pathname.startsWith("/admin/document-audit"))) {
-      router.replace("/admin")
-    }
-  }, [user, pathname, router])
+    if (blocked) router.replace("/admin")
+  }, [blocked, router])
 
   return (
     <RouteGuard requiredRole="admin">
@@ -276,7 +275,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             collapsed ? "ml-0 lg:ml-16" : "ml-0 lg:ml-72"
           )}>
             <div className="min-w-0 p-3 sm:p-6">
-              {children}  {/* ← chỉ render 1 lần duy nhất */}
+              {!blocked && children}
             </div>
           </main>
         </div>

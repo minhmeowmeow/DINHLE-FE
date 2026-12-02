@@ -119,6 +119,30 @@ export default function EmployeeInventory() {
   const [slipDetailOpen, setSlipDetailOpen] = useState(false)
   const [selectedSlip, setSelectedSlip] = useState<typeof adminSlips[0] | null>(null)
   const [processingSlipId, setProcessingSlipId] = useState<string | null>(null)
+  const [quickConfirmingSlipId, setQuickConfirmingSlipId] = useState<string | null>(null)
+
+  const handleQuickConfirmImportSlip = async (slip: typeof adminSlips[0]) => {
+    if (slip.type !== "import" || slip.status !== "pending") return
+    setQuickConfirmingSlipId(slip.id)
+    try {
+      await ctx.importItems({
+        items: slip.items.map(it => ({
+          sku: it.sku,
+          name: it.name || it.sku,
+          qty: it.qty,
+          cost: it.unitCost || getInventoryCost(it.sku, slip.warehouse || myWarehouse),
+        })),
+        warehouse: slip.warehouse || myWarehouse,
+        note: `Xác nhận phiếu nhập ${formatWarehouseSlipReference(slip)} — ${slip.note || ""}`.trim(),
+        date: new Date().toISOString().split("T")[0],
+        operator: user?.fullName || "Nhân viên",
+      })
+      await ctx.processAdminSlip(slip.id, user?.fullName || "Nhân viên")
+      await ctx.refreshInventory()
+    } finally {
+      setQuickConfirmingSlipId(null)
+    }
+  }
 
   // Internal transfer state
   const [transferRows, setTransferRows] = useState<TransferRow[]>([{ sku: "", qty: 1 }])
@@ -2096,9 +2120,20 @@ export default function EmployeeInventory() {
                         <Button variant="outline" size="sm" onClick={() => { setSelectedSlip(slip); setSlipDetailOpen(true) }}>
                           <Eye className="h-4 w-4 mr-1" /> Chi tiết
                         </Button>
+                        {slip.status === "pending" && slip.type === "import" && (
+                          <Button
+                            size="sm"
+                            disabled={quickConfirmingSlipId === slip.id}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                            onClick={() => void handleQuickConfirmImportSlip(slip)}
+                          >
+                            <CheckCircle2 className="h-4 w-4 mr-1" />
+                            {quickConfirmingSlipId === slip.id ? "Đang nhập..." : "Xác nhận nhập kho"}
+                          </Button>
+                        )}
                         {slip.status === "pending" && (
-                          <Button size="sm" className="bg-red-600 hover:bg-red-700 text-white" onClick={() => handleRedirectSlipToTab(slip)}>
-                            <ClipboardCheck className="h-4 w-4 mr-1" /> Xử lý
+                          <Button size="sm" variant={slip.type === "import" ? "outline" : "default"} className={slip.type === "import" ? "" : "bg-red-600 hover:bg-red-700 text-white"} onClick={() => handleRedirectSlipToTab(slip)}>
+                            <ClipboardCheck className="h-4 w-4 mr-1" /> {slip.type === "import" ? "Kiểm tra" : "Xử lý"}
                           </Button>
                         )}
                       </div>

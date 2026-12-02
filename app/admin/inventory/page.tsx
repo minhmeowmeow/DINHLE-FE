@@ -306,7 +306,7 @@ export default function AdminInventory() {
     () => branches.find((b) => String(b.id) === exportDestinationBranchId) || null,
     [branches, exportDestinationBranchId],
   )
-  const isExportingToVin3 = selectedExportBranch?.code === "V3" && exportWarehouse !== "Kho con Vin 3"
+  const isExportingToVin3 = selectedExportBranch?.code === "V3" && exportWarehouse !== "Kho Phụ Vin 3"
 
   const handleExportConfirm = async () => {
     const validRows = exportRows.filter(r => r.sku && r.qty > 0)
@@ -331,7 +331,7 @@ export default function AdminInventory() {
 
     setExportSuccessMsg(
       isExportingToVin3
-        ? `Đã xuất kho từ ${exportWarehouse} (đã trừ tồn kho) và tự động tạo Phiếu nhập kho cho Kho con Vin 3!`
+        ? `Đã xuất kho từ ${exportWarehouse} (đã trừ tồn kho) và tự động tạo Phiếu nhập kho cho Kho Phụ Vin 3!`
         : selectedExportBranch
           ? `Đã xuất kho từ ${exportWarehouse} đi cơ sở ${selectedExportBranch.code} (${selectedExportBranch.name}) và trừ tồn kho!`
           : "Xuất hàng thành công!",
@@ -809,7 +809,7 @@ export default function AdminInventory() {
                 <div className="flex items-start gap-2.5 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs text-sky-900">
                   <Truck className="h-4 w-4 text-sky-600 shrink-0 mt-0.5" />
                   <span>
-                    Khi xuất hàng từ <strong>{exportWarehouse || "Kho chính Vin 1"}</strong> đến <strong>Vin 3</strong>, hệ thống sẽ trừ tồn tại kho xuất và <strong>tự động tạo Phiếu nhập kho</strong> cho <strong>Kho con Vin 3</strong>.
+                    Khi xuất hàng từ <strong>{exportWarehouse || "Kho chính Vin 1"}</strong> đến <strong>Vin 3</strong>, hệ thống sẽ trừ tồn tại kho xuất và <strong>tự động tạo Phiếu nhập kho</strong> cho <strong>Kho Phụ Vin 3</strong>.
                   </span>
                 </div>
               )}
@@ -899,7 +899,7 @@ export default function AdminInventory() {
                         <p>Số lượng sản phẩm: <strong>{exportRows.filter(r => r.sku).length}</strong></p>
                         {isExportingToVin3 && (
                           <p className="text-xs font-medium text-sky-700 pt-1">
-                            ✓ Tự động tạo Phiếu nhập kho cho Kho con Vin 3 sau khi xác nhận.
+                            ✓ Tự động tạo Phiếu nhập kho cho Kho Phụ Vin 3 sau khi xác nhận.
                           </p>
                         )}
                       </div>
