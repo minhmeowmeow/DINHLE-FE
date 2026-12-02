@@ -29,7 +29,7 @@ export function BrandLogo({
 const TOP_TEXT = "TRUNG TÂM CẦU LÔNG"
 const BOTTOM_TEXT = "ĐĨNH LÊ"
 const TOP_WIDTH = 360
-const TOP_FONT_SIZE = 25
+const TOP_FONT_SIZE = 27
 const BOTTOM_FONT_SIZE = 78
 
 export function BrandWordmark({ className }: { className?: string }) {
@@ -50,7 +50,7 @@ export function BrandWordmark({ className }: { className?: string }) {
 
       const fontFamily = getComputedStyle(svgRef.current).fontFamily || "Montserrat, sans-serif"
 
-      ctx.font = `700 ${TOP_FONT_SIZE}px ${fontFamily}`
+      ctx.font = `900 ${TOP_FONT_SIZE}px ${fontFamily}`
       const mT = ctx.measureText("T")
       const mG = ctx.measureText("G")
       const topLeft = -mT.actualBoundingBoxLeft
@@ -101,13 +101,16 @@ export function BrandWordmark({ className }: { className?: string }) {
     >
       <text
         x={0}
-        y={26}
+        y={27}
         fontSize={TOP_FONT_SIZE}
-        fontWeight={700}
+        fontWeight={900}
         textLength={TOP_WIDTH}
         lengthAdjust="spacing"
         fill="currentColor"
-        fillOpacity={0.86}
+        fillOpacity={1}
+        stroke="currentColor"
+        strokeWidth={0.7}
+        paintOrder="stroke fill"
       >
         {TOP_TEXT}
       </text>
