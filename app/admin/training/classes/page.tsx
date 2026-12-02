@@ -460,7 +460,7 @@ export default function AdminTrainingClassesPage() {
         </div>
       </div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-2">
+      <div className="grid gap-5 xl:auto-rows-fr xl:grid-cols-2">
         {classPager.paginatedItems.map((group) => (
           <TrainingClassCard
             key={group.id}

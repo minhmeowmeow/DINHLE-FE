@@ -4,13 +4,13 @@ import { Button } from "@/components/ui/button"
 import { displayBranchName } from "@/lib/brand"
 import {
   formatCurrencyVND,
-  formatWeekdays,
   groupClassHours,
   trainingCategory,
   trainingCategoryLabel,
   type TrainingClassItem,
   WEEKDAY_SHORT_LABELS,
 } from "@/lib/training-api"
+import { ClassRosterDialog } from "./class-roster-dialog"
 
 type ClassHours = ReturnType<typeof groupClassHours>[number]
 
@@ -76,27 +76,23 @@ export function TrainingClassCard({ group, onAdd, onEdit, onEnroll, onDelete }: 
   const slots = group.classes.map((cls) => ({ cls, hours: groupClassHours(cls) }))
   const activeHours = slots.flatMap(({ cls, hours }) => cls.isActive ? hours : [])
   const schedule = combineHours(activeHours).map(formatShortHours)
+  const branchName = displayBranchName(representative.branch?.name ?? "")
 
   return (
-    <section className="rounded-2xl border border-border bg-white p-4 shadow-sm sm:p-5" aria-labelledby={`training-class-${group.id}`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 id={`training-class-${group.id}`} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-bold text-zinc-900">
-            <span className="text-lg uppercase">{group.name}</span>
-            {schedule.map((hours) => (
-              <span key={hours} className="whitespace-nowrap text-sm font-medium tabular-nums text-zinc-700">({hours})</span>
-            ))}
-          </h2>
-          <p className="mt-1 text-xs text-zinc-500">{displayBranchName(representative.branch?.name ?? "")}</p>
-        </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => onAdd(representative)}>
-          <Plus className="h-4 w-4" /> Thêm khung giờ
-        </Button>
+    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-white p-4 shadow-sm sm:p-5" aria-labelledby={`training-class-${group.id}`}>
+      <div>
+        <h2 id={`training-class-${group.id}`} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-bold text-zinc-900">
+          <span className="text-lg uppercase">{group.name}</span>
+          {schedule.map((hours) => (
+            <span key={hours} className="text-sm font-medium tabular-nums text-zinc-700">({hours})</span>
+          ))}
+        </h2>
+        <p className="mt-1 text-xs text-zinc-500">{branchName}</p>
       </div>
 
       <div className="mt-4 space-y-2">
         {slots.map(({ cls, hours }) => (
-          <details key={cls.id} open={slots.length === 1} className="group rounded-xl border border-border bg-zinc-50">
+          <details key={cls.id} className="group rounded-xl border border-border bg-zinc-50">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-3 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0">
                 <span className="block text-sm font-semibold text-zinc-900">
@@ -123,21 +119,6 @@ export function TrainingClassCard({ group, onAdd, onEdit, onEnroll, onDelete }: 
                 Đơn giá <strong className="text-red-700">{formatCurrencyVND(cls.pricePerSession)}/buổi</strong>
                 {cls.classType === "monthly" && <> · Buổi lẻ phát sinh <strong>{formatCurrencyVND(cls.extraSessionFee)}</strong></>}
               </p>
-              {cls.students.length > 0 && (
-                <ul className="space-y-1 text-xs">
-                  {cls.students.slice(0, 4).map((student) => (
-                    <li key={student.userId} className="flex flex-wrap justify-between gap-x-2 rounded-md bg-zinc-50 px-2 py-1.5">
-                      <span><strong className="font-mono text-red-700">{student.studentCode}</strong> {student.fullName}</span>
-                      <span className="text-zinc-600">
-                        {cls.classType === "monthly" ? (
-                          <>Học {formatWeekdays(student.registeredWeekdays)}{student.makeupWeekdays.length > 0 && ` · Bù ${formatWeekdays(student.makeupWeekdays)}`}</>
-                        ) : `Gói ${student.packageTotalSessions ?? 10} buổi`}
-                      </span>
-                    </li>
-                  ))}
-                  {cls.students.length > 4 && <li className="px-2 text-zinc-500">Và {cls.students.length - 4} học viên khác</li>}
-                </ul>
-              )}
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" size="sm" onClick={() => onEnroll(cls)}>
                   <UserPlus className="h-4 w-4" /> Xếp học viên
@@ -155,6 +136,12 @@ export function TrainingClassCard({ group, onAdd, onEdit, onEnroll, onDelete }: 
             </div>
           </details>
         ))}
+      </div>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
+        <ClassRosterDialog className={group.name} branchName={branchName} classes={group.classes} />
+        <Button type="button" variant="outline" size="sm" onClick={() => onAdd(representative)}>
+          <Plus className="h-4 w-4" /> Thêm khung giờ
+        </Button>
       </div>
     </section>
   )
