@@ -1440,21 +1440,40 @@ export const inventoryApi = {
   // POST /inventory/export — BE DTO dùng camelCase: warehouseId, qty
   exportStock: async (payload: {
     warehouse_id: number;
-    sku: string;
-    quantity: number;
+    sku?: string;
+    quantity?: number;
+    items?: { sku: string; quantity: number; note?: string }[];
+    destination_branch_id?: number;
     note?: string;
   }) => {
-    const body = {
+    const body: Record<string, any> = {
       warehouseId: payload.warehouse_id,
-      sku: payload.sku,
-      qty: payload.quantity,
+      ...(payload.sku ? { sku: payload.sku } : {}),
+      ...(payload.quantity ? { qty: payload.quantity } : {}),
+      ...(payload.items?.length
+        ? {
+            items: payload.items.map((it) => ({
+              sku: it.sku,
+              qty: it.quantity,
+              note: it.note,
+            })),
+          }
+        : {}),
+      ...(payload.destination_branch_id
+        ? { destinationBranchId: payload.destination_branch_id }
+        : {}),
       note: payload.note,
     };
-    const res = await apiFetch("/inventory/export", {
+    const res = await apiFetch<any>("/inventory/export", {
       method: "POST",
       body: JSON.stringify(body),
     });
-    return { success: res.success, data: res.data, error: res.message };
+    return {
+      success: res.success,
+      data: res.data,
+      error: res.message,
+      autoImportSlip: res.data?.autoImportSlip ?? null,
+    };
   },
 };
 // ═══════════════════════════════════════════════════════════════

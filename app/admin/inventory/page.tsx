@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { StockLevelIndicator } from "@/components/shared"
 import { formatVND, formatTransferReference, formatPNKReference, formatPXKReference, formatPOReference } from "@/lib/utils"
 import { printTransferSlip, printWarehouseSlip } from "@/lib/print-utils"
-import { purchaseOrderApi } from "@/lib/api"
+import { branchApi, purchaseOrderApi, type ApiBranch } from "@/lib/api"
 import { useInventory, type TransferRequest } from "@/lib/inventory-context"
 import { cn } from "@/lib/utils"
 import {
@@ -88,9 +88,11 @@ export default function AdminInventory() {
   // Export state
   const [exportRows, setExportRows] = useState<ExportRow[]>([{ sku: "", qty: 1, reason: "" }])
   const [exportWarehouse, setExportWarehouse] = useState("")
+  const [exportDestinationBranchId, setExportDestinationBranchId] = useState<string>("none")
   const [exportDate, setExportDate] = useState(new Date().toISOString().split("T")[0])
   const [exportNote, setExportNote] = useState("")
   const [exportSuccess, setExportSuccess] = useState(false)
+  const [exportSuccessMsg, setExportSuccessMsg] = useState("Xuất hàng thành công!")
 
   // Create slip state
   const [slipType, setSlipType] = useState<"import" | "export">("import")
@@ -109,9 +111,13 @@ export default function AdminInventory() {
   const [selectedTransfer, setSelectedTransfer] = useState<TransferRequest | null>(null)
 
   const [suppliers, setSuppliers] = useState<{id: number; name: string}[]>([])
+  const [branches, setBranches] = useState<ApiBranch[]>([])
   useEffect(() => {
     purchaseOrderApi.getSuppliers().then((res: any) => {
       if (res.success && res.data) setSuppliers(res.data.map((s: any) => ({ id: s.id, name: s.name })))
+    }).catch(() => {})
+    branchApi.getAll().then((list) => {
+      setBranches((list || []).filter((b) => b.code))
     }).catch(() => {})
   }, [])
 
@@ -295,10 +301,17 @@ export default function AdminInventory() {
     setTimeout(() => setGrnSuccess(false), 3000)
   }
 
+  const selectedExportBranch = useMemo(
+    () => branches.find((b) => String(b.id) === exportDestinationBranchId) || null,
+    [branches, exportDestinationBranchId],
+  )
+  const isExportingToVin3 = selectedExportBranch?.code === "V3" && exportWarehouse !== "Kho con Vin 3"
+
   const handleExportConfirm = async () => {
     const validRows = exportRows.filter(r => r.sku && r.qty > 0)
     if (validRows.length === 0) return
 
+    const destBranchId = exportDestinationBranchId !== "none" ? Number(exportDestinationBranchId) : undefined
     const success = await ctx.exportItems({
       items: validRows.map(r => ({
         sku: r.sku,
@@ -307,6 +320,7 @@ export default function AdminInventory() {
         reason: r.reason,
       })),
       warehouse: exportWarehouse,
+      destinationBranchId: destBranchId,
       note: exportNote,
       date: exportDate,
       operator: "Admin",
@@ -314,12 +328,20 @@ export default function AdminInventory() {
 
     if (!success) return
 
+    setExportSuccessMsg(
+      isExportingToVin3
+        ? `Đã xuất kho từ ${exportWarehouse} (đã trừ tồn kho) và tự động tạo Phiếu nhập kho cho Kho con Vin 3!`
+        : selectedExportBranch
+          ? `Đã xuất kho từ ${exportWarehouse} đi cơ sở ${selectedExportBranch.code} (${selectedExportBranch.name}) và trừ tồn kho!`
+          : "Xuất hàng thành công!",
+    )
+
     printAdminWarehouseSlip({
       id: buildWarehouseSlipCode("PXK", exportDate),
       type: "export",
       date: exportDate,
       warehouse: exportWarehouse,
-      note: exportNote,
+      note: [selectedExportBranch ? `Xuất đi cơ sở ${selectedExportBranch.code} (${selectedExportBranch.name})` : "", exportNote].filter(Boolean).join(" — "),
       items: validRows.map(r => ({
         sku: r.sku,
         name: inventory.find(it => it.sku === r.sku)?.name || r.sku,
@@ -744,18 +766,32 @@ export default function AdminInventory() {
             </CardHeader>
             <CardContent className="space-y-6">
               {exportSuccess && (
-                <div className="flex items-center gap-3 p-3 bg-red-50 rounded-lg border border-red-200">
-                  <CheckCircle2 className="h-5 w-5 text-red-600" />
-                  <p className="text-sm font-medium text-red-800">Xuất hàng thành công!</p>
+                <div className="flex items-center gap-3 p-3 bg-emerald-50 rounded-lg border border-emerald-200">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                  <p className="text-sm font-medium text-emerald-800">{exportSuccessMsg}</p>
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                   <Label className="text-sm">Kho xuất</Label>
                   <Select value={exportWarehouse} onValueChange={setExportWarehouse}>
                     <SelectTrigger className="mt-1"><SelectValue placeholder="Chọn kho" /></SelectTrigger>
                     <SelectContent>{warehouses.map(w => <SelectItem key={w} value={w}>{w}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="text-sm">Xuất đi cơ sở</Label>
+                  <Select value={exportDestinationBranchId} onValueChange={setExportDestinationBranchId}>
+                    <SelectTrigger className="mt-1"><SelectValue placeholder="Chọn cơ sở nhận" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Không xuất đi cơ sở (xuất lẻ)</SelectItem>
+                      {branches.map(b => (
+                        <SelectItem key={b.id} value={String(b.id)}>
+                          {b.code} · {b.name}{b.code === "V3" ? " (Tự tạo phiếu nhập Vin 3)" : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
                   </Select>
                 </div>
                 <div>
@@ -767,6 +803,15 @@ export default function AdminInventory() {
                   <Input className="mt-1" placeholder="Lý do xuất hàng..." value={exportNote} onChange={e => setExportNote(e.target.value)} />
                 </div>
               </div>
+
+              {isExportingToVin3 && (
+                <div className="flex items-start gap-2.5 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs text-sky-900">
+                  <Truck className="h-4 w-4 text-sky-600 shrink-0 mt-0.5" />
+                  <span>
+                    Khi xuất hàng từ <strong>{exportWarehouse || "Kho chính Vin 1"}</strong> đến <strong>Vin 3</strong>, hệ thống sẽ trừ tồn tại kho xuất và <strong>tự động tạo Phiếu nhập kho</strong> cho <strong>Kho con Vin 3</strong>.
+                  </span>
+                </div>
+              )}
 
               <Table>
                 <TableHeader>
@@ -841,9 +886,17 @@ export default function AdminInventory() {
                         <AlertTriangle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
                         <p className="text-xs text-red-700">Thao tác này sẽ trừ số lượng tồn kho.</p>
                       </div>
-                      <div className="text-sm">
+                      <div className="text-sm space-y-1">
                         <p>Kho xuất: <strong>{exportWarehouse || "Chưa chọn"}</strong></p>
+                        {selectedExportBranch && (
+                          <p>Cơ sở nhận: <strong>{selectedExportBranch.code} · {selectedExportBranch.name}</strong></p>
+                        )}
                         <p>Số lượng sản phẩm: <strong>{exportRows.filter(r => r.sku).length}</strong></p>
+                        {isExportingToVin3 && (
+                          <p className="text-xs font-medium text-sky-700 pt-1">
+                            ✓ Tự động tạo Phiếu nhập kho cho Kho con Vin 3 sau khi xác nhận.
+                          </p>
+                        )}
                       </div>
                     </div>
                     <DialogFooter>

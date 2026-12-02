@@ -18,7 +18,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { StockLevelIndicator } from "@/components/shared"
 import { formatVND, formatTransferReference, formatPNKReference, formatPXKReference, formatPOReference } from "@/lib/utils"
 import { printTransferSlip, printWarehouseSlip } from "@/lib/print-utils"
-import { purchaseOrderApi } from "@/lib/api"
+import { branchApi, purchaseOrderApi, type ApiBranch } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth-context"
 import { useInventory, type InventoryTransaction, type TransferRequest } from "@/lib/inventory-context"
@@ -99,9 +99,17 @@ export default function EmployeeInventory() {
 
   // Export state
   const [exportRows, setExportRows] = useState<ExportRow[]>([{ sku: "", qty: 1, reason: "" }])
+  const [exportDestinationBranchId, setExportDestinationBranchId] = useState<string>("none")
   const [exportDate, setExportDate] = useState(new Date().toISOString().split("T")[0])
   const [exportNote, setExportNote] = useState("")
   const [exportSuccess, setExportSuccess] = useState(false)
+  const [branches, setBranches] = useState<ApiBranch[]>([])
+
+  useEffect(() => {
+    branchApi.getAll().then((list) => {
+      setBranches((list || []).filter((b) => b.code))
+    }).catch(() => {})
+  }, [])
 
   // Tab state
   const [activeTab, setActiveTab] = useState("overview")
@@ -372,6 +380,7 @@ export default function EmployeeInventory() {
     if (validRows.length === 0) return
     const processingSlip = processingSlipId ? adminSlips.find(s => s.id === processingSlipId) : undefined
 
+    const destBranchId = exportDestinationBranchId !== "none" ? Number(exportDestinationBranchId) : undefined
     const success = await ctx.exportItems({
       items: validRows.map(r => ({
         sku: r.sku,
@@ -380,6 +389,7 @@ export default function EmployeeInventory() {
         reason: r.reason || exportNote,
       })),
       warehouse: myWarehouse,
+      destinationBranchId: destBranchId,
       note: exportNote,
       date: exportDate,
       operator: user?.fullName || "Nhân viên",
@@ -1051,7 +1061,21 @@ export default function EmployeeInventory() {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <Label className="text-sm">Xuất đi cơ sở</Label>
+                  <Select value={exportDestinationBranchId} onValueChange={setExportDestinationBranchId}>
+                    <SelectTrigger className="mt-1"><SelectValue placeholder="Chọn cơ sở nhận" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Không xuất đi cơ sở (xuất lẻ)</SelectItem>
+                      {branches.map(b => (
+                        <SelectItem key={b.id} value={String(b.id)}>
+                          {b.code} · {b.name}{b.code === "V3" ? " (Tự tạo phiếu nhập Vin 3)" : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
                 <div>
                   <Label className="text-sm">Ngày xuất</Label>
                   <Input className="mt-1" type="date" value={exportDate} onChange={e => setExportDate(e.target.value)} />

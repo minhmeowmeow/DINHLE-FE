@@ -47,7 +47,7 @@ interface InventoryContextType {
   purchaseOrders: PurchaseOrder[]; loading: boolean
   refreshInventory: () => Promise<void>
   importItems: (p: { items: { sku: string; name: string; qty: number; cost: number }[]; warehouse: string; note: string; date: string; operator: string }) => Promise<void>
-  exportItems: (p: { items: { sku: string; name: string; qty: number; reason: string }[]; warehouse: string; note: string; date: string; operator: string }) => Promise<boolean>
+  exportItems: (p: { items: { sku: string; name: string; qty: number; reason: string }[]; warehouse: string; destinationBranchId?: number; note: string; date: string; operator: string }) => Promise<boolean>
   createTransfer: (r: Omit<TransferRequest, "id" | "reference">) => Promise<string>
   updateTransferStatus: (id: string, status: TransferRequest["status"]) => Promise<void>
   exportTransferItems: (p: { transferId: string; qtys: Record<string, number>; date: string; note: string; operator: string }) => Promise<void>
@@ -231,11 +231,24 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
     await Promise.all([fetchInv(),fetchTxn()])
   }, [fetchInv,fetchTxn])
 
-  const exportItems = useCallback(async({items,warehouse,note,date,operator}:{items:{sku:string;name:string;qty:number;reason:string}[];warehouse:string;note:string;date:string;operator:string}):Promise<boolean>=>{
+  const exportItems = useCallback(async({items,warehouse,destinationBranchId,note,date,operator}:{items:{sku:string;name:string;qty:number;reason:string}[];warehouse:string;destinationBranchId?:number;note:string;date:string;operator:string}):Promise<boolean>=>{
     await ensureWhMap(); const wid=whMap[warehouse]; if(!wid)return false
-    try{for(const item of items){const r=await inventoryApi.exportStock({warehouse_id:wid,sku:item.sku,quantity:item.qty,note:`${item.reason||note} | ${operator}`});if(!r.success)return false}
-    await Promise.all([fetchInv(),fetchTxn()]);return true}catch{return false}
-  }, [fetchInv,fetchTxn])
+    try{
+      const r=await inventoryApi.exportStock({
+        warehouse_id:wid,
+        destination_branch_id:destinationBranchId,
+        note:`${note || ""} | ${operator}`.replace(/^\s*\|\s*/, ""),
+        items:items.map(item=>({
+          sku:item.sku,
+          quantity:item.qty,
+          note:`${item.reason||note||""} | ${operator}`.replace(/^\s*\|\s*/, ""),
+        })),
+      })
+      if(!r.success)return false
+      await Promise.all([fetchInv(),fetchTxn(),fetchSlips()])
+      return true
+    }catch{return false}
+  }, [fetchInv,fetchTxn,fetchSlips])
 
   const createTransfer = useCallback(async(request: Omit<TransferRequest,"id"|"reference">):Promise<string>=>{
     await ensureWhMap(); const fid=whMap[request.fromWarehouse]||request.fromWarehouseId; const tid=whMap[request.toWarehouse]||request.toWarehouseId
