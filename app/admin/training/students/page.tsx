@@ -772,7 +772,7 @@ export default function AdminTrainingStudentsPage() {
               {branchId && (
                 <p className="text-xs text-zinc-600">
                   Mã học viên sẽ bắt đầu bằng {branches.find((branch) => branch.id === Number(branchId))?.code}-
-                  {groupType ? "NHOM" : trainingMode === "private" ? "RIENG" : isGaChien ? "GACHIEN" : audience === "kid" ? "NHI" : "LON"}.
+                  {groupType ? "NHOM" : trainingMode === "private" ? "RIENG" : isGaChien ? "GA" : audience === "kid" ? "NHI" : "LON"}.
                 </p>
               )}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
