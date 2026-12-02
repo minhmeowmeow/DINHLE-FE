@@ -18,6 +18,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   ImageIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -1031,48 +1032,69 @@ export default function AdminTrainingBillingPage() {
                           </Button>
                         ) : <span className="text-zinc-400">—</span>}
                       </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setExtraTarget(row)}
-                            title="Cộng hoặc trừ buổi học theo đơn giá gói hiện tại của học viên"
-                          >
-                            <Plus className="h-3.5 w-3.5 mr-1" />
-                            +/− Buổi
-                          </Button>
-                          {st && st.status === "issued" && (
-                            <>
+                      <td className="px-4 py-3 text-right align-middle">
+                        {st && st.status === "issued" ? (
+                          <div className="ml-auto flex w-[196px] flex-col gap-1.5">
+                            <div className={st.invoice ? "grid grid-cols-2 gap-1.5" : "flex"}>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 w-full justify-center px-2 text-xs font-semibold bg-white"
+                                onClick={() => setExtraTarget(row)}
+                                title="Cộng hoặc trừ buổi học theo đơn giá gói hiện tại của học viên"
+                              >
+                                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+                                ± Buổi
+                              </Button>
                               {st.invoice && (
                                 <Button
                                   size="sm"
                                   variant="outline"
+                                  className="h-8 w-full justify-center px-2 text-xs font-semibold bg-white"
                                   onClick={() => setSepayTarget(st)}
                                   title="Mở mã QR SePay"
                                 >
-                                  <QrCode className="h-3.5 w-3.5 mr-1 text-red-600" />
+                                  <QrCode className="h-3.5 w-3.5 shrink-0 text-red-600" />
                                   QR SePay
                                 </Button>
                               )}
+                            </div>
+                            <div className="flex items-center gap-1.5">
                               <Button
                                 size="sm"
-                                className="bg-red-600 hover:bg-red-700 text-white"
+                                className="h-8 flex-1 justify-center bg-red-600 hover:bg-red-700 text-xs font-semibold text-white"
                                 onClick={() => setPaymentTarget(row)}
                               >
-                                <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                                 Đã thu
                               </Button>
-                              <button
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
                                 onClick={() => handleCancelStatement(st)}
-                                className="p-1.5 text-zinc-400 hover:text-red-600"
+                                className="h-8 w-8 shrink-0 p-0 bg-white text-zinc-500 hover:text-red-600 hover:border-red-200"
                                 title="Hủy bảng chốt"
+                                aria-label="Hủy bảng chốt"
                               >
-                                <RotateCcw className="h-4 w-4" />
-                              </button>
-                            </>
-                          )}
-                        </div>
+                                <RotateCcw className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="ml-auto flex w-[196px] justify-end">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-8 px-3 text-xs font-semibold bg-white"
+                              onClick={() => setExtraTarget(row)}
+                              title="Cộng hoặc trừ buổi học theo đơn giá gói hiện tại của học viên"
+                            >
+                              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+                              ± Buổi
+                            </Button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   )
