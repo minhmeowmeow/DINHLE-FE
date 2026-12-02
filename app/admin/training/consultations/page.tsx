@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { CheckCircle2, Loader2, Mail, MessageCircle, Phone, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
+import { TrainingPagination } from "@/components/training/training-pagination"
 import { useLiveRefresh } from "@/hooks/use-live-refresh"
 import { consultationApi, consultationLabels, formatTrialDate, type Consultation, type ConsultationStatus } from "@/lib/training-consultations"
 
@@ -43,7 +44,18 @@ export default function TrainingConsultationsPage() {
     {loading && <p className="flex items-center gap-3 py-4 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />Đang tải yêu cầu…</p>}
     {!loading && !error && items.length === 0 && <div className="rounded-2xl border bg-white p-12 text-center"><MessageCircle className="mx-auto mb-4 h-10 w-10 text-primary" /><p className="text-lg font-semibold">Chưa có yêu cầu trong danh sách này</p><p className="mt-2 text-muted-foreground">Yêu cầu gửi thành công trên website sẽ xuất hiện tại đây.</p></div>}
     <div className="grid gap-5 xl:grid-cols-2">{items.map(item => <ConsultationCard key={item.id} item={item} onSaved={load} />)}</div>
-    <div className="flex flex-wrap items-center justify-between gap-4"><span className="text-muted-foreground">Trang {page} / {Math.max(1, Math.ceil(total / pageSize))}</span><div className="flex gap-3"><Button variant="outline" disabled={loading || page <= 1} onClick={() => setPage(value => value - 1)}>Trang trước</Button><Button variant="outline" disabled={loading || page * pageSize >= total} onClick={() => setPage(value => value + 1)}>Trang sau</Button></div></div>
+    {total > 0 && (
+      <div className="rounded-2xl border bg-white overflow-hidden">
+        <TrainingPagination
+          page={page}
+          totalPages={Math.max(1, Math.ceil(total / pageSize))}
+          totalItems={total}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          itemLabel="yêu cầu tư vấn"
+        />
+      </div>
+    )}
   </div>
 }
 

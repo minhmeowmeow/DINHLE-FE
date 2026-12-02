@@ -6,6 +6,7 @@ import Link from "next/link"
 import {
   CalendarCheck,
   CalendarPlus,
+  Check,
   Edit3,
   Plus,
   RefreshCw,
@@ -16,12 +17,14 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ClassScheduleTimeline, trainingWeekStart, useTrainingSchedulePreview } from "@/components/training/class-schedule-timeline"
+import { TrainingPagination, useTrainingPagination } from "@/components/training/training-pagination"
 import { useBusinessDate, useLiveRefresh } from "@/hooks/use-live-refresh"
 import { getBusinessDate } from "@/lib/utils"
 import { ApiBranch, ApiCourt, branchApi, courtApi } from "@/lib/api"
 import {
   CoachItem,
   countCalendarSessionsInMonth,
+  formatClassHours,
   formatCurrencyVND,
   formatWeekdays,
   PackageAudience,
@@ -35,11 +38,15 @@ import {
   TrainingGroupType,
   TrainingMode,
   TrainingScheduleRequest,
+  TrainingWeekdayHours,
   WEEKDAY_LABELS,
-  WEEKDAY_SHORT_LABELS,
 } from "@/lib/training-api"
 
 const ORDERED_DAYS = [1, 2, 3, 4, 5, 6, 0]
+const KID_DAYS = [2, 4, 6, 0]
+const WEEKEND_DAYS = [6, 0]
+const KID_WEEKEND_HOURS = WEEKEND_DAYS.map((weekday) => ({ weekday, timeStart: "16:00", timeEnd: "18:00" }))
+const GA_CHIEN_HOURS = WEEKEND_DAYS.map((weekday) => ({ weekday, timeStart: "14:00", timeEnd: "16:00" }))
 
 export default function AdminTrainingClassesPage() {
   const [classes, setClasses] = useState<TrainingClassItem[]>([])
@@ -57,15 +64,19 @@ export default function AdminTrainingClassesPage() {
   const [name, setName] = useState("")
   const [classType, setClassType] = useState<TrainingMode>("monthly")
   const [groupType, setGroupType] = useState<TrainingGroupType | null>(null)
-  const [audience, setAudience] = useState<PackageAudience>("kid")
+  const [audienceChoice, setAudienceChoice] = useState<PackageAudience | "gachien">("kid")
+  const isGaChien = audienceChoice === "gachien"
+  const audience = isGaChien ? "kid" : audienceChoice
   const [pricePerSession, setPricePerSession] = useState("120000")
   const [extraSessionFee, setExtraSessionFee] = useState("120000")
   const [coachId, setCoachId] = useState("")
   const [branchId, setBranchId] = useState<number>(0)
   const [courtId, setCourtId] = useState<string>("")
-  const [weekdays, setWeekdays] = useState<number[]>([2, 4, 6, 0])
-  const [timeStart, setTimeStart] = useState("17:30")
+  const [weekdays, setWeekdays] = useState<number[]>(KID_DAYS)
+  const [timeStart, setTimeStart] = useState("17:00")
   const [timeEnd, setTimeEnd] = useState("19:00")
+  const [dayHours, setDayHours] = useState<TrainingWeekdayHours[]>([])
+  const scheduleCustomized = useRef(false)
   const [capacity, setCapacity] = useState(14)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
@@ -73,19 +84,24 @@ export default function AdminTrainingClassesPage() {
   const today = useBusinessDate()
   const currentWeekStart = trainingWeekStart(today)
   const visibleWeek = weekStart >= currentWeekStart ? weekStart : currentWeekStart
-  const validHours = Boolean(timeStart && timeEnd && timeStart < timeEnd)
+  const weekdayHours = useMemo(() => dayHours.filter((slot) => weekdays.includes(slot.weekday)), [dayHours, weekdays])
+  const validHours = weekdays.length > 0 && weekdayHours.every((slot) => slot.timeStart && slot.timeEnd && slot.timeStart < slot.timeEnd)
   const scheduleRequest = useMemo<TrainingScheduleRequest | null>(() => {
     if (!modalOpen || !branchId || !courtId || !validHours) return null
     return {
       branchId, courtId: Number(courtId), coachId: coachId || undefined, classId: editing?.id,
-      weekdays, timeStart, timeEnd, weekStart: visibleWeek,
+      weekdays, weekdayHours, timeStart, timeEnd, weekStart: visibleWeek,
     }
-  }, [modalOpen, branchId, courtId, coachId, editing?.id, weekdays, timeStart, timeEnd, validHours, visibleWeek])
+  }, [modalOpen, branchId, courtId, coachId, editing?.id, weekdays, weekdayHours, timeStart, timeEnd, validHours, visibleWeek])
   const schedule = useTrainingSchedulePreview(scheduleRequest)
   const enforceConflicts = !editing || (editing.isActive && (
-    Number(courtId) !== editing.courtId || coachId !== editing.coachId || timeStart !== editing.timeStart ||
-    timeEnd !== editing.timeEnd || weekdays.length !== editing.weekdays.length ||
-    weekdays.some((day) => !editing.weekdays.includes(day))
+    Number(courtId) !== editing.courtId || coachId !== editing.coachId ||
+    weekdays.length !== editing.weekdays.length ||
+    weekdays.some((day) => {
+      const before = editing.weekdayHours?.find((slot) => slot.weekday === day) ?? editing
+      const after = weekdayHours.find((slot) => slot.weekday === day) ?? { timeStart, timeEnd }
+      return !editing.weekdays.includes(day) || before.timeStart !== after.timeStart || before.timeEnd !== after.timeEnd
+    })
   ))
   const scheduleBlocked = enforceConflicts && (schedule.loading || Boolean(schedule.error || schedule.data?.conflictCount))
 
@@ -102,6 +118,7 @@ export default function AdminTrainingClassesPage() {
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null)
   const [editingStudentDays, setEditingStudentDays] = useState<number[]>([])
   const [editingStudentStart, setEditingStudentStart] = useState<string>("")
+  const classPager = useTrainingPagination(classes, 10)
 
   // Delete class confirmation modal
   const [deleteClassTarget, setDeleteClassTarget] = useState<TrainingClassItem | null>(null)
@@ -141,18 +158,20 @@ export default function AdminTrainingClassesPage() {
   )
 
   const openCreate = () => {
+    scheduleCustomized.current = false
     setEditing(null)
     setName("")
     setClassType("monthly")
     setGroupType(null)
-    setAudience("kid")
+    setAudienceChoice("kid")
     setPricePerSession("120000")
     setExtraSessionFee("120000")
     setCoachId(coaches[0]?.id || "")
     setBranchId(branches[0]?.id || 0)
     setCourtId("")
-    setWeekdays([2, 4, 6, 0])
-    setTimeStart("17:30")
+    setWeekdays(KID_DAYS)
+    setDayHours(KID_WEEKEND_HOURS)
+    setTimeStart("17:00")
     setTimeEnd("19:00")
     setCapacity(14)
     setError("")
@@ -166,7 +185,7 @@ export default function AdminTrainingClassesPage() {
     setName(cls.name)
     setClassType(cls.classType || "monthly")
     setGroupType(cls.groupType)
-    setAudience(cls.audience || "kid")
+    setAudienceChoice(cls.isGaChien ? "gachien" : cls.audience)
     setPricePerSession(String(cls.pricePerSession ?? 150000))
     setExtraSessionFee(String(cls.extraSessionFee ?? 150000))
     setCoachId(cls.coachId)
@@ -176,6 +195,7 @@ export default function AdminTrainingClassesPage() {
     setWeekdays(cls.weekdays || [])
     setTimeStart(cls.timeStart)
     setTimeEnd(cls.timeEnd)
+    setDayHours(cls.weekdayHours ?? [])
     setCapacity(cls.capacity)
     setError("")
     setWeekStart(currentWeekStart)
@@ -183,9 +203,26 @@ export default function AdminTrainingClassesPage() {
     setModalOpen(true)
   }
 
-  const toggleDay = (d: number) => {
+  const changeWeekdays = (next: number[]) => {
+    scheduleCustomized.current = true
     setError("")
-    setWeekdays((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]))
+    setWeekdays(next)
+  }
+
+  const updateDayHours = (weekday: number, field: "timeStart" | "timeEnd", value: string) => {
+    scheduleCustomized.current = true
+    setError("")
+    setDayHours((previous) => {
+      const slot = previous.find((item) => item.weekday === weekday) ?? { weekday, timeStart, timeEnd }
+      return [...previous.filter((item) => item.weekday !== weekday), { ...slot, [field]: value }]
+    })
+  }
+
+  const applySchedulePreset = (program: typeof audienceChoice | "private") => {
+    if (editing || scheduleCustomized.current) return
+    if (program === "gachien") setWeekdays(WEEKEND_DAYS)
+    if (program === "kid") setWeekdays(KID_DAYS)
+    setDayHours(program === "gachien" ? GA_CHIEN_HOURS : program === "kid" ? KID_WEEKEND_HOURS : [])
   }
 
   const handleSaveClass = async (e: React.FormEvent) => {
@@ -205,12 +242,14 @@ export default function AdminTrainingClassesPage() {
       name: name.trim(),
       classType,
       audience: classType === "monthly" ? audience : undefined,
+      isGaChien: classType === "monthly" && isGaChien,
       pricePerSession: Number(pricePerSession) || 150000,
       extraSessionFee: Number(extraSessionFee) || 150000,
       coachId,
       branchId: Number(branchId),
       courtId: Number(courtId),
       weekdays,
+      weekdayHours,
       timeStart,
       timeEnd,
       capacity: Number(capacity),
@@ -257,6 +296,7 @@ export default function AdminTrainingClassesPage() {
         (s) =>
           !enrolledSet.has(s.userId) &&
           s.groupType === cls.groupType &&
+          Boolean(s.isGaChien) === Boolean(cls.isGaChien) &&
           (cls.groupType || cls.classType === "private" || s.audience === cls.audience),
       ),
     )
@@ -348,7 +388,7 @@ export default function AdminTrainingClassesPage() {
                 Thêm lịch học thử
               </Link>
             </Button>
-            <Button onClick={openCreate} className="bg-red-600 hover:bg-red-700 text-white">
+            <Button onClick={openCreate} disabled={loading} className="bg-red-600 hover:bg-red-700 text-white">
               <Plus className="h-4 w-4" />
               Tạo lớp học mới
             </Button>
@@ -356,6 +396,7 @@ export default function AdminTrainingClassesPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select
+            aria-label="Lọc theo loại lớp"
             value={filterType}
             onChange={(e) => setFilterType(e.target.value as "" | TrainingCategory)}
             className="rounded-xl border border-border bg-white px-3 py-2 text-sm font-medium"
@@ -396,7 +437,7 @@ export default function AdminTrainingClassesPage() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        {classes.map((cls) => (
+        {classPager.paginatedItems.map((cls) => (
           <div
             key={cls.id}
             className="rounded-2xl border border-border bg-white p-5 shadow-sm flex flex-col justify-between"
@@ -406,12 +447,14 @@ export default function AdminTrainingClassesPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                      cls.classType === "private"
+                      cls.isGaChien
+                        ? "bg-violet-100 text-violet-900"
+                        : cls.classType === "private"
                         ? "bg-amber-100 text-amber-900"
                         : "bg-red-100 text-red-800"
                     }`}
                   >
-                    {trainingCategoryLabel(cls.classType, cls.audience, cls.groupType)}
+                    {trainingCategoryLabel(cls.classType, cls.audience, cls.groupType, cls.isGaChien)}
                   </span>
                 </div>
                 <span className="text-xs font-mono text-zinc-400">{cls.code}</span>
@@ -422,8 +465,7 @@ export default function AdminTrainingClassesPage() {
                 👨‍🏫 HLV phụ trách: <strong>{cls.coach?.fullName || "—"}</strong>
               </p>
               <p className="text-xs text-zinc-600 mt-1">
-                📅 Lịch mở lớp: <strong>{formatWeekdays(cls.weekdays)}</strong> · ⏰ {cls.timeStart} –{" "}
-                {cls.timeEnd}
+                📅 Lịch mở lớp: <strong>{formatClassHours(cls)}</strong>
               </p>
               <p className="text-xs text-zinc-500 mt-1">
                 📍 {cls.branch?.code ? `${cls.branch.code} · ` : ""}{displayBranchName(cls.branch?.name ?? "")}
@@ -517,10 +559,25 @@ export default function AdminTrainingClassesPage() {
         ))}
       </div>
 
+      {classPager.totalItems > 0 && (
+        <div className="rounded-2xl border border-border bg-white overflow-hidden shadow-sm">
+          <TrainingPagination
+            page={classPager.page}
+            totalPages={classPager.totalPages}
+            totalItems={classPager.totalItems}
+            pageSize={classPager.pageSize}
+            onPageChange={classPager.setPage}
+            onPageSizeChange={classPager.setPageSize}
+            itemLabel="lớp học"
+            pageSizeOptions={[6, 10, 20, 50]}
+          />
+        </div>
+      )}
+
       {/* Modal Tạo / Sửa lớp */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center training-modal-backdrop p-3 sm:p-4">
-          <div className="w-full max-w-4xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 sm:p-6 shadow-2xl">
+        <div className="fixed inset-0 z-[110] flex items-center justify-center training-modal-backdrop p-3 sm:p-4">
+          <div className="w-full min-w-0 max-w-[92rem] max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white px-4 pt-4 sm:px-6 sm:pt-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold text-zinc-900">
                 {editing ? `Cập nhật lớp: ${editing.name}` : "Tạo lớp học mới"}
@@ -547,6 +604,7 @@ export default function AdminTrainingClassesPage() {
                         setPricePerSession(defaultFee)
                         setExtraSessionFee(defaultFee)
                         setCapacity(next === "private" ? 4 : 14)
+                        applySchedulePreset(next === "monthly" ? audienceChoice : "private")
                       }
                     }}
                     className="w-full rounded-xl border border-border bg-white px-3 py-2 text-base sm:text-sm font-medium"
@@ -559,18 +617,19 @@ export default function AdminTrainingClassesPage() {
                   <label htmlFor="training-class-audience" className="block text-xs font-semibold text-zinc-700 mb-1">Nhóm đối tượng *</label>
                   <select
                     id="training-class-audience"
-                    value={classType === "private" ? groupType ?? "" : audience}
+                    value={classType === "private" ? groupType ?? "" : audienceChoice}
                     onChange={(e) => {
                       const value = e.target.value
                       if (classType === "private") {
                         setGroupType(value ? (value as TrainingGroupType) : null)
                       } else {
-                        const nextAudience = value as PackageAudience
-                        setAudience(nextAudience)
+                        const nextAudience = value as typeof audienceChoice
+                        setAudienceChoice(nextAudience)
                         if (!editing) {
-                          const defaultFee = nextAudience === "kid" ? "120000" : "150000"
+                          const defaultFee = nextAudience === "adult" ? "150000" : "120000"
                           setPricePerSession(defaultFee)
                           setExtraSessionFee(defaultFee)
+                          applySchedulePreset(nextAudience)
                         }
                       }
                     }}
@@ -586,6 +645,7 @@ export default function AdminTrainingClassesPage() {
                     ) : (
                       <>
                         <option value="kid">Lớp Nhí</option>
+                        <option value="gachien">Lớp Gà Chiến</option>
                         <option value="adult">Lớp Lớn</option>
                       </>
                     )}
@@ -600,7 +660,7 @@ export default function AdminTrainingClassesPage() {
                   required
                   placeholder={
                     classType === "monthly"
-                      ? "VD: Lớp Nhí T3 - T5 - T7 - CN (17:30)"
+                      ? `VD: ${trainingCategoryLabel(classType, audience, groupType, isGaChien)} Vin`
                       : "VD: Kèm riêng kỹ thuật nâng cao (HLV Tuấn)"
                   }
                   value={name}
@@ -657,7 +717,7 @@ export default function AdminTrainingClassesPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">Huấn luyện viên *</label>
                   <select
@@ -691,9 +751,6 @@ export default function AdminTrainingClassesPage() {
                     ))}
                   </select>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">Sân tập *</label>
                   <select
@@ -709,26 +766,6 @@ export default function AdminTrainingClassesPage() {
                       </option>
                     ))}
                   </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">Giờ bắt đầu *</label>
-                  <input
-                    type="time"
-                    required
-                    value={timeStart}
-                    onChange={(e) => { setTimeStart(e.target.value); setError("") }}
-                    className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">Giờ kết thúc *</label>
-                  <input
-                    type="time"
-                    required
-                    value={timeEnd}
-                    onChange={(e) => { setTimeEnd(e.target.value); setError("") }}
-                    className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm"
-                  />
                 </div>
               </div>
 
@@ -746,52 +783,80 @@ export default function AdminTrainingClassesPage() {
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
-                  Các thứ mở lớp trong tuần *{" "}
-                  {classType === "monthly" && (
-                    <span className="font-normal text-zinc-500">
-                      (VD mở T3, T5, T7, CN để học viên đăng ký T3-T5 có thể học bù vào T7-CN)
-                    </span>
-                  )}
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {ORDERED_DAYS.map((d) => {
-                    const active = weekdays.includes(d)
+              <section aria-labelledby="class-weekdays-heading" className="space-y-4 rounded-2xl border border-border bg-muted/35 p-3 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 id="class-weekdays-heading" className="text-base font-bold text-zinc-900">Các thứ mở lớp trong tuần</h3>
+                  <Button type="button" size="sm" variant="outline" disabled={weekdays.length === ORDERED_DAYS.length}
+                    onClick={() => changeWeekdays(ORDERED_DAYS)}>
+                    Chọn cả tuần
+                  </Button>
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                  {ORDERED_DAYS.map((day) => {
+                    const active = weekdays.includes(day)
                     return (
                       <button
-                        key={d}
+                        key={day}
                         type="button"
-                        onClick={() => toggleDay(d)}
-                        className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                        aria-pressed={active}
+                        onClick={() => changeWeekdays(active ? weekdays.filter((d) => d !== day) : [...weekdays, day])}
+                        className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-sm font-bold transition-colors ${
                           active
-                            ? "border-red-600 bg-red-600 text-white"
-                            : "border-border bg-white text-zinc-600 hover:bg-muted"
+                            ? "border-red-600 bg-red-50 text-red-900"
+                            : "border-border bg-white text-zinc-700 hover:bg-muted"
                         }`}
                       >
-                        {WEEKDAY_LABELS[d]}
+                        {active && <Check aria-hidden className="size-4 shrink-0" />}
+                        {WEEKDAY_LABELS[day]}
                       </button>
                     )
                   })}
                 </div>
-              </div>
+                {weekdays.length > 0 && (
+                  <fieldset className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    <legend className="mb-2 text-sm font-bold text-zinc-700">Giờ học từng thứ</legend>
+                    {ORDERED_DAYS.filter((day) => weekdays.includes(day)).map((day) => {
+                      const hours = weekdayHours.find((slot) => slot.weekday === day) ?? { timeStart, timeEnd }
+                      return (
+                        <div key={day} className="rounded-xl border border-border bg-white p-2.5">
+                          <p className="mb-1.5 text-sm font-semibold text-zinc-900">{WEEKDAY_LABELS[day]}</p>
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="min-w-0 space-y-1 text-xs font-medium text-zinc-600">
+                              <span>Bắt đầu</span>
+                              <input type="time" required aria-label={`Giờ bắt đầu ${WEEKDAY_LABELS[day]}`}
+                                value={hours.timeStart} onChange={(e) => updateDayHours(day, "timeStart", e.target.value)}
+                                className="block min-h-10 w-full min-w-0 rounded-lg border border-border bg-white px-2 text-base tabular-nums" />
+                            </label>
+                            <label className="min-w-0 space-y-1 text-xs font-medium text-zinc-600">
+                              <span>Kết thúc</span>
+                              <input type="time" required aria-label={`Giờ kết thúc ${WEEKDAY_LABELS[day]}`}
+                                value={hours.timeEnd} onChange={(e) => updateDayHours(day, "timeEnd", e.target.value)}
+                                className="block min-h-10 w-full min-w-0 rounded-lg border border-border bg-white px-2 text-base tabular-nums" />
+                            </label>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </fieldset>
+                )}
+              </section>
 
               {courtId && validHours ? (
                 <ClassScheduleTimeline
                   weekStart={visibleWeek} currentWeekStart={currentWeekStart} today={today}
-                  timeStart={timeStart} timeEnd={timeEnd} weekdays={weekdays}
+                  timeStart={timeStart} timeEnd={timeEnd} weekdays={weekdays} weekdayHours={weekdayHours}
                   preview={schedule.data} loading={schedule.loading} error={schedule.error}
                   onWeekChange={setWeekStart} onRetry={schedule.refresh}
                   enforceConflicts={enforceConflicts}
                 />
               ) : (
                 <p className="rounded-xl border border-border bg-zinc-50 p-3 text-sm text-zinc-600">
-                  {courtId ? "Giờ kết thúc phải sau giờ bắt đầu." : "Chọn sân tập để xem thời khóa biểu."}
+                  {courtId ? weekdays.length ? "Giờ kết thúc phải sau giờ bắt đầu." : "Chọn ít nhất một ngày mở lớp." : "Chọn sân tập để xem thời khóa biểu."}
                 </p>
               )}
 
               {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">{error}</p>}
-              <div className="flex justify-end gap-2 pt-3 border-t border-border">
+              <div className="sticky bottom-0 z-20 -mx-4 flex justify-end gap-2 border-t border-border bg-white px-4 py-3 sm:-mx-6 sm:px-6">
                 <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
                   Hủy
                 </Button>
@@ -864,7 +929,7 @@ export default function AdminTrainingClassesPage() {
                   Xếp lịch học viên — {enrollClass.name}
                 </h2>
                 <p className="text-xs text-zinc-500 mt-0.5">
-                  Lịch hoạt động của lớp: <strong>{formatWeekdays(enrollClass.weekdays)}</strong> ({enrollClass.timeStart} – {enrollClass.timeEnd})
+                  Lịch hoạt động của lớp: <strong>{formatClassHours(enrollClass)}</strong>
                 </p>
               </div>
               <button onClick={() => setEnrollClass(null)} className="p-1 text-zinc-400 hover:text-zinc-600">
@@ -1025,7 +1090,7 @@ export default function AdminTrainingClassesPage() {
                                 : "border-border bg-white text-zinc-600"
                             }`}
                           >
-                            {WEEKDAY_SHORT_LABELS[d]} ({WEEKDAY_LABELS[d]})
+                            {formatClassHours(enrollClass, [d])}
                           </button>
                         )
                       })}
@@ -1071,7 +1136,7 @@ export default function AdminTrainingClassesPage() {
 
               {eligibleStudents.length === 0 ? (
                 <p className="text-xs text-zinc-400 italic">
-                  Chưa có học viên phù hợp tại cơ sở này cho {trainingCategoryLabel(enrollClass.classType, enrollClass.audience, enrollClass.groupType).toLowerCase()}.
+                  Chưa có học viên phù hợp tại cơ sở này cho {trainingCategoryLabel(enrollClass.classType, enrollClass.audience, enrollClass.groupType, enrollClass.isGaChien)}.
                 </p>
               ) : (
                 <div className="max-h-48 overflow-y-auto space-y-1.5 rounded-xl border border-border p-2.5">

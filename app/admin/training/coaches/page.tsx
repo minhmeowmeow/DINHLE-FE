@@ -4,10 +4,11 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Award, Calendar, Check, ChevronLeft, ChevronRight, Copy, KeyRound, Plus, RefreshCw, Trash2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { TrainingPagination, useTrainingPagination } from "@/components/training/training-pagination"
 import {
   CoachItem,
   CoachTimetableResponse,
-  formatWeekdays,
+  formatClassHours,
   trainingApi,
   WEEKDAY_LABELS,
 } from "@/lib/training-api"
@@ -15,6 +16,7 @@ import {
 export default function AdminTrainingCoachesPage() {
   const [coaches, setCoaches] = useState<CoachItem[]>([])
   const [loading, setLoading] = useState(true)
+  const coachPager = useTrainingPagination(coaches, 9)
 
   const [openCreate, setOpenCreate] = useState(false)
   const [username, setUsername] = useState("")
@@ -167,7 +169,7 @@ export default function AdminTrainingCoachesPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {coaches.map((c) => (
+        {coachPager.paginatedItems.map((c) => (
           <div key={c.id} className="rounded-2xl border border-border bg-white p-5 shadow-sm flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between">
@@ -193,7 +195,7 @@ export default function AdminTrainingCoachesPage() {
                     <div key={cls.id} className="rounded-xl bg-muted border border-border px-3 py-2 text-xs">
                       <p className="font-semibold text-zinc-800">{cls.name}</p>
                       <p className="text-zinc-500 mt-0.5">
-                        {formatWeekdays(cls.weekdays)} · {cls.timeStart} - {cls.timeEnd}
+                        {formatClassHours(cls)}
                       </p>
                     </div>
                   ))
@@ -238,6 +240,21 @@ export default function AdminTrainingCoachesPage() {
           </div>
         ))}
       </div>
+
+      {coachPager.totalItems > 0 && (
+        <div className="rounded-2xl border border-border bg-white overflow-hidden shadow-sm">
+          <TrainingPagination
+            page={coachPager.page}
+            totalPages={coachPager.totalPages}
+            totalItems={coachPager.totalItems}
+            pageSize={coachPager.pageSize}
+            onPageChange={coachPager.setPage}
+            onPageSizeChange={coachPager.setPageSize}
+            itemLabel="huấn luyện viên"
+            pageSizeOptions={[6, 9, 15, 30]}
+          />
+        </div>
+      )}
 
       {/* Create Coach Modal */}
       {openCreate && (

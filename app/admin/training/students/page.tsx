@@ -15,11 +15,13 @@ import {
   X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { TrainingPagination, useTrainingPagination } from "@/components/training/training-pagination"
 import { useBusinessDate } from "@/hooks/use-live-refresh"
 import { getBusinessDate } from "@/lib/utils"
 import { branchApi, type ApiBranch } from "@/lib/api"
 import {
   countCalendarSessionsInMonth,
+  formatClassHours,
   formatCurrencyVND,
   formatWeekdays,
   PackageAudience,
@@ -28,7 +30,6 @@ import {
   StudentSummaryItem,
   TRAINING_GROUP_LABELS,
   trainingApi,
-  trainingCategoryLabel,
   TrainingClassItem,
   TrainingGroupType,
   TrainingMode,
@@ -41,13 +42,14 @@ export default function AdminTrainingStudentsPage() {
   const [branches, setBranches] = useState<ApiBranch[]>([])
   const [loading, setLoading] = useState(true)
 
-  const [filterMode, setFilterMode] = useState<"" | TrainingMode>("")
+  const [filterMode, setFilterMode] = useState<"" | TrainingMode | "kid" | "gachien">("")
   const [filterClass, setFilterClass] = useState("")
   const [filterBranch, setFilterBranch] = useState("")
   const [filterStatus, setFilterStatus] = useState<"" | "active" | "paused" | "left">("")
   const [filterPeriodMonth, setFilterPeriodMonth] = useState<"" | "2026-10" | "2026-11">("2026-11")
   const [filterTuitionStatus, setFilterTuitionStatus] = useState<"" | "paid" | "unpaid">("")
   const [search, setSearch] = useState("")
+  const filterKids = filterMode === "kid" || filterMode === "gachien"
 
   // Create modal
   const [openCreate, setOpenCreate] = useState(false)
@@ -55,7 +57,9 @@ export default function AdminTrainingStudentsPage() {
   const [trainingMode, setTrainingMode] = useState<TrainingMode>("monthly")
   const [branchId, setBranchId] = useState("")
   const [groupType, setGroupType] = useState<TrainingGroupType | null>(null)
-  const [audience, setAudience] = useState<PackageAudience>("kid")
+  const [audienceChoice, setAudienceChoice] = useState<PackageAudience | "gachien">("kid")
+  const isGaChien = audienceChoice === "gachien"
+  const audience = isGaChien ? "kid" : audienceChoice
   const [privateQuota, setPrivateQuota] = useState<5 | 10 | 15 | 20>(10)
   const [createPrice, setCreatePrice] = useState("120000")
   const [startDate, setStartDate] = useState(getBusinessDate)
@@ -90,6 +94,7 @@ export default function AdminTrainingStudentsPage() {
   const [editPrice, setEditPrice] = useState("")
   const [editBranchId, setEditBranchId] = useState("")
   const [editGroupType, setEditGroupType] = useState<TrainingGroupType | null>(null)
+  const [editGaChien, setEditGaChien] = useState(false)
   const [editStartDate, setEditStartDate] = useState("")
   const [editReservedCredits, setEditReservedCredits] = useState("0")
   const [editPrivateQuota, setEditPrivateQuota] = useState<5 | 10 | 15 | 20>(10)
@@ -99,6 +104,7 @@ export default function AdminTrainingStudentsPage() {
   const [editNewPw, setEditNewPw] = useState("")
   const [savingEdit, setSavingEdit] = useState(false)
   const [editMsg, setEditMsg] = useState("")
+  const studentPager = useTrainingPagination(students, 15)
 
   // Enroll existing student to class
   const [enrollClassId, setEnrollClassId] = useState("")
@@ -138,7 +144,9 @@ export default function AdminTrainingStudentsPage() {
     setLoading(true)
     const [stuList, clsList] = await Promise.all([
       trainingApi.getStudents({
-        trainingMode: filterMode || undefined,
+        trainingMode: filterKids ? "monthly" : filterMode || undefined,
+        audience: filterKids ? "kid" : undefined,
+        isGaChien: filterKids ? filterMode === "gachien" : undefined,
         classId: filterClass ? Number(filterClass) : undefined,
         branchId: Number(filterBranch) || undefined,
         status: filterStatus || undefined,
@@ -167,7 +175,8 @@ export default function AdminTrainingStudentsPage() {
       c.branchId === Number(branchId) &&
       c.groupType === groupType &&
       c.classType === trainingMode &&
-      (trainingMode === "private" || c.audience === audience),
+      (trainingMode === "private" ||
+        (c.audience === audience && Boolean(c.isGaChien) === isGaChien)),
   )
   const selectedCreateClass = classes.find((c) => String(c.id) === classId) || null
   const currentMonth = useBusinessDate().slice(0, 7)
@@ -220,6 +229,7 @@ export default function AdminTrainingStudentsPage() {
       groupType,
       trainingMode,
       audience: trainingMode === "monthly" ? audience : undefined,
+      isGaChien: trainingMode === "monthly" && isGaChien,
       packageTotalSessions: trainingMode === "private" ? privateQuota : null,
       lockedPricePerSession: createPrice ? Number(createPrice) : undefined,
       startDate: startDate || undefined,
@@ -286,8 +296,9 @@ export default function AdminTrainingStudentsPage() {
       setDetail(d)
       setEditBranchId(d.branchId ? String(d.branchId) : "")
       setEditGroupType(d.groupType)
+      setEditGaChien(Boolean(d.isGaChien))
       setEditPrice(String(d.lockedPricePerSession))
-      setEditStartDate(d.startDate)
+      setEditStartDate(d.trainingMode === "private" ? getBusinessDate(new Date(d.packageStartedAt)) : d.startDate)
       setEditReservedCredits(String(d.reservedCredits ?? 0))
       setEditPrivateQuota((d.packageTotalSessions as 5 | 10 | 15 | 20) || 10)
       setEditStatus(d.status)
@@ -304,12 +315,15 @@ export default function AdminTrainingStudentsPage() {
     const res = await trainingApi.updateStudent(detail.userId, {
       branchId: Number(editBranchId) || undefined,
       groupType: editGroupType,
+      isGaChien: editGroupType ? false : editGaChien,
       lockedPricePerSession: editPrice ? Number(editPrice) : undefined,
-      startDate: editStartDate || undefined,
       reservedCredits: Number(editReservedCredits) || 0,
       ...(detail.trainingMode === "private"
-        ? { packageTotalSessions: editPrivateQuota }
-        : {}),
+        ? {
+            packageTotalSessions: editPrivateQuota,
+            packageStartedAt: editStartDate !== getBusinessDate(new Date(detail.packageStartedAt)) ? editStartDate : undefined,
+          }
+        : { startDate: editStartDate || undefined }),
       status: editStatus,
       guardianName: editGuardianName,
       guardianPhone: editGuardianPhone,
@@ -335,6 +349,7 @@ export default function AdminTrainingStudentsPage() {
     setSavingEdit(false)
     if (res.success && res.data) {
       setDetail(res.data)
+      setEditStartDate(getBusinessDate(new Date(res.data.packageStartedAt)))
       setEditPrivateQuota(quota)
       setEditMsg(`Đã gia hạn gói lớp riêng mới (${quota} buổi)!`)
       loadAll()
@@ -348,6 +363,7 @@ export default function AdminTrainingStudentsPage() {
           c.branchId === detail.branchId &&
           c.groupType === detail.groupType &&
           c.classType === detail.trainingMode &&
+          Boolean(c.isGaChien) === Boolean(detail.isGaChien) &&
           (detail.groupType || detail.trainingMode === "private" || c.audience === detail.audience) &&
           !detail.classes.some((enrolled) => enrolled.id === c.id),
       )
@@ -460,12 +476,18 @@ export default function AdminTrainingStudentsPage() {
           />
         </div>
         <select
+          aria-label="Lọc học viên theo loại lớp"
           value={filterMode}
-          onChange={(e) => setFilterMode(e.target.value as "" | TrainingMode)}
+          onChange={(e) => {
+            setFilterMode(e.target.value as typeof filterMode)
+            setFilterClass("")
+          }}
           className="rounded-xl border border-border bg-white px-3 py-2 text-sm"
         >
           <option value="">Tất cả hình thức học</option>
           <option value="monthly">Học theo tháng (Theo lịch thứ)</option>
+          <option value="kid">Lớp Nhí</option>
+          <option value="gachien">Lớp Gà Chiến</option>
           <option value="private">Lớp kèm riêng (Gói 5/10/15/20 buổi)</option>
         </select>
         <select
@@ -485,7 +507,13 @@ export default function AdminTrainingStudentsPage() {
           className="rounded-xl border border-border bg-white px-3 py-2 text-sm"
         >
           <option value="">Tất cả lớp học</option>
-          {classes.filter((c) => !filterBranch || c.branchId === Number(filterBranch)).map((c) => (
+          {classes.filter((c) =>
+            (!filterBranch || c.branchId === Number(filterBranch)) &&
+            (!filterKids || (
+              c.classType === "monthly" && c.audience === "kid" && !c.groupType &&
+              Boolean(c.isGaChien) === (filterMode === "gachien")
+            )),
+          ).map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
@@ -546,7 +574,7 @@ export default function AdminTrainingStudentsPage() {
                   </td>
                 </tr>
               ) : (
-                students.map((s) => (
+                studentPager.paginatedItems.map((s) => (
                   <tr key={s.userId} className="hover:bg-muted/60">
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -580,6 +608,8 @@ export default function AdminTrainingStudentsPage() {
                         className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
                           s.trainingMode === "private"
                             ? "bg-amber-100 text-amber-900"
+                            : s.isGaChien
+                              ? "bg-violet-100 text-violet-900"
                             : "bg-red-100 text-red-800"
                         }`}
                       >
@@ -595,11 +625,11 @@ export default function AdminTrainingStudentsPage() {
                             <strong className="text-zinc-900">{c.name}</strong>
                             {s.trainingMode === "monthly" && (
                               <p className="text-zinc-600">
-                                Học: <strong>{formatWeekdays(c.registeredWeekdays)}</strong>
+                                Học: <strong>{formatClassHours(c, c.registeredWeekdays)}</strong>
                                 {c.makeupWeekdays.length > 0 && (
                                   <span className="text-zinc-400">
                                     {" "}
-                                    (Bù: {formatWeekdays(c.makeupWeekdays)})
+                                    (Bù: {formatClassHours(c, c.makeupWeekdays)})
                                   </span>
                                 )}
                               </p>
@@ -696,6 +726,15 @@ export default function AdminTrainingStudentsPage() {
             </tbody>
           </table>
         </div>
+        <TrainingPagination
+          page={studentPager.page}
+          totalPages={studentPager.totalPages}
+          totalItems={studentPager.totalItems}
+          pageSize={studentPager.pageSize}
+          onPageChange={studentPager.setPage}
+          onPageSizeChange={studentPager.setPageSize}
+          itemLabel="học viên"
+        />
       </div>
 
       {/* Modal Tạo học viên */}
@@ -737,7 +776,7 @@ export default function AdminTrainingStudentsPage() {
               {branchId && (
                 <p className="text-xs text-zinc-600">
                   Mã học viên sẽ bắt đầu bằng {branches.find((branch) => branch.id === Number(branchId))?.code}-
-                  {groupType ? "NHOM" : trainingMode === "private" ? "RIENG" : audience === "kid" ? "NHI" : "LON"}.
+                  {groupType ? "NHOM" : trainingMode === "private" ? "RIENG" : isGaChien ? "GACHIEN" : audience === "kid" ? "NHI" : "LON"}.
                 </p>
               )}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -770,15 +809,14 @@ export default function AdminTrainingStudentsPage() {
                   </label>
                   <select
                     id="student-training-audience"
-                    value={trainingMode === "private" ? groupType ?? "" : audience}
+                    value={trainingMode === "private" ? groupType ?? "" : audienceChoice}
                     onChange={(e) => {
                       const value = e.target.value
                       if (trainingMode === "private") {
                         setGroupType(value ? (value as TrainingGroupType) : null)
                       } else {
-                        const nextAudience = value as PackageAudience
-                        setAudience(nextAudience)
-                        setCreatePrice(nextAudience === "kid" ? "120000" : "150000")
+                        setAudienceChoice(value as typeof audienceChoice)
+                        setCreatePrice(value === "adult" ? "150000" : "120000")
                       }
                       setClassId("")
                       setRegisteredWeekdays([])
@@ -795,6 +833,7 @@ export default function AdminTrainingStudentsPage() {
                     ) : (
                       <>
                         <option value="kid">Lớp Nhí</option>
+                        <option value="gachien">Lớp Gà Chiến</option>
                         <option value="adult">Lớp Lớn</option>
                       </>
                     )}
@@ -859,17 +898,20 @@ export default function AdminTrainingStudentsPage() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                    Ngày thứ đầu tiên bắt đầu đi học *
+                    {trainingMode === "private" ? "Ngày bắt đầu gói *" : "Ngày bắt đầu học *"}
                   </label>
                   <input
                     type="date"
+                    required
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
                     className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm"
                   />
-                  <p className="text-[11px] text-zinc-500 mt-1">
-                    Vào học giữa tháng sẽ tính từ ngày này đến hết tháng dương lịch.
-                  </p>
+                  {trainingMode === "monthly" && (
+                    <p className="text-[11px] text-zinc-500 mt-1">
+                      Vào học giữa tháng sẽ tính từ ngày này đến hết tháng dương lịch.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">
@@ -883,7 +925,7 @@ export default function AdminTrainingStudentsPage() {
                     <option value="">— Xếp lớp sau —</option>
                     {matchingCreateClasses.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.name}{c.court ? ` · ${c.court.name}` : ""} ({formatWeekdays(c.weekdays)})
+                        {c.name}{c.court ? ` · ${c.court.name}` : ""} ({formatClassHours(c)})
                       </option>
                     ))}
                   </select>
@@ -1153,7 +1195,7 @@ export default function AdminTrainingStudentsPage() {
                     <option value="">— Chọn lớp —</option>
                     {availableDetailClasses.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.name}{c.court ? ` · ${c.court.name}` : ""} ({formatWeekdays(c.weekdays)})
+                        {c.name}{c.court ? ` · ${c.court.name}` : ""} ({formatClassHours(c)})
                       </option>
                     ))}
                   </select>
@@ -1224,13 +1266,24 @@ export default function AdminTrainingStudentsPage() {
                     className="mt-1 w-full rounded-xl border border-border bg-white px-3 py-2 text-sm"
                   >
                     <option value="">
-                      {detail.trainingMode === "private" ? "1 mình" : trainingCategoryLabel(detail.trainingMode, detail.audience)}
+                      {detail.trainingMode === "private" ? "1 mình" : "Học theo lớp"}
                     </option>
                     {Object.entries(TRAINING_GROUP_LABELS).map(([value, label]) => (
                       <option key={value} value={value}>{label}</option>
                     ))}
                   </select>
                 </label>
+                {detail.trainingMode === "monthly" && detail.audience === "kid" && !editGroupType && (
+                  <label className="text-xs font-semibold text-zinc-700">
+                    Loại lớp
+                    <select value={editGaChien ? "gachien" : "kid"}
+                      onChange={(e) => setEditGaChien(e.target.value === "gachien")}
+                      className="mt-1 w-full rounded-xl border border-border bg-white px-3 py-2 text-sm">
+                      <option value="kid">Lớp Nhí</option>
+                      <option value="gachien">Lớp Gà Chiến</option>
+                    </select>
+                  </label>
+                )}
               </div>
               {editMsg && (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">
@@ -1252,10 +1305,11 @@ export default function AdminTrainingStudentsPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                    Ngày bắt đầu học
+                    {detail.trainingMode === "private" ? "Ngày bắt đầu gói" : "Ngày bắt đầu học"}
                   </label>
                   <input
                     type="date"
+                    required
                     value={editStartDate}
                     onChange={(e) => setEditStartDate(e.target.value)}
                     className="w-full rounded-xl border border-border px-3 py-2 text-sm"

@@ -5,6 +5,7 @@ import { CalendarPlus, Edit3, Loader2, RefreshCw, Trash2 } from "lucide-react"
 import { formatCurrencyVND, trainingApi, type CoachItem, type TrainingScheduleRequest } from "@/lib/training-api"
 import { branchApi, courtApi, type ApiBranch, type ApiCourt } from "@/lib/api"
 import { ClassScheduleTimeline, trainingWeekStart, useTrainingSchedulePreview } from "@/components/training/class-schedule-timeline"
+import { TrainingPagination, useTrainingPagination } from "@/components/training/training-pagination"
 import { getBusinessDate } from "@/lib/utils"
 import {
   formatTrialDate,
@@ -55,6 +56,7 @@ export function TrainingCatalogManager({
   const [deleteError, setDeleteError] = useState("")
   const [notice, setNotice] = useState("")
   const now = useCurrentTime()
+  const lessonPager = useTrainingPagination(lessons, 10)
 
   const load = useCallback(async (background = false) => {
     if (!background) setLoading(true)
@@ -146,7 +148,7 @@ export function TrainingCatalogManager({
                 Chưa có lịch học thử nào. Bấm <strong>Thêm lịch học thử</strong> để công bố buổi trải nghiệm.
               </p>
             )}
-            {lessons.map((lesson) => (
+            {lessonPager.paginatedItems.map((lesson) => (
               <article key={lesson.id} className="space-y-3 rounded-2xl border bg-white p-5">
                 <div className="flex flex-wrap justify-between gap-3">
                   <h3 className="text-xl font-bold">{lesson.title}</h3>
@@ -196,6 +198,20 @@ export function TrainingCatalogManager({
                 </div>
               </article>
             ))}
+          </div>
+        )}
+        {!loading && lessonPager.totalItems > 0 && (
+          <div className="mt-5 rounded-xl border bg-white overflow-hidden">
+            <TrainingPagination
+              page={lessonPager.page}
+              totalPages={lessonPager.totalPages}
+              totalItems={lessonPager.totalItems}
+              pageSize={lessonPager.pageSize}
+              onPageChange={lessonPager.setPage}
+              onPageSizeChange={lessonPager.setPageSize}
+              itemLabel="lịch học thử"
+              pageSizeOptions={[6, 10, 20, 50]}
+            />
           </div>
         )}
       </div>

@@ -3,36 +3,195 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import {
   CheckCircle2,
+  Copy,
   FileSpreadsheet,
   Lock,
   QrCode,
   RefreshCw,
   RotateCcw,
   Search,
+  ImageIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { SepayTuitionModal } from "@/components/training/sepay-tuition-modal"
+import { TrainingPagination, useTrainingPagination } from "@/components/training/training-pagination"
 import {
   BillingPreviewResponse,
   formatCurrencyVND,
+  formatTuitionPaidAt,
   formatWeekdays,
+  TRAINING_CATEGORY_LABELS,
   trainingApi,
+  trainingCategory,
+  TrainingCategory,
   TuitionStatementItem,
 } from "@/lib/training-api"
 
 import { useBusinessDate, useLiveRefresh } from "@/hooks/use-live-refresh"
+import { getBusinessNowParts } from "@/lib/utils"
+
+type BillingRow = BillingPreviewResponse["items"][number]
+
+function TuitionPaymentDialog({ statement, transferContent, onClose, onSaved }: {
+  statement: TuitionStatementItem
+  transferContent: string
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const isRecorded = statement.status === "paid"
+  const [method, setMethod] = useState<"cash" | "bank_transfer">(
+    isRecorded && statement.paymentMethod !== "cash" ? "bank_transfer" : "cash",
+  )
+  const [paidAt, setPaidAt] = useState(() => {
+    if (isRecorded) return ""
+    const { dateToken, minutes } = getBusinessNowParts()
+    return `${dateToken}T${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`
+  })
+  const [content, setContent] = useState(transferContent)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState("")
+
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose() }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{isRecorded ? "Bổ sung thời gian thanh toán" : "Ghi nhận thanh toán học phí"}</DialogTitle>
+          <DialogDescription>
+            {statement.studentName} · {statement.periodMonth} · {formatCurrencyVND(statement.totalAmount)}
+          </DialogDescription>
+        </DialogHeader>
+        <form className="space-y-4" onSubmit={async (event) => {
+          event.preventDefault()
+          if (saving) return
+          setSaving(true)
+          setError("")
+          const details = {
+            paidAt: `${paidAt}:00+07:00`,
+            transferContent: method === "bank_transfer" ? content.trim() : undefined,
+          }
+          const response = isRecorded
+            ? await trainingApi.recordTuitionPaymentDetails(statement.id, details)
+            : await trainingApi.markStatementPaid(statement.id, { paymentMethod: method, ...details })
+          if (response.success) onSaved()
+          else {
+            setError(response.message || "Không thể ghi nhận thanh toán.")
+            setSaving(false)
+          }
+        }}>
+          <label className="block space-y-1 text-sm font-medium">
+            <span>Phương thức thanh toán</span>
+            <select value={method} disabled={isRecorded} onChange={(event) => setMethod(event.target.value as typeof method)}
+              className="w-full rounded-lg border border-border bg-white p-2">
+              <option value="cash">Tiền mặt</option>
+              <option value="bank_transfer">Chuyển khoản</option>
+            </select>
+          </label>
+          <label className="block space-y-1 text-sm font-medium">
+            <span>Thời gian thanh toán (giờ Việt Nam)</span>
+            <input type="datetime-local" required value={paidAt} onChange={(event) => setPaidAt(event.target.value)}
+              className="w-full rounded-lg border border-border bg-white p-2" />
+          </label>
+          {method === "bank_transfer" && (
+            <label className="block space-y-1 text-sm font-medium">
+              <span>Nội dung chuyển khoản</span>
+              <input type="text" required maxLength={255} value={content} onChange={(event) => setContent(event.target.value)}
+                className="w-full rounded-lg border border-border p-2" />
+            </label>
+          )}
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          <div className="flex justify-end">
+            <Button type="submit" disabled={saving}>
+              {saving ? "Đang lưu…" : isRecorded ? "Lưu thời gian" : "Xác nhận đã thu"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function TuitionReceiptDialog({ statement, onClose, onSaved }: {
+  statement: TuitionStatementItem
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const [image, setImage] = useState("")
+  const [file, setFile] = useState<File | null>(null)
+  const [loading, setLoading] = useState(statement.hasReceipt)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState("")
+
+  useEffect(() => {
+    if (!statement.hasReceipt) return
+    let active = true
+    void trainingApi.getTuitionReceipt(statement.id).then((response) => {
+      if (!active) return
+      if (response.data) setImage(`data:${response.data.mimeType};base64,${response.data.image}`)
+      else setError(response.message || "Không thể tải ảnh bill.")
+      setLoading(false)
+    })
+    return () => { active = false }
+  }, [statement.hasReceipt, statement.id])
+
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose() }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Ảnh bill</DialogTitle>
+          <DialogDescription>{statement.studentName} · {statement.periodMonth}</DialogDescription>
+        </DialogHeader>
+        {loading && <p className="text-sm text-zinc-500">Đang tải ảnh…</p>}
+        {image && <img src={image} alt="Ảnh bill học phí" className="max-h-80 w-full rounded-lg object-contain" />}
+        <form className="space-y-4" onSubmit={async (event) => {
+          event.preventDefault()
+          if (!file || saving) return
+          if (file.size > 5 * 1024 * 1024) {
+            setError("Ảnh bill tối đa 5 MB.")
+            return
+          }
+          setSaving(true)
+          setError("")
+          const response = await trainingApi.saveTuitionReceipt(statement.id, file)
+          if (response.success) onSaved()
+          else {
+            setError(response.message || "Không thể lưu ảnh bill.")
+            setSaving(false)
+          }
+        }}>
+          <label className="block space-y-1 text-sm font-medium">
+            <span>{statement.hasReceipt ? "Thay ảnh bill" : "Chọn ảnh bill"}</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp" required
+              onChange={(event) => { setFile(event.target.files?.[0] ?? null); setError("") }}
+              className="block w-full rounded-lg border border-border p-2 text-sm" />
+          </label>
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          <div className="flex justify-end">
+            <Button type="submit" disabled={!file || saving}>{saving ? "Đang lưu…" : "Lưu ảnh bill"}</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 export default function AdminTrainingBillingPage() {
   const [chosenMonth, setMonth] = useState<string>("2026-11")
   const today = useBusinessDate()
   const month = chosenMonth || today.slice(0, 7)
+  const [year, monthNumber] = month.split("-")
+  const monthLabel = `tháng ${Number(monthNumber)} ${year}`
   const [data, setData] = useState<BillingPreviewResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [generating, setGenerating] = useState(false)
   const [applyReserved, setApplyReserved] = useState(true)
   const [sepayTarget, setSepayTarget] = useState<TuitionStatementItem | null>(null)
+  const [paymentTarget, setPaymentTarget] = useState<BillingRow | null>(null)
+  const [receiptTarget, setReceiptTarget] = useState<TuitionStatementItem | null>(null)
+  const [actionError, setActionError] = useState("")
+  const [copiedStudent, setCopiedStudent] = useState("")
   const [filterPaidStatus, setFilterPaidStatus] = useState<"all" | "paid" | "unpaid">("all")
-  const [filterGroup, setFilterGroup] = useState<"all" | "nhi" | "lon" | "rieng">("all")
+  const [filterGroup, setFilterGroup] = useState<"all" | TrainingCategory>("all")
   const [searchQuery, setSearchQuery] = useState("")
   const requestSeq = useRef(0)
 
@@ -44,9 +203,8 @@ export default function AdminTrainingBillingPage() {
       if (filterPaidStatus === "unpaid" && (!row.statement || row.statement.status === "paid")) {
         return false
       }
-      if (filterGroup === "nhi" && !row.studentCode.includes("-NHI-")) return false
-      if (filterGroup === "lon" && !row.studentCode.includes("-LON-")) return false
-      if (filterGroup === "rieng" && !row.studentCode.includes("-RIENG-")) return false
+      if (filterGroup !== "all" &&
+        trainingCategory(row.trainingMode, row.audience, row.groupType, row.isGaChien) !== filterGroup) return false
       if (q) {
         const hit =
           row.fullName.toLowerCase().includes(q) || row.studentCode.toLowerCase().includes(q)
@@ -55,6 +213,8 @@ export default function AdminTrainingBillingPage() {
       return true
     })
   }, [data, filterPaidStatus, filterGroup, searchQuery])
+
+  const billingPager = useTrainingPagination(filteredItems, 15)
 
   const load = async (background = false) => {
     const requestId = ++requestSeq.current
@@ -68,7 +228,7 @@ export default function AdminTrainingBillingPage() {
   useEffect(() => {
     load()
   }, [month])
-  useLiveRefresh(() => load(true), 20000, !loading && !generating && !sepayTarget)
+  useLiveRefresh(() => load(true), 20000, !loading && !generating && !sepayTarget && !paymentTarget && !receiptTarget)
 
   const handleGenerateAll = async () => {
     setGenerating(true)
@@ -77,13 +237,9 @@ export default function AdminTrainingBillingPage() {
     load()
   }
 
-  const handleMarkPaid = async (st: TuitionStatementItem) => {
-    await trainingApi.markStatementPaid(st.id, "cash")
-    load()
-  }
-
   const handleCancelStatement = async (st: TuitionStatementItem) => {
-    await trainingApi.cancelStatement(st.id)
+    const res = await trainingApi.cancelStatement(st.id)
+    setActionError(res.success ? "" : res.message || "Không thể hủy bảng học phí.")
     load()
   }
 
@@ -160,7 +316,7 @@ export default function AdminTrainingBillingPage() {
       {data && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-border bg-white p-4">
-            <p className="text-xs font-semibold text-zinc-500 uppercase">
+            <p className="text-xs font-semibold text-zinc-500">
               Học viên có học phí ({month})
             </p>
             <p className="text-2xl font-extrabold text-zinc-900 mt-1">
@@ -171,8 +327,8 @@ export default function AdminTrainingBillingPage() {
             </p>
           </div>
           <div className="rounded-2xl border border-border bg-white p-4">
-            <p className="text-xs font-semibold text-zinc-500 uppercase">
-              Tổng học phí kỳ {month}
+            <p className="text-xs font-semibold text-zinc-500">
+              Tổng học phí {monthLabel}
             </p>
             <p className="text-2xl font-extrabold text-red-600 mt-1">
               {formatCurrencyVND(data.summary.totalAmount)}
@@ -231,17 +387,17 @@ export default function AdminTrainingBillingPage() {
         <select
           aria-label="Lọc nhóm lớp"
           value={filterGroup}
-          onChange={(e) => setFilterGroup(e.target.value as "all" | "nhi" | "lon" | "rieng")}
+          onChange={(e) => setFilterGroup(e.target.value as typeof filterGroup)}
           className="rounded-xl border border-border bg-white px-3 py-2 text-sm font-medium"
         >
           <option value="all">Tất cả nhóm lớp</option>
-          <option value="nhi">Lớp Nhí (120k)</option>
-          <option value="lon">Lớp Lớn (150k)</option>
-          <option value="rieng">Lớp Kèm riêng (300k)</option>
+          {Object.entries(TRAINING_CATEGORY_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>{label}</option>
+          ))}
         </select>
       </div>
 
-      {/* Table */}
+      {actionError && <p role="alert" className="text-sm text-red-700">{actionError}</p>}
       <div className="rounded-2xl border border-border bg-white overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -254,24 +410,27 @@ export default function AdminTrainingBillingPage() {
                 <th className="px-4 py-3 text-center">Điểm danh / Phát sinh</th>
                 <th className="px-4 py-3 text-right">Thành tiền</th>
                 <th className="px-4 py-3 text-center">Trạng thái</th>
+                <th className="px-4 py-3 text-left">Nội dung chuyển khoản</th>
+                <th className="px-4 py-3 text-left">Thời gian thanh toán</th>
+                <th className="px-4 py-3 text-center">Ảnh bill</th>
                 <th className="px-4 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="py-10 text-center text-zinc-400">
-                    Đang tính toán lịch dương cho kỳ {month}...
+                  <td colSpan={11} className="py-10 text-center text-zinc-400">
+                    Đang tính học phí {monthLabel}…
                   </td>
                 </tr>
               ) : filteredItems.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-10 text-center text-zinc-400">
-                    Chưa có học viên nào có học phí phát sinh trong kỳ {month}.
+                  <td colSpan={11} className="py-10 text-center text-zinc-400">
+                    Chưa có học viên nào có học phí phát sinh trong {monthLabel}.
                   </td>
                 </tr>
               ) : (
-                filteredItems.map((row) => {
+                billingPager.paginatedItems.map((row) => {
                   const st = row.statement
                   return (
                     <tr key={row.studentId} className="hover:bg-muted/70">
@@ -280,7 +439,10 @@ export default function AdminTrainingBillingPage() {
                         <p className="font-semibold text-zinc-900">{row.fullName}</p>
                       </td>
                       <td className="px-4 py-3 text-xs">
-                        <p className="font-bold text-zinc-800">{row.packageName}</p>
+                        <p className={row.isGaChien ? "font-bold text-violet-900" : "font-bold text-zinc-800"}>{row.packageName}</p>
+                        {row.trainingMode === "private" && row.effectiveStartDate && (
+                          <p className="mt-0.5 text-zinc-500">Ngày bắt đầu gói {row.effectiveStartDate}</p>
+                        )}
                         {row.scheduleBreakdown.map((b) => (
                           <p key={b.classId} className="text-zinc-500 mt-0.5">
                             {b.className}: <strong>{formatWeekdays(b.registeredWeekdays)}</strong>
@@ -353,6 +515,37 @@ export default function AdminTrainingBillingPage() {
                           </div>
                         )}
                       </td>
+                      <td className="min-w-44 px-4 py-3 text-xs text-zinc-700">
+                        <div className="flex items-start gap-1.5">
+                          <span className="min-w-0 break-words">{st?.transferContent ?? row.transferContent}</span>
+                          <button type="button" aria-label={`Sao chép nội dung chuyển khoản của ${row.fullName}`}
+                            className="shrink-0 rounded p-1 text-zinc-500 hover:bg-muted"
+                            onClick={async () => {
+                              try {
+                                await navigator.clipboard.writeText(st?.transferContent ?? row.transferContent)
+                                setCopiedStudent(row.studentId)
+                                setActionError("")
+                              } catch {
+                                setActionError("Không thể sao chép nội dung chuyển khoản.")
+                              }
+                            }}>
+                            {copiedStudent === row.studentId ? <CheckCircle2 className="h-4 w-4 text-emerald-700" /> : <Copy className="h-4 w-4" />}
+                          </button>
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs text-zinc-700">
+                        {st?.status === "paid" && !st.paidAt ? (
+                          <Button size="sm" variant="outline" onClick={() => setPaymentTarget(row)}>Bổ sung</Button>
+                        ) : formatTuitionPaidAt(st?.paidAt ?? null)}
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        {st ? (
+                          <Button size="sm" variant="outline" onClick={() => setReceiptTarget(st)}>
+                            <ImageIcon className="h-3.5 w-3.5" />
+                            {st.hasReceipt ? "Xem ảnh" : "Thêm ảnh"}
+                          </Button>
+                        ) : <span className="text-zinc-400">—</span>}
+                      </td>
                       <td className="px-4 py-3 text-right">
                         {st && st.status === "issued" && (
                           <div className="inline-flex items-center gap-1.5">
@@ -370,7 +563,7 @@ export default function AdminTrainingBillingPage() {
                             <Button
                               size="sm"
                               className="bg-red-600 hover:bg-red-700 text-white"
-                              onClick={() => handleMarkPaid(st)}
+                              onClick={() => setPaymentTarget(row)}
                             >
                               <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
                               Đã thu
@@ -392,8 +585,30 @@ export default function AdminTrainingBillingPage() {
             </tbody>
           </table>
         </div>
+        <TrainingPagination
+          page={billingPager.page}
+          totalPages={billingPager.totalPages}
+          totalItems={billingPager.totalItems}
+          pageSize={billingPager.pageSize}
+          onPageChange={billingPager.setPage}
+          onPageSizeChange={billingPager.setPageSize}
+          itemLabel="học viên"
+        />
       </div>
 
+      {paymentTarget?.statement && (
+        <TuitionPaymentDialog statement={paymentTarget.statement}
+          transferContent={paymentTarget.statement.transferContent ?? paymentTarget.transferContent}
+          onClose={() => setPaymentTarget(null)}
+          onSaved={() => { setPaymentTarget(null); load() }}
+        />
+      )}
+      {receiptTarget && (
+        <TuitionReceiptDialog statement={receiptTarget}
+          onClose={() => setReceiptTarget(null)}
+          onSaved={() => { setReceiptTarget(null); load() }}
+        />
+      )}
       {sepayTarget && sepayTarget.invoice && (
         <SepayTuitionModal
           open={true}

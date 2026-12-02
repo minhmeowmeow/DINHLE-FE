@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { TrainingPagination, useTrainingPagination } from "@/components/training/training-pagination"
 import {
   LeaveRequestItem,
   TrainingClassItem,
@@ -30,6 +31,7 @@ export default function AdminLeaveRequestsPage() {
   const [cancelNote, setCancelNote] = useState("")
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null)
   const requestSeq = useRef(0)
+  const leavePager = useTrainingPagination(items, 15)
 
   const load = async (background = false) => {
     const requestId = ++requestSeq.current
@@ -225,7 +227,7 @@ export default function AdminLeaveRequestsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {items.map((lr) => (
+                {leavePager.paginatedItems.map((lr) => (
                   <tr key={lr.id} className="hover:bg-muted/30">
                     <td className="px-4 py-3">
                       <span className="font-mono font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded">
@@ -336,6 +338,17 @@ export default function AdminLeaveRequestsPage() {
               </tbody>
             </table>
           </div>
+        )}
+        {!loading && leavePager.totalItems > 0 && (
+          <TrainingPagination
+            page={leavePager.page}
+            totalPages={leavePager.totalPages}
+            totalItems={leavePager.totalItems}
+            pageSize={leavePager.pageSize}
+            onPageChange={leavePager.setPage}
+            onPageSizeChange={leavePager.setPageSize}
+            itemLabel="phiếu xin nghỉ"
+          />
         )}
       </div>
 
