@@ -31,6 +31,13 @@ import { cn } from "@/lib/utils"
 import { followNotification, formatNotificationDateTime } from "@/lib/notifications"
 
 const DISMISSED_TRAINING_NOTIFS_KEY = "bh_dismissed_training_notifs"
+const notificationFilters = [
+  { key: "all", label: "Tất cả" },
+  { key: "class_schedule", label: "Đổi lịch" },
+  { key: "coach_upcoming", label: "Sắp đến giờ" },
+  { key: "coach_due", label: "Đến giờ dạy" },
+  { key: "student_attendance", label: "Điểm danh" },
+] as const
 
 /**
  * Hiển thị banner nổi tuần tự đồng bộ với âm thanh phát giữa các thông báo
@@ -102,7 +109,7 @@ export function TrainingNotificationBell({ darkTrigger = false }: { darkTrigger?
   const router = useRouter()
   const [items, setItems] = useState<TrainingNotificationItem[]>([])
   const [dismissed, setDismissed] = useState<string[]>([])
-  const [filter, setFilter] = useState<"all" | "coach_upcoming" | "coach_due" | "student_attendance">("all")
+  const [filter, setFilter] = useState<(typeof notificationFilters)[number]["key"]>("all")
   const [soundOn, setSoundOn] = useState(true)
   const [open, setOpen] = useState(false)
 
@@ -245,15 +252,10 @@ export function TrainingNotificationBell({ darkTrigger = false }: { darkTrigger?
           </div>
 
           <div className="flex flex-wrap gap-1.5 p-2.5 border-b border-border">
-            {[
-              { key: "all", label: "Tất cả" },
-              { key: "coach_upcoming", label: "Sắp đến giờ" },
-              { key: "coach_due", label: "Đến giờ dạy" },
-              { key: "student_attendance", label: "Điểm danh" },
-            ].map((t) => (
+            {notificationFilters.filter((item) => item.key !== "class_schedule" || user?.role === "coach").map((t) => (
               <button
                 key={t.key}
-                onClick={() => setFilter(t.key as any)}
+                onClick={() => setFilter(t.key)}
                 className={cn(
                   "rounded-full px-2.5 py-1 text-xs font-semibold transition-colors",
                   filter === t.key

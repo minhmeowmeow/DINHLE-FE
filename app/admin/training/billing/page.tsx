@@ -270,7 +270,7 @@ function AddExtraSessionsDialog({ row, month, onClose, onSaved }: {
 
   const unitPrice = row.lockedPricePerSession
   const baseBillable = Math.max(0, row.scheduledSessions - row.reservedDeductedCount)
-  const currentExtra = row.statement ? row.statement.extraSessionsCount : row.extraSessionsCount
+  const currentExtra = row.extraSessionsCount
   const currentBillableSessions = baseBillable + currentExtra
   const maxSubtract = Math.max(0, currentBillableSessions)
   const clampedCount = mode === "subtract" ? Math.min(sessionCount, Math.max(1, maxSubtract)) : sessionCount

@@ -150,7 +150,7 @@ export function ClassScheduleTimeline({
       ? [{ date: key, timeStart: hours.timeStart, timeEnd: hours.timeEnd, label: "Giờ đang chọn", kind: "proposed", resource: "court", courtName: proposedCourtName }]
       : []
     const saved: TimelineEntry[] = override && !inactive && key !== date
-      ? [{ ...override, label: "Lịch riêng của buổi học", kind: "override", resource: "court" }]
+      ? [{ ...override, label: override.isClassMakeup ? "Lịch học bù của lớp" : "Lịch riêng của buổi học", kind: "override", resource: "court" }]
       : []
     const entries = [...(preview?.entries.filter((entry) => entry.date === key) ?? []), ...saved, ...proposed]
       .sort((a, b) => a.timeStart.localeCompare(b.timeStart))

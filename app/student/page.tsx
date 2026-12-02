@@ -302,13 +302,13 @@ function StudentPortalContent() {
                           📅 Lịch lớp riêng: {formatClassHours(c)}
                         </p>
                       )}
-                      {c.sessionOverrides?.map(({ date, timeStart, timeEnd, courtName, status, movedTo }) => (
+                      {c.sessionOverrides?.map(({ date, timeStart, timeEnd, courtName, status, movedTo, isClassMakeup }) => (
                         <p key={date} className={`rounded-lg px-2 py-1 text-xs font-medium ${status === "cancelled" ? "bg-red-50 text-red-900" : "bg-blue-50 text-blue-900"}`}>
                           {status === "cancelled"
                             ? `Đã hủy buổi ngày ${date.split("-").reverse().join("/")}`
                             : status === "moved" && movedTo
                               ? `Buổi ngày ${date.split("-").reverse().join("/")} dời sang ${movedTo.split("-").reverse().join("/")}`
-                              : `Lịch đổi ngày ${date.split("-").reverse().join("/")} · ${timeStart}–${timeEnd}${courtName ? ` · ${courtName}` : ""}`}
+                              : `${isClassMakeup ? "Học bù ngày" : "Lịch đổi ngày"} ${date.split("-").reverse().join("/")} · ${timeStart}–${timeEnd}${courtName ? ` · ${courtName}` : ""}`}
                         </p>
                       ))}
                       <p className="text-xs text-zinc-500">👨‍🏫 HLV: {c.coachName}</p>

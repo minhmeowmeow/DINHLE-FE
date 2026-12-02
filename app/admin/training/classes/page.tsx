@@ -41,6 +41,7 @@ import {
   WEEKDAY_LABELS,
 } from "@/lib/training-api"
 import { groupTrainingClasses, TrainingClassCard } from "./class-list"
+import { ClassMakeupQueue } from "./class-makeup-queue"
 
 const ORDERED_DAYS = [1, 2, 3, 4, 5, 6, 0]
 const KID_DAYS = [2, 4, 6, 0]
@@ -97,7 +98,8 @@ export default function AdminTrainingClassesPage() {
   const [sessionDraft, setSessionDraft] = useState<SessionDraft | null>(null)
   const [cancelSessionDate, setCancelSessionDate] = useState<string | null>(null)
   const [savingSession, setSavingSession] = useState(false)
-  const [sessionFeedback, setSessionFeedback] = useState<{ date: string; message: string; error?: boolean } | null>(null)
+  const [sessionFeedback, setSessionFeedback] = useState<{ date: string; message: string; error?: boolean; queued?: boolean } | null>(null)
+  const [makeupRevision, setMakeupRevision] = useState(0)
   const today = useBusinessDate()
   const currentWeekStart = trainingWeekStart(today)
   const visibleWeek = weekStart && (editing || weekStart >= currentWeekStart) ? weekStart : currentWeekStart
@@ -364,7 +366,10 @@ export default function AdminTrainingClassesPage() {
     setSessionFeedback({
       date,
       message: editing.classType === "monthly" ? "Đã hủy buổi học và cập nhật học phí." : "Đã hủy buổi học.",
+      queued: true,
     })
+    setMakeupRevision((revision) => revision + 1)
+    window.dispatchEvent(new Event("bh-notifications-refresh"))
     schedule.refresh()
   }
 
@@ -496,9 +501,19 @@ export default function AdminTrainingClassesPage() {
           </div>
         )}
         {feedback && (
-          <p role={feedback.error ? "alert" : "status"} className={feedback.error ? "text-red-700" : "text-green-800"}>
-            {feedback.message}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p role={feedback.error ? "alert" : "status"} className={feedback.error ? "text-red-700" : "text-green-800"}>
+              {feedback.message}
+            </p>
+            {feedback.queued && (
+              <Button type="button" size="sm" variant="outline" onClick={() => {
+                setModalOpen(false)
+                requestAnimationFrame(() => document.getElementById("class-makeups")?.focus())
+              }}>
+                Xem buổi chờ xếp bù
+              </Button>
+            )}
+          </div>
         )}
       </div>
     )
@@ -747,6 +762,8 @@ export default function AdminTrainingClassesPage() {
           </Button>
         </div>
       </div>
+
+      <ClassMakeupQueue courts={courts} today={today} revision={makeupRevision} />
 
       <div className="grid gap-5 xl:auto-rows-fr xl:grid-cols-2">
         {classPager.paginatedItems.map((group) => (

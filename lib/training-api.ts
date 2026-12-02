@@ -35,6 +35,7 @@ export type TrainingSessionSchedule = {
   status?: "scheduled" | "cancelled" | "moved"
   movedTo?: string
   originalDate?: string
+  isClassMakeup?: boolean
 }
 
 export interface TrainingScheduleRequest {
@@ -47,6 +48,7 @@ export interface TrainingScheduleRequest {
   trialLessonId?: number
   date?: string
   originalDate?: string
+  makeupForSessionId?: string
   weekdays: number[]
   weekdayHours?: TrainingWeekdayHours[]
   timeStart: string
@@ -635,9 +637,23 @@ export interface BillingRolloverStatus {
   unpaidAmount: number
 }
 
+export interface PendingClassMakeup {
+  id: string
+  classId: number
+  className: string
+  branchId: number
+  branchName: string
+  date: string
+  timeStart: string
+  timeEnd: string
+  courtId: number | null
+  courtName: string | null
+  cancelledAt: string
+}
+
 export interface TrainingNotificationItem {
   id: string
-  kind: "coach_upcoming" | "coach_due" | "student_attendance" | "training_consultation"
+  kind: "coach_upcoming" | "coach_due" | "student_attendance" | "training_consultation" | "class_schedule"
   soundType: "upcoming" | "due" | "attendance"
   severity: "info" | "warning" | "critical"
   title: string
@@ -1097,6 +1113,19 @@ export const trainingApi = {
     apiFetch(`/training/classes/${classId}/students/${studentId}`, { method: "DELETE" }),
 
   // Sessions & Attendance
+  getClassMakeups: (signal?: AbortSignal) =>
+    apiFetch<PendingClassMakeup[]>("/training/class-makeups", { signal }),
+
+  scheduleClassMakeup: (
+    classId: number,
+    sessionId: string,
+    data: Pick<TrainingSessionSchedule, "date" | "timeStart" | "timeEnd"> & { courtId: number },
+  ) =>
+    apiFetch<TrainingSessionSchedule & { id: string }>(`/training/classes/${classId}/sessions/${sessionId}/makeup`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
   updateClassSessionSchedule: (
     classId: number,
     data: Pick<TrainingSessionSchedule, "date" | "timeStart" | "timeEnd"> & { courtId: number; newDate?: string },
