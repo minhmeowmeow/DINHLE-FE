@@ -4,15 +4,16 @@ import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
 import { GoogleMapLink } from "@/components/google-map-link"
 import { CourtPhoto } from "@/components/court-photo"
+import { CourtAvailabilityCalendar } from "@/components/court-availability-calendar"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
-import { Star, MapPin, Clock, ChevronLeft, ChevronRight, Check, Wifi, Wind, Lamp, TreePine, Camera, Dumbbell, Lock, Users, Route, Loader2, Navigation2, Sun, CloudRain, Thermometer, Droplets, Eye, ExternalLink } from "lucide-react"
+import { Star, MapPin, Clock, ChevronLeft, Check, Wifi, Wind, Lamp, TreePine, Camera, Dumbbell, Lock, Users, Route, Loader2, Navigation2, Sun, CloudRain, Droplets, Eye, ExternalLink } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, useMemo, use, useCallback, useEffect, useRef } from "react"
-import { calendarDateFromKey, calendarDateKey, formatVND, formatSlotRange, generateTimeSlots, getBusinessDate, getWeekDays, isSlotPast, WEATHER_API_KEY } from "@/lib/utils"
+import { calendarDateFromKey, calendarDateKey, formatVND, generateTimeSlots, getBusinessDate, getWeekDays, isSlotPast, WEATHER_API_KEY } from "@/lib/utils"
 import { useCurrentTime, useLiveRefresh } from "@/hooks/use-live-refresh"
 import { bookingApi, courtApi, type ApiCourt, type CourtSlotStatus } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -288,16 +289,12 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
     }
   }, [court?.id, isClosed, weekDays])
 
-  // Ngày hiện đang được chọn (chỉ cho phép chọn 1 ngày tại một thời điểm)
-  const selectedDay = selectedSlots.length > 0
-    ? selectedSlots[0].substring(0, selectedSlots[0].lastIndexOf('-'))
-    : null
-
   const toggleSlot = (dayLabel: string, time: string) => {
     if (isClosed) return // Block slot selection on closed courts
     const day = weekDays.find(d => d.label === dayLabel)
     if (!day || isSlotPast(day.date, time)) return
     if (availability[dayLabel]?.[time] !== 'available') return
+    setBookingError("")
 
     const key = `${dayLabel}-${time}`
     setSelectedSlots(prev => {
@@ -325,6 +322,7 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
   }, [availability, isClosed, nowTick, weekDays])
 
   const totalPrice = selectedSlots.length * (court?.price || 0)
+  const showMobileBookingBar = (selectedSlots.length > 0 || Boolean(bookingError)) && !isClosed
 
   const getBookingTimeRange = useCallback(() => {
     if (selectedSlots.length === 0) return { date: '', timeRange: '', slots: [] }
@@ -739,7 +737,7 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
       storageKey="tutorial_seen_court_detail"
       steps={courtDetailTutorialSteps}
     >
-    <div className="min-h-screen flex flex-col">
+    <div className={cn("min-h-screen flex flex-col", showMobileBookingBar && "pb-32 lg:pb-0")}>
       <Navbar />
       <main className="flex-1">
         <div className="mx-auto max-w-7xl px-4 py-6">
@@ -797,128 +795,20 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
           </div>
 
           {/* 2-col content */}
-          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_380px]">
+          <div className="mt-4 grid grid-cols-1 gap-5 sm:mt-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6">
             {/* Left Column */}
-            <div className="flex flex-col gap-6">
-              {/* Availability Calendar */}
-              <Card data-tutorial="court-week-calendar">
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="font-serif text-lg">Lịch trống</CardTitle>
-                    <div className="flex items-center gap-2" data-tutorial="court-week-nav">
-                      <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setWeekOffset(Math.max(0, weekOffset - 1))}>
-                        <ChevronLeft className="h-4 w-4" />
-                      </Button>
-                      <span className="text-sm font-medium">{weekDays[0].label} - {weekDays[6].label}</span>
-                      <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setWeekOffset(weekOffset + 1)}>
-                        <ChevronRight className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-4 mt-2">
-                    <span className="flex items-center gap-1.5 text-xs font-medium text-foreground"><span className="h-3.5 w-3.5 rounded bg-court-available border border-zinc-900/35" /> Trống</span>
-                    <span className="flex items-center gap-1.5 text-xs font-medium text-foreground"><span className="h-3.5 w-3.5 rounded bg-court-booked border border-red-400" /> Đã đặt</span>
-                    <span className="flex items-center gap-1.5 text-xs font-medium text-foreground"><span className="h-3.5 w-3.5 rounded bg-court-hold border border-amber-400" /> Giữ chỗ</span>
-                    <span className="flex items-center gap-1.5 text-xs font-medium text-foreground"><span className="h-3.5 w-3.5 rounded bg-teal-100 border border-teal-400" /> Lịch học</span>
-                    <span className="flex items-center gap-1.5 text-xs font-medium text-foreground"><span className="h-3.5 w-3.5 rounded bg-primary border border-primary" /> Đã chọn</span>
-                    <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><span className="h-3.5 w-3.5 rounded bg-zinc-200 border border-zinc-300" /> Đã qua</span>
-                    {selectedDay && (
-                      <span className="text-xs text-primary font-medium flex items-center gap-1">
-                        Đang chọn ngày <strong>{selectedDay}</strong> - bấm ngày khác để đổi ngày
-                      </span>
-                    )}
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="overflow-x-auto">
-                    <div className="min-w-[600px]">
-                      {/* Day headers */}
-                      <div className="grid grid-cols-[90px_repeat(7,1fr)] gap-1 mb-1">
-                        <div />
-                        {weekDays.map(d => (
-                          <div
-                            key={d.label}
-                            className={cn(
-                              "text-center text-xs font-medium py-1 rounded-md transition-colors",
-                              selectedDay && selectedDay !== d.label
-                                ? "text-muted-foreground/40"
-                                : selectedDay === d.label
-                                  ? "text-primary font-bold bg-primary/5"
-                                  : "text-muted-foreground"
-                            )}
-                          >
-                            <div>{d.dayName}</div>
-                            <div className={cn("font-semibold", selectedDay === d.label ? "text-primary" : "text-foreground")}>{d.label}</div>
-                          </div>
-                        ))}
-                      </div>
-                      {/* Time grid */}
-                      {timeSlots.map(time => (
-                        <div key={time} className="grid grid-cols-[90px_repeat(7,1fr)] gap-1 mb-1">
-                          <div className="text-[10px] text-muted-foreground flex items-center justify-end pr-2 font-mono">{formatSlotRange(time)}</div>
-                          {weekDays.map(d => {
-                            const status = availability[d.label]?.[time]
-                            const slotKey = `${d.label}-${time}`
-                            const isSelected = selectedSlots.includes(slotKey)
-                            const isPastSlot = status === 'past' || isSlotPast(d.date, time, new Date(nowTick))
-                            const isDisabled = isClosed || status !== 'available' || isPastSlot
-                            const isOtherDay = selectedDay !== null && selectedDay !== d.label
-
-                            return (
-                              <button
-                                key={slotKey}
-                                data-tutorial={
-                                  status === 'available' && !isPastSlot
-                                    ? "court-available-slot"
-                                    : isDisabled
-                                      ? "court-unavailable-slot"
-                                      : undefined
-                                }
-                                disabled={isDisabled}
-                                onClick={() => toggleSlot(d.label, time)}
-                                title={isOtherDay && !isDisabled ? "Bấm để chọn ngày khác (sẽ xóa slot hiện tại)" : undefined}
-                                className={cn(
-                                  "h-8 rounded border text-[10px] font-semibold transition-all duration-150 flex items-center justify-center",
-                                  status === 'training'
-                                    ? "bg-teal-50 border-teal-300 text-teal-900 dark:bg-teal-950 dark:text-teal-200 cursor-not-allowed"
-                                    : isSelected
-                                    ? "bg-primary border-primary-hover text-primary-foreground scale-[0.95] shadow-sm shadow-primary/40 ring-2 ring-primary/30"
-                                    : isPastSlot || !status || isClosed
-                                      ? "bg-zinc-200/80 border-zinc-300 text-zinc-500 cursor-not-allowed"
-                                    : isOtherDay
-                                      ? status === 'available'
-                                        ? "bg-court-available border-zinc-900/20 text-foreground opacity-55 hover:opacity-100 hover:bg-red-50 hover:border-primary/60 cursor-pointer"
-                                        : status === 'booked'
-                                          ? "bg-court-booked border-red-300 text-red-800 opacity-45 cursor-not-allowed"
-                                          : "bg-court-hold border-amber-400 text-amber-900 opacity-45 cursor-not-allowed"
-                                      : status === 'available'
-                                        ? "bg-court-available border-zinc-900/25 hover:bg-red-50 hover:border-primary/60 hover:scale-[0.97] text-foreground cursor-pointer active:scale-95"
-                                        : status === 'booked'
-                                          ? "bg-court-booked border-red-300 text-red-800 cursor-not-allowed"
-                                          : "bg-court-hold border-amber-400 text-amber-900 cursor-not-allowed"
-                                )}
-                              >
-                                {status === 'training' ? (
-                                  <span className="inline-flex items-center gap-0.5"><Lock className="h-2.5 w-2.5" /> Lịch học</span>
-                                ) : isSelected ? (
-                                  <Check className="h-3.5 w-3.5" />
-                                ) : status === 'hold' && !isPastSlot ? (
-                                  <span className="inline-flex items-center gap-0.5">
-                                    <Lock className="h-2.5 w-2.5" />
-                                    Giữ
-                                  </span>
-                                ) : status === 'booked' && !isPastSlot ? (
-                                  <span>Đã đặt</span>
-                                ) : null}
-                              </button>
-                            )
-                          })}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+            <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
+              <CourtAvailabilityCalendar
+                days={weekDays}
+                times={timeSlots}
+                availability={availability}
+                selectedSlots={selectedSlots}
+                weekOffset={weekOffset}
+                onWeekChange={setWeekOffset}
+                onSlotToggle={toggleSlot}
+                closed={isClosed}
+                now={new Date(nowTick)}
+              />
 
               {/* Overview */}
               <Card>
@@ -1219,20 +1109,15 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
         </div>
 
         {/* Mobile sticky bottom bar — slide up */}
-        <div className={cn(
-          "lg:hidden fixed bottom-0 left-0 right-0 bg-card border-t p-4 shadow-lg z-40 transition-all duration-300",
-          selectedSlots.length > 0 && !isClosed
-            ? "translate-y-0 opacity-100"
-            : "translate-y-full opacity-0 pointer-events-none"
-        )}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground">{selectedSlots.length} slot đã chọn</p>
-              <p className="font-serif font-bold text-primary text-lg">{formatVND(totalPrice)}</p>
+        {showMobileBookingBar && <div data-mobile-action-bar="" className="mobile-action-bar fixed inset-x-0 bottom-0 z-40 border-t bg-card shadow-lg lg:hidden">
+          {selectedSlots.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">{selectedSlots.length} giờ đã chọn</p>
+              <p className="break-words font-serif text-base font-bold text-primary sm:text-lg">{formatVND(totalPrice)}</p>
             </div>
             <Button
               data-tutorial="court-booking-button"
-              className="font-semibold hover:scale-[1.02] transition-transform"
+              className="h-11 shrink-0 font-semibold"
               disabled={bookingSubmitting || isClosed || selectedSlots.length === 0}
               onClick={handleBooking}
             >
@@ -1240,11 +1125,14 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
                 <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Đang giữ...</>
               ) : "Tiếp tục đặt sân"}
             </Button>
-          </div>
+          </div>}
           {bookingError && (
-            <p className="mt-2 text-xs font-medium text-red-600">{bookingError}</p>
+            <div className="flex items-center justify-between gap-2">
+              <p role="alert" className="min-w-0 text-sm font-medium text-red-700">{bookingError}</p>
+              <Button size="sm" variant="ghost" className="h-11 shrink-0" onClick={() => setBookingError("")}>Đóng</Button>
+            </div>
           )}
-        </div>
+        </div>}
       </main>
       <TutorialTrigger />
       <TutorialOverlay />

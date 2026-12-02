@@ -445,9 +445,8 @@ export default function AdminTrainingCoachesPage() {
                 {timetableData.days.map((day) => (
                   <div
                     key={day.date}
-                    className={`rounded-xl border p-3 min-h-[180px] ${
-                      day.isToday ? "border-red-400 bg-red-50/30" : "border-border bg-muted/30"
-                    }`}
+                    className={`rounded-xl border p-3 min-h-[180px] ${day.isToday ? "border-red-400 bg-red-50/30" : "border-border bg-muted/30"
+                      }`}
                   >
                     <div className="pb-2 mb-2 border-b border-border flex items-center justify-between">
                       <span className="text-xs font-extrabold text-zinc-800">

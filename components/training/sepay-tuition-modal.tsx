@@ -207,20 +207,22 @@ export function SepayTuitionModal({
                 </div>
                 <div>
                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Nội dung chuyển khoản (bắt buộc đúng mã)
+                    Nội dung chuyển khoản
                   </span>
                   <div className="mt-1 flex items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2">
-                    <span className="flex-1 font-mono text-sm font-bold text-[#FF6B35] break-all">
+                    <span className="flex-1 font-mono text-sm font-bold text-[#FF6B35] break-words">
                       {qrData.transferContent}
                     </span>
                     <button
                       type="button"
+                      aria-label="Sao chép nội dung chuyển khoản"
                       onClick={copyContent}
                       className="rounded-lg bg-white p-1.5 text-slate-600 shadow-sm hover:text-[#FF6B35]"
                     >
                       {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
                     </button>
                   </div>
+                  <p className="mt-1 text-xs text-slate-500">Giữ nguyên nội dung và số tiền để SePay đối soát.</p>
                 </div>
                 <div className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-700">
                   <Loader2 className="h-4 w-4 animate-spin shrink-0" />

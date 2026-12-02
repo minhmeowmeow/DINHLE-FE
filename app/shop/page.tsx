@@ -83,13 +83,13 @@ function FilterSidebar({
 
   return (
     <aside className={cn(
-      "w-72 shrink-0 space-y-6",
+      "w-72 max-w-[90vw] shrink-0 space-y-6",
       "max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-50 max-lg:bg-card max-lg:p-6 max-lg:shadow-xl max-lg:overflow-y-auto max-lg:transition-transform max-lg:duration-300",
-      open ? "max-lg:translate-x-0" : "max-lg:-translate-x-full"
+      open ? "max-lg:translate-x-0" : "max-lg:invisible max-lg:-translate-x-full"
     )}>
       <div className="flex items-center justify-between lg:hidden">
         <h3 className="font-serif font-bold text-lg">Bộ lọc</h3>
-        <button onClick={onClose}><X className="h-5 w-5" /></button>
+        <button type="button" aria-label="Đóng bộ lọc" onClick={onClose} className="inline-flex size-11 shrink-0 items-center justify-center"><X className="size-5" /></button>
       </div>
 
       {/* Category */}
@@ -212,6 +212,23 @@ function ProductCard({ product, onAddToCart, onViewDetail, wishlist, onToggleWis
     setTimeout(() => setAdded(false), 1200)
   }
 
+  const productActions = (
+    <>
+      <Button onClick={(e) => { e.stopPropagation(); onViewDetail() }} variant="secondary" className="h-11 min-w-0 flex-1 gap-1 px-2 text-xs font-semibold sm:h-10 sm:rounded-none sm:text-sm">
+        <Eye className="size-4" /> Xem chi tiết
+      </Button>
+      <Button
+        onClick={handleAddToCart}
+        className={cn(
+          "h-11 min-w-0 flex-1 gap-1 px-2 text-xs font-semibold transition-colors sm:h-10 sm:rounded-none sm:text-sm",
+          added ? "bg-red-600 hover:bg-red-600" : "bg-primary text-primary-foreground hover:bg-primary/90"
+        )}
+      >
+        {added ? <><Check className="size-4" /> Đã thêm!</> : <><ShoppingCart className="size-4" /> Thêm vào giỏ</>}
+      </Button>
+    </>
+  )
+
   return (
     <div
       ref={ref}
@@ -222,8 +239,8 @@ function ProductCard({ product, onAddToCart, onViewDetail, wishlist, onToggleWis
         transitionDelay: `${(index % 3) * 80}ms`,
       }}
     >
-      <Card className="group overflow-hidden hover:-translate-y-1.5 transition-all duration-300 hover:shadow-xl cursor-pointer" onClick={onViewDetail}>
-        <div className="relative aspect-square bg-gradient-to-br from-muted to-background flex items-center justify-center overflow-hidden">
+      <Card className="group cursor-pointer gap-0 overflow-hidden py-0 transition-all duration-300 hover:shadow-xl sm:hover:-translate-y-1.5" onClick={onViewDetail}>
+        <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-gradient-to-br from-muted to-background sm:aspect-square">
           <span className="absolute z-0 text-5xl text-muted-foreground/15 font-serif font-bold group-hover:scale-110 transition-transform duration-500">{product.brand[0]}</span>
           <CatalogProductImage
             product={product}
@@ -243,29 +260,17 @@ function ProductCard({ product, onAddToCart, onViewDetail, wishlist, onToggleWis
           </div>
           {/* Wishlist */}
           <button
+            type="button"
+            aria-label={wishlist ? "Bỏ yêu thích" : "Thêm vào yêu thích"}
+            aria-pressed={wishlist}
             onClick={(e) => { e.stopPropagation(); onToggleWishlist() }}
-            className="absolute top-2 right-2 z-20 p-1.5 rounded-full bg-card/80 hover:bg-card transition-all duration-200 hover:scale-110"
+            className="absolute right-2 top-2 z-20 grid size-11 place-items-center rounded-full bg-card/90 transition-colors hover:bg-card sm:size-9"
           >
             <Heart className={cn("h-4 w-4 transition-all duration-200", wishlist ? "fill-red-500 text-red-500 scale-110" : "text-muted-foreground")} />
           </button>
           {/* Hover overlay */}
-          <div className="absolute inset-x-0 bottom-0 z-20 translate-y-full group-hover:translate-y-0 transition-transform duration-250 flex">
-            <Button onClick={(e) => { e.stopPropagation(); onViewDetail() }} variant="secondary" className="flex-1 rounded-none font-semibold gap-1 h-10">
-              <Eye className="h-4 w-4" /> Xem chi tiết
-            </Button>
-            <Button
-              onClick={handleAddToCart}
-              className={cn(
-                "flex-1 rounded-none font-semibold gap-1 h-10 transition-all duration-200",
-                added ? "bg-red-600 hover:bg-red-600" : "bg-primary text-primary-foreground hover:bg-primary/90"
-              )}
-            >
-              {added ? (
-                <><Check className="h-4 w-4" /> Đã thêm!</>
-              ) : (
-                <><ShoppingCart className="h-4 w-4" /> Thêm vào giỏ</>
-              )}
-            </Button>
+          <div className="absolute inset-x-0 bottom-0 z-20 hidden translate-y-full transition-transform duration-200 group-focus-within:translate-y-0 group-hover:translate-y-0 sm:flex">
+            {productActions}
           </div>
         </div>
         <CardContent className="p-3">
@@ -277,12 +282,13 @@ function ProductCard({ product, onAddToCart, onViewDetail, wishlist, onToggleWis
             ))}
             <span className="text-xs text-muted-foreground ml-1">({product.reviews})</span>
           </div>
-          <div className="mt-2 flex items-center gap-2">
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-serif font-bold text-primary">{formatVND(product.price)}</span>
             {product.originalPrice && (
               <span className="text-xs text-muted-foreground line-through">{formatVND(product.originalPrice)}</span>
             )}
           </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:hidden">{productActions}</div>
         </CardContent>
       </Card>
     </div>
@@ -443,11 +449,11 @@ function CartSheet({ cart, onUpdateQty, onRemove, onCheckout }: {
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0)
 
   return (
-    <SheetContent className="w-full sm:w-96 flex flex-col">
-      <SheetHeader>
+    <SheetContent className="flex h-dvh w-full flex-col gap-2 bg-card pb-[env(safe-area-inset-bottom)] sm:w-96">
+      <SheetHeader className="min-h-14 justify-center pr-16">
         <SheetTitle className="font-serif">Giỏ hàng ({cart.length})</SheetTitle>
       </SheetHeader>
-      <div className="flex-1 overflow-y-auto mt-4">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2">
         {cart.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center py-12">
             <Package className="h-12 w-12 text-muted-foreground/30 mb-4" />
@@ -457,24 +463,24 @@ function CartSheet({ cart, onUpdateQty, onRemove, onCheckout }: {
         ) : (
           <div className="flex flex-col gap-4">
             {cart.map(item => (
-              <div key={item.productId} className="flex gap-3 pb-4 border-b">
-                <div className="h-16 w-16 rounded-lg bg-muted flex items-center justify-center shrink-0">
+              <div key={item.productId} className="flex gap-2 border-b pb-4 sm:gap-3">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted sm:size-16">
                   <span className="text-muted-foreground/30 text-xl font-bold">P</span>
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold line-clamp-1">{item.name}</p>
                   <p className="text-sm text-primary font-bold mt-0.5">{formatVND(item.price)}</p>
-                  <div className="flex items-center gap-2 mt-2">
-                    <button onClick={() => onUpdateQty(item.productId, -1)} className="h-7 w-7 rounded border flex items-center justify-center hover:bg-muted transition-colors">
+                  <div className="mt-2 flex items-center gap-1 sm:gap-2">
+                    <button type="button" aria-label="Giảm số lượng" onClick={() => onUpdateQty(item.productId, -1)} className="flex size-11 items-center justify-center rounded-lg border transition-colors hover:bg-muted">
                       <Minus className="h-3 w-3" />
                     </button>
-                    <span className="text-sm font-medium w-6 text-center">{item.qty}</span>
-                    <button onClick={() => onUpdateQty(item.productId, 1)} className="h-7 w-7 rounded border flex items-center justify-center hover:bg-muted transition-colors">
+                    <span className="w-6 shrink-0 text-center text-sm font-medium">{item.qty}</span>
+                    <button type="button" aria-label="Tăng số lượng" onClick={() => onUpdateQty(item.productId, 1)} className="flex size-11 items-center justify-center rounded-lg border transition-colors hover:bg-muted">
                       <Plus className="h-3 w-3" />
                     </button>
                   </div>
                 </div>
-                <button onClick={() => onRemove(item.productId)} className="text-muted-foreground hover:text-foreground">
+                <button type="button" aria-label="Xóa sản phẩm" onClick={() => onRemove(item.productId)} className="grid size-11 shrink-0 place-items-center self-start rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground">
                   <X className="h-4 w-4" />
                 </button>
               </div>
@@ -483,12 +489,12 @@ function CartSheet({ cart, onUpdateQty, onRemove, onCheckout }: {
         )}
       </div>
       {cart.length > 0 && (
-        <div className="border-t pt-4 space-y-3">
-          <div className="flex justify-between font-serif font-bold text-lg">
+        <div className="mobile-action-bar space-y-3 border-t">
+          <div className="flex flex-wrap justify-between gap-2 font-serif text-lg font-bold">
             <span>Tạm tính</span>
             <span className="text-primary">{formatVND(subtotal)}</span>
           </div>
-          <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90 font-semibold" onClick={onCheckout}>
+          <Button className="h-11 w-full bg-primary font-semibold text-primary-foreground hover:bg-primary/90" onClick={onCheckout}>
             Thanh toán
           </Button>
         </div>
@@ -643,12 +649,12 @@ export default function ShopPage() {
               <p className="text-muted-foreground mt-1">Phụ kiện cầu lông chính hãng — Đầy đủ thương hiệu hàng đầu</p>
             </div>
             <div className="flex items-center gap-3">
-              <Button variant="outline" className="lg:hidden gap-2" onClick={() => setFilterOpen(true)}>
+              <Button variant="outline" className="h-11 gap-2 lg:hidden" onClick={() => setFilterOpen(true)}>
                 <Filter className="h-4 w-4" /> Bộ lọc
               </Button>
               <Sheet>
                 <SheetTrigger asChild>
-                  <Button variant="outline" className="gap-2 relative">
+                  <Button variant="outline" className="relative h-11 gap-2">
                     <ShoppingCart className="h-4 w-4" />
                     Giỏ hàng
                     {cart.length > 0 && (
@@ -673,11 +679,11 @@ export default function ShopPage() {
                 placeholder="Tìm kiếm sản phẩm..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                className="pl-10 bg-white"
+                className="h-11 bg-white pl-10"
               />
             </div>
             <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="w-full sm:w-52 bg-white">
+              <SelectTrigger className="h-11 w-full bg-white sm:w-52">
                 <SlidersHorizontal className="h-4 w-4 mr-2 text-muted-foreground" />
                 <SelectValue placeholder="Sắp xếp" />
               </SelectTrigger>
@@ -698,7 +704,7 @@ export default function ShopPage() {
                 key={cat}
                 onClick={() => { handleFiltersChange({ ...filters, category: cat }); setCurrentPage(1) }}
                 className={cn(
-                  "shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-200",
+                  "min-h-11 shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-all duration-200",
                   filters.category === cat
                     ? "bg-primary text-primary-foreground shadow-sm shadow-primary/25 scale-[1.04]"
                     : "bg-muted text-muted-foreground hover:bg-muted/70 hover:scale-[1.02]"

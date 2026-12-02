@@ -606,6 +606,11 @@ export interface BillingPreviewResponse {
   }>
 }
 
+export interface BillingRolloverStatus {
+  unpaidCount: number
+  unpaidAmount: number
+}
+
 export interface TrainingNotificationItem {
   id: string
   kind: "coach_upcoming" | "coach_due" | "student_attendance" | "training_consultation"
@@ -1190,6 +1195,12 @@ export const trainingApi = {
   // Billing
   previewBilling: (month: string, signal?: AbortSignal) =>
     apiFetch<BillingPreviewResponse>(`/training/billing/preview?month=${month}&view=table`, { signal }),
+
+  getDecemberRolloverStatus: (signal?: AbortSignal) =>
+    apiFetch<BillingRolloverStatus>("/training/billing/december-rollover", { signal, cache: "no-store" }),
+
+  confirmDecemberRollover: () =>
+    apiFetch<{ month: string }>("/training/billing/december-rollover", { method: "POST" }),
 
   generateStatements: async (
     month: string,

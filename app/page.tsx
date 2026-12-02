@@ -35,7 +35,7 @@ function useReveal(threshold = 0.15) {
 // ─── Hero ─────────────────────────────────────────────────────────────────────
 function HeroSection() {
   return (
-    <section className="relative w-full min-h-[600px] sm:min-h-[660px] lg:min-h-[760px] bg-brand-surface overflow-hidden">
+    <section className="relative min-h-[clamp(22rem,64svh,32rem)] w-full overflow-hidden bg-brand-surface sm:min-h-[660px] lg:min-h-[760px]">
       <h1 className="sr-only">Trung tâm cầu lông Đĩnh Lê — Sân Cầu Lông Đẳng Cấp Hà Nội</h1>
 
       <picture className="absolute inset-0">
@@ -51,7 +51,16 @@ function HeroSection() {
         />
       </picture>
 
-      <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent sm:from-black/45" />
+
+      <div className="absolute inset-x-0 bottom-16 z-10 mx-auto grid max-w-sm grid-cols-2 gap-2 px-4 sm:hidden">
+        <Link href="/courts" prefetch={false} className="flex min-h-11 items-center justify-center gap-1 rounded-xl bg-primary px-2 py-2 text-sm font-bold text-white">
+          Đặt sân <ArrowRight className="size-4" aria-hidden />
+        </Link>
+        <Link href="/training" prefetch={false} className="flex min-h-11 items-center justify-center rounded-xl bg-white px-2 py-2 text-sm font-bold text-primary">
+          Đăng ký học
+        </Link>
+      </div>
     </section>
   )
 }

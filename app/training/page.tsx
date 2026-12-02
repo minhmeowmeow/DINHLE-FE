@@ -24,7 +24,7 @@ import {
   formatTrialDate,
   type TrainingCatalog,
 } from "@/lib/training-consultations"
-import { formatCurrencyVND, formatWeekdays, PRIVATE_QUOTA_OPTIONS, trainingApi, trainingCategoryLabel } from "@/lib/training-api"
+import { formatClassHours, formatCurrencyVND, PRIVATE_QUOTA_OPTIONS, trainingApi, trainingCategoryLabel } from "@/lib/training-api"
 import { useAuth } from "@/lib/auth-context"
 import { TrainingCatalogManager } from "@/components/training/catalog-manager"
 import { OpenClassCatalog } from "@/components/training/open-class-catalog"
@@ -309,7 +309,7 @@ export default function TrainingRegistrationPage() {
                         <option value="">Cần tư vấn xếp lớp phù hợp</option>
                         {catalog.classes.map((cls) => (
                           <option key={cls.id} value={cls.id}>
-                            {cls.name} · {cls.branch.name}{cls.court ? ` · ${cls.court.name}` : ""}{cls.groupType ? ` · ${trainingCategoryLabel(cls.classType, cls.audience, cls.groupType)}` : ""} · {formatWeekdays(cls.weekdays)} ({cls.timeStart})
+                            {cls.name} · {cls.branch.name}{cls.court ? ` · ${cls.court.name}` : ""}{cls.groupType ? ` · ${trainingCategoryLabel(cls.classType, cls.audience, cls.groupType)}` : ""} · {formatClassHours(cls)}
                           </option>
                         ))}
                       </select>
@@ -487,9 +487,9 @@ export default function TrainingRegistrationPage() {
 
         <div className="mx-auto max-w-[1440px] space-y-7 px-4 py-7 sm:space-y-10 sm:px-8 sm:py-12">
           {/* Quy tắc chung */}
-          <section className="rounded-3xl border border-primary/20 bg-white p-6 sm:p-8 space-y-4">
+          <section className="space-y-4 rounded-3xl border border-primary/20 bg-white p-4 sm:p-8">
             <h2 className="flex items-center gap-2.5 font-serif text-2xl font-bold text-foreground">
-              <ShieldCheck className="h-7 w-7 text-primary" />
+              <ShieldCheck className="size-7 shrink-0 text-primary" />
               Quy tắc học phí &amp; Xếp lịch tại Trung tâm
             </h2>
             <div className="space-y-3 text-base leading-relaxed text-zinc-700">

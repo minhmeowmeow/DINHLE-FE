@@ -13,7 +13,7 @@ export function TutorialTrigger() {
       <button
         type="button"
         onClick={restartTutorial}
-        className="fixed bottom-5 right-24 z-[70] flex h-12 w-12 items-center justify-center rounded-full border border-red-200 bg-white text-red-700 shadow-xl shadow-red-900/10 transition-all hover:-translate-y-0.5 hover:border-red-400 hover:bg-red-50"
+        className="tutorial-trigger fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[calc(4.25rem+env(safe-area-inset-right))] z-[70] flex size-12 items-center justify-center rounded-full border border-red-200 bg-white text-red-700 shadow-xl shadow-red-900/10 transition-colors hover:border-red-400 hover:bg-red-50 sm:right-24"
         aria-label="Xem hướng dẫn"
         title="Xem hướng dẫn"
       >

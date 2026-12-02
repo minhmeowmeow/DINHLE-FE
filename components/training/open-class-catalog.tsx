@@ -7,9 +7,10 @@ import privatePhoto from "@/assets/training/private-coaching.webp"
 import groupPhoto from "@/assets/training/group-class.webp"
 import {
   formatCurrencyVND,
-  formatWeekdays,
+  formatClassHours,
   PRIVATE_QUOTA_OPTIONS,
   TRAINING_CATEGORY_LABELS,
+  trainingCategory,
   trainingCategoryLabel,
 } from "@/lib/training-api"
 import type { PublicTrainingClass } from "@/lib/training-consultations"
@@ -23,6 +24,14 @@ const programs = [
     image: kidsPhoto,
     alt: "Các em tập tư thế chuẩn bị với huấn luyện viên cầu lông",
     tint: "border-rose-200 bg-rose-50/80 dark:border-rose-800 dark:bg-rose-950/30",
+  },
+  {
+    id: "gachien",
+    title: TRAINING_CATEGORY_LABELS.gachien,
+    description: "Xem lịch và chỗ còn trống của lớp Gà Chiến.",
+    image: kidsPhoto,
+    alt: "Học viên nhỏ tuổi tập cầu lông",
+    tint: "border-violet-200 bg-violet-50/80 dark:border-violet-800 dark:bg-violet-950/30",
   },
   {
     id: "adult",
@@ -53,8 +62,7 @@ const programs = [
 type ProgramId = (typeof programs)[number]["id"]
 
 function getProgram(cls: PublicTrainingClass): ProgramId {
-  if (cls.groupType) return "group"
-  return cls.classType === "private" ? "private" : cls.audience
+  return trainingCategory(cls.classType, cls.audience, cls.groupType, cls.isGaChien)
 }
 
 function OpenClassCard({ cls, selected, onSelect }: {
@@ -64,7 +72,7 @@ function OpenClassCard({ cls, selected, onSelect }: {
 }) {
   const hasSeats = cls.seatsLeft > 0
   const action = hasSeats ? "Chọn lớp này" : "Hỏi về lớp này"
-  const weekdays = formatWeekdays(cls.weekdays)
+  const hours = formatClassHours(cls)
 
   return (
     <article className={cn(
@@ -90,10 +98,7 @@ function OpenClassCard({ cls, selected, onSelect }: {
         <div className="flex items-start gap-2">
           <CalendarDays aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
           <p>
-            <span className="font-semibold">{weekdays || "Lịch theo thỏa thuận"}</span>
-            {cls.timeStart && cls.timeEnd && (
-              <span className="block text-muted-foreground">{cls.timeStart} – {cls.timeEnd}</span>
-            )}
+            <span className="font-semibold">{hours || "Lịch theo thỏa thuận"}</span>
           </p>
         </div>
         <p className="flex items-start gap-2 text-muted-foreground">

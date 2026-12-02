@@ -1,10 +1,16 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
+import dynamic from "next/dynamic"
 import {
+  ArrowRight,
+  CalendarDays,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   FileSpreadsheet,
+  Info,
   Lock,
   QrCode,
   RefreshCw,
@@ -14,10 +20,11 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { SepayTuitionModal } from "@/components/training/sepay-tuition-modal"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { TrainingPagination, useTrainingPagination } from "@/components/training/training-pagination"
 import {
   BillingPreviewResponse,
+  BillingRolloverStatus,
   formatCurrencyVND,
   formatTuitionPaidAt,
   formatWeekdays,
@@ -25,16 +32,88 @@ import {
   trainingApi,
   trainingCategory,
   TrainingCategory,
-  TuitionStatementItem,
 } from "@/lib/training-api"
 
 import { useBusinessDate, useLiveRefresh } from "@/hooks/use-live-refresh"
 import { getBusinessNowParts } from "@/lib/utils"
 
 type BillingRow = BillingPreviewResponse["items"][number]
+type BillingStatement = NonNullable<BillingRow["statement"]>
+type BillingMonthState = { data?: BillingPreviewResponse; loadedAt?: number; pending?: boolean; error?: string }
+
+const NOVEMBER_PERIOD = "2026-11"
+const DECEMBER_PERIOD = "2026-12"
+const BILLING_MONTH_KEY = "training-billing-selected-month"
+const ROLLOVER_UNAVAILABLE = "Máy chủ chưa cập nhật chức năng chuyển tháng. Vui lòng thử lại sau khi máy chủ được cập nhật."
+
+const SepayTuitionModal = dynamic(() =>
+  import("@/components/training/sepay-tuition-modal").then((module) => module.SepayTuitionModal),
+)
+
+function BillingMonthPicker({ month, currentMonth, disabled, onSelect }: {
+  month: string
+  currentMonth: string
+  disabled: boolean
+  onSelect: (month: string) => void
+}) {
+  const [year, monthNumber] = month.split("-").map(Number)
+  const [open, setOpen] = useState(false)
+  const [pickerYear, setPickerYear] = useState(year)
+
+  const selectPeriod = (period: string) => {
+    setOpen(false)
+    onSelect(period)
+  }
+
+  return (
+    <Popover open={open} onOpenChange={(nextOpen) => {
+      if (nextOpen) setPickerYear(year)
+      setOpen(nextOpen)
+    }}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" aria-label={`Tháng học phí, tháng ${monthNumber} năm ${year}`}
+          className="rounded-xl bg-white font-semibold" disabled={disabled}>
+          <CalendarDays aria-hidden="true" />
+          Tháng {monthNumber} / {year}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" aria-label="Chọn tháng học phí" className="w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-white p-3">
+        <div className="mb-2 flex items-center justify-between">
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="Năm trước"
+            disabled={pickerYear <= 1} onClick={() => setPickerYear((value) => value - 1)}>
+            <ChevronLeft aria-hidden="true" />
+          </Button>
+          <span aria-live="polite" className="text-sm font-bold">Năm {pickerYear}</span>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="Năm sau"
+            disabled={pickerYear >= 9999} onClick={() => setPickerYear((value) => value + 1)}>
+            <ChevronRight aria-hidden="true" />
+          </Button>
+        </div>
+        <div className="grid grid-cols-3 gap-1">
+          {Array.from({ length: 12 }, (_, index) => {
+            const number = index + 1
+            const period = `${String(pickerYear).padStart(4, "0")}-${String(number).padStart(2, "0")}`
+            const selected = period === month
+            return (
+              <Button key={period} type="button" size="sm" variant={selected ? "default" : "ghost"}
+                aria-pressed={selected} onClick={() => selectPeriod(period)}>
+                Tháng {number}
+              </Button>
+            )
+          })}
+        </div>
+        <div className="mt-2 flex justify-end border-t border-border pt-2">
+          <Button type="button" variant="ghost" size="sm" onClick={() => selectPeriod(currentMonth)}>
+            Tháng này
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
 
 function TuitionPaymentDialog({ statement, transferContent, onClose, onSaved }: {
-  statement: TuitionStatementItem
+  statement: BillingStatement
   transferContent: string
   onClose: () => void
   onSaved: () => void
@@ -112,7 +191,7 @@ function TuitionPaymentDialog({ statement, transferContent, onClose, onSaved }: 
 }
 
 function TuitionReceiptDialog({ statement, onClose, onSaved }: {
-  statement: TuitionStatementItem
+  statement: BillingStatement
   onClose: () => void
   onSaved: () => void
 }) {
@@ -175,34 +254,86 @@ function TuitionReceiptDialog({ statement, onClose, onSaved }: {
   )
 }
 
-const billingMonthCache = new Map<string, BillingPreviewResponse>()
-
 export default function AdminTrainingBillingPage() {
-  const [chosenMonth, setMonth] = useState<string>("2026-11")
+  const [month, setMonth] = useState(NOVEMBER_PERIOD)
   const today = useBusinessDate()
-  const month = chosenMonth || today.slice(0, 7)
   const [year, monthNumber] = month.split("-")
   const monthLabel = `tháng ${Number(monthNumber)} ${year}`
-  const [data, setData] = useState<BillingPreviewResponse | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [billingMonths, setBillingMonths] = useState<Record<string, BillingMonthState>>({})
+  const { data, loadedAt, pending, error: loadError } = billingMonths[month] ?? {}
+  const loading = !data && !loadError
   const [generating, setGenerating] = useState(false)
   const [applyReserved, setApplyReserved] = useState(true)
-  const [sepayTarget, setSepayTarget] = useState<TuitionStatementItem | null>(null)
+  const [rolloverOpen, setRolloverOpen] = useState(false)
+  const [rolloverStatus, setRolloverStatus] = useState<BillingRolloverStatus | null>(null)
+  const [rolloverChecking, setRolloverChecking] = useState(false)
+  const [rolloverFinishing, setRolloverFinishing] = useState(false)
+  const [rolloverError, setRolloverError] = useState("")
+  const [rolloverNotice, setRolloverNotice] = useState("")
+  const [sepayTarget, setSepayTarget] = useState<BillingStatement | null>(null)
   const [paymentTarget, setPaymentTarget] = useState<BillingRow | null>(null)
-  const [receiptTarget, setReceiptTarget] = useState<TuitionStatementItem | null>(null)
+  const [receiptTarget, setReceiptTarget] = useState<BillingStatement | null>(null)
   const [actionError, setActionError] = useState("")
   const [copiedStudent, setCopiedStudent] = useState("")
   const [filterPaidStatus, setFilterPaidStatus] = useState<"all" | "paid" | "unpaid">("all")
   const [filterGroup, setFilterGroup] = useState<"all" | TrainingCategory>("all")
   const [searchQuery, setSearchQuery] = useState("")
-  const requestSeq = useRef(0)
+  const requests = useRef(new Map<string, AbortController>())
+  const rolloverRequest = useRef<AbortController | null>(null)
+  const mounted = useRef(false)
+
+  const refreshRolloverStatus = useCallback(async (restoreDecember = false) => {
+    rolloverRequest.current?.abort()
+    const controller = new AbortController()
+    rolloverRequest.current = controller
+    setRolloverChecking(true)
+    setRolloverStatus(null)
+    setRolloverError("")
+
+    const result = await trainingApi.getDecemberRolloverStatus(controller.signal)
+    if (controller.signal.aborted) return
+    rolloverRequest.current = null
+    setRolloverChecking(false)
+
+    if (result.success && result.data) {
+      setRolloverStatus(result.data)
+      if (restoreDecember && result.data.unpaidCount === 0) {
+        setMonth(DECEMBER_PERIOD)
+        return
+      }
+    } else {
+      setRolloverError(result.status === 404 ? ROLLOVER_UNAVAILABLE : result.message || "Không thể kiểm tra thanh toán tháng 11.")
+    }
+    if (restoreDecember) setRolloverOpen(true)
+  }, [])
+
+  useEffect(() => {
+    const savedMonth = localStorage.getItem(BILLING_MONTH_KEY)
+    if (savedMonth === DECEMBER_PERIOD) {
+      void refreshRolloverStatus(true)
+    } else if (savedMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(savedMonth)) {
+      setMonth(savedMonth)
+    }
+    return () => rolloverRequest.current?.abort()
+  }, [refreshRolloverStatus])
+
+  const showMonth = (nextMonth: string) => {
+    rolloverRequest.current?.abort()
+    rolloverRequest.current = null
+    setRolloverChecking(false)
+    setMonth(nextMonth)
+    setActionError("")
+    setRolloverNotice("")
+    localStorage.setItem(BILLING_MONTH_KEY, nextMonth)
+  }
 
   const filteredItems = useMemo(() => {
     if (!data) return []
     const q = searchQuery.trim().toLowerCase()
     return data.items.filter((row) => {
       if (filterPaidStatus === "paid" && row.statement?.status !== "paid") return false
-      if (filterPaidStatus === "unpaid" && (!row.statement || row.statement.status === "paid")) {
+      if (filterPaidStatus === "unpaid" && (!row.statement || row.statement.totalAmount <= 0 ||
+        row.statement.status === "paid" || row.statement.status === "cancelled")) {
         return false
       }
       if (filterGroup !== "all" &&
@@ -218,50 +349,126 @@ export default function AdminTrainingBillingPage() {
 
   const billingPager = useTrainingPagination(filteredItems, 15)
 
-  const load = async (background = false) => {
-    const requestId = ++requestSeq.current
-    const cached = billingMonthCache.get(month)
-    if (cached && !background) {
-      setData(cached)
-      setLoading(false)
-    } else if (!background) {
-      setLoading(true)
-    }
-    const res = await trainingApi.previewBilling(month)
-    if (requestId !== requestSeq.current) return
-    if (res) {
-      billingMonthCache.set(month, res)
-      setData(res)
-    } else if (!background && !cached) {
-      setData(res)
-    }
-    setLoading(false)
+  const load = useCallback(async (targetMonth: string, force = false) => {
+    if (!mounted.current) return
+    const previous = requests.current.get(targetMonth)
+    if (previous && !force) return
+    previous?.abort()
+    const controller = new AbortController()
+    requests.current.set(targetMonth, controller)
+    setBillingMonths((months) => ({
+      ...months,
+      [targetMonth]: { ...months[targetMonth], pending: true, error: undefined },
+    }))
 
-    // Prefetch ngầm tháng còn lại (T10 <-> T11) để bấm chuyển tháng hiển thị tức thì 0ms
-    const adjacentMonth = month === "2026-11" ? "2026-10" : month === "2026-10" ? "2026-11" : null
-    if (adjacentMonth && !billingMonthCache.has(adjacentMonth)) {
-      void trainingApi.previewBilling(adjacentMonth).then((adj) => {
-        if (adj) billingMonthCache.set(adjacentMonth, adj)
-      })
-    }
-  }
+    const result = await trainingApi.previewBilling(targetMonth, controller.signal)
+    if (controller.signal.aborted) return
+    requests.current.delete(targetMonth)
+    const loadedAt = Date.now()
+    setBillingMonths((months) => ({
+      ...months,
+      [targetMonth]: result.success && result.data
+        ? { data: result.data, loadedAt }
+        : { ...months[targetMonth], pending: false, error: result.message || "Không tải được bảng học phí." },
+    }))
+  }, [])
 
   useEffect(() => {
-    load()
+    mounted.current = true
+    const pendingRequests = requests.current
+    return () => {
+      mounted.current = false
+      pendingRequests.forEach((request) => request.abort())
+      pendingRequests.clear()
+    }
+  }, [])
+  const loadSelectedMonth = useEffectEvent(() => {
+    const selected = billingMonths[month]
+    if (selected?.error || Date.now() - (selected?.loadedAt ?? 0) >= 15000) void load(month)
+  })
+  useEffect(() => {
+    const timer = window.setTimeout(() => loadSelectedMonth(), 0)
+    return () => window.clearTimeout(timer)
   }, [month])
-  useLiveRefresh(() => load(true), 20000, !loading && !generating && !sepayTarget && !paymentTarget && !receiptTarget)
+  useEffect(() => {
+    const adjacentMonth = month === "2026-11" ? "2026-10" : month === "2026-10" ? "2026-11" : null
+    if (data && adjacentMonth && !billingMonths[adjacentMonth]) void load(adjacentMonth)
+  }, [billingMonths, data, load, month])
+  useLiveRefresh(() => {
+    if (Date.now() - (loadedAt ?? 0) >= 15000) return load(month)
+  }, month < today.slice(0, 7) ? 60000 : 20000,
+    !loading && !generating && !rolloverOpen && !sepayTarget && !paymentTarget && !receiptTarget)
 
-  const handleGenerateAll = async () => {
-    setGenerating(true)
-    await trainingApi.generateStatements(month, undefined, applyReserved)
-    setGenerating(false)
-    load()
+  const openNovemberSetup = () => {
+    showMonth(NOVEMBER_PERIOD)
+    setRolloverOpen(true)
+    void refreshRolloverStatus()
   }
 
-  const handleCancelStatement = async (st: TuitionStatementItem) => {
+  const generateBilling = async (targetMonth: string, deductReserved: boolean) => {
+    if (generating) return
+    setGenerating(true)
+    setActionError("")
+    try {
+      const result = await trainingApi.generateStatements(targetMonth, undefined, deductReserved)
+      if (!result.success) {
+        if (targetMonth === DECEMBER_PERIOD && result.status === 409) {
+          openNovemberSetup()
+          return
+        }
+        setActionError(result.message || "Không thể chốt bảng học phí.")
+      }
+      await load(targetMonth, true)
+    } finally {
+      setGenerating(false)
+    }
+  }
+
+  const selectMonth = (nextMonth: string) => {
+    if (!nextMonth || nextMonth === month || generating || rolloverFinishing) return
+    if (nextMonth === DECEMBER_PERIOD) openNovemberSetup()
+    else showMonth(nextMonth)
+  }
+
+  const viewOutstandingNovember = () => {
+    showMonth(NOVEMBER_PERIOD)
+    setRolloverOpen(false)
+    setFilterPaidStatus("unpaid")
+    setFilterGroup("all")
+    setSearchQuery("")
+    billingPager.setPage(1)
+    void load(NOVEMBER_PERIOD, true)
+  }
+
+  const finishNovemberRollover = async () => {
+    if (rolloverFinishing || rolloverChecking || rolloverStatus?.unpaidCount !== 0) return
+    setRolloverFinishing(true)
+    setRolloverError("")
+    try {
+      const result = await trainingApi.confirmDecemberRollover()
+      if (result.success && result.data?.month === DECEMBER_PERIOD) {
+        setRolloverOpen(false)
+        showMonth(DECEMBER_PERIOD)
+        setFilterPaidStatus("all")
+        setFilterGroup("all")
+        setSearchQuery("")
+        billingPager.setPage(1)
+        setRolloverNotice("Đã xác nhận học phí tháng 11 thanh toán đầy đủ và chuyển sang tháng 12.")
+        void load(DECEMBER_PERIOD, true)
+      } else if (result.status === 409) {
+        await refreshRolloverStatus()
+      } else {
+        setRolloverError(result.status === 404 ? ROLLOVER_UNAVAILABLE : result.message || "Không thể chốt và chuyển sang tháng 12.")
+      }
+    } finally {
+      setRolloverFinishing(false)
+    }
+  }
+
+  const handleCancelStatement = async (st: BillingStatement) => {
     const res = await trainingApi.cancelStatement(st.id)
     setActionError(res.success ? "" : res.message || "Không thể hủy bảng học phí.")
-    load()
+    void load(st.periodMonth, true)
   }
 
   return (
@@ -279,7 +486,7 @@ export default function AdminTrainingBillingPage() {
           <div className="inline-flex rounded-xl border border-border bg-white p-1">
             <button
               type="button"
-              onClick={() => setMonth("2026-10")}
+              onClick={() => selectMonth("2026-10")}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
                 month === "2026-10"
                   ? "bg-red-600 text-white"
@@ -290,9 +497,9 @@ export default function AdminTrainingBillingPage() {
             </button>
             <button
               type="button"
-              onClick={() => setMonth("2026-11")}
+              onClick={() => selectMonth(NOVEMBER_PERIOD)}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
-                month === "2026-11"
+                month === NOVEMBER_PERIOD
                   ? "bg-red-600 text-white"
                   : "text-zinc-600 hover:bg-muted"
               }`}
@@ -300,14 +507,19 @@ export default function AdminTrainingBillingPage() {
               Tháng 11 / 2026
             </button>
           </div>
-          <input
-            type="month"
-            value={month}
-            onChange={(e) => setMonth(e.target.value)}
-            className="rounded-xl border border-border px-3 py-2 text-sm bg-white font-semibold"
-          />
-          <Button variant="outline" onClick={() => load()}>
-            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+          <Button type="button" variant="outline" onClick={openNovemberSetup} disabled={generating}>
+            <FileSpreadsheet className="h-4 w-4" />
+            Cấu hình chốt tháng 11
+          </Button>
+          <Button type="button" variant="outline" onClick={() => selectMonth(DECEMBER_PERIOD)}
+            disabled={generating || month === DECEMBER_PERIOD}>
+            {month === DECEMBER_PERIOD ? "Đang xem tháng 12" : "Chuyển sang tháng 12"}
+            <ArrowRight className="h-4 w-4" />
+          </Button>
+          <BillingMonthPicker month={month} currentMonth={today.slice(0, 7)}
+            disabled={generating || rolloverFinishing} onSelect={selectMonth} />
+          <Button variant="outline" aria-label="Làm mới bảng học phí" onClick={() => void load(month)} disabled={pending}>
+            <RefreshCw className={`h-4 w-4 ${pending ? "animate-spin" : ""}`} />
           </Button>
           {month >= today.slice(0, 7) && (
             <>
@@ -321,7 +533,7 @@ export default function AdminTrainingBillingPage() {
                 Tự cấn trừ buổi bảo lưu
               </label>
               <Button
-                onClick={handleGenerateAll}
+                onClick={() => void generateBilling(month, applyReserved)}
                 disabled={generating}
                 className="bg-red-600 hover:bg-red-700 text-white"
               >
@@ -332,6 +544,79 @@ export default function AdminTrainingBillingPage() {
           )}
         </div>
       </div>
+
+      {rolloverNotice && (
+        <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+          {rolloverNotice}
+        </p>
+      )}
+
+      {month === DECEMBER_PERIOD && (
+        <aside aria-labelledby="december-billing-notes" className="flex gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
+          <Info className="mt-0.5 h-5 w-5 shrink-0 text-sky-700" aria-hidden />
+          <div className="min-w-0 space-y-1.5">
+            <h2 id="december-billing-notes" className="font-bold">Lưu ý khi sang tháng 12</h2>
+            <ul className="list-disc space-y-1 pl-4">
+              <li>Rà lịch học, danh sách học viên đang theo học và ngày bắt đầu các gói mới.</li>
+              <li>Đối chiếu số buổi, buổi lẻ và bảo lưu trước khi bấm <strong>Chốt bảng học phí 2026-12</strong>.</li>
+            <li>Tra cứu lịch sử thanh toán tại <strong>Tháng 11 / 2026</strong>.</li>
+            </ul>
+          </div>
+        </aside>
+      )}
+
+      <Dialog open={rolloverOpen} onOpenChange={(open) => { if (!rolloverFinishing) setRolloverOpen(open) }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cấu hình chốt tháng 11/2026</DialogTitle>
+            <DialogDescription>
+              Hoàn tất thanh toán các khoản phải thu tháng 11 để chốt và chuyển sang tháng 12.
+            </DialogDescription>
+          </DialogHeader>
+          {rolloverChecking && (
+            <p role="status" className="text-sm text-zinc-500">Đang kiểm tra thanh toán tháng 11…</p>
+          )}
+          {rolloverStatus && (rolloverStatus.unpaidCount > 0 ? (
+            <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+              <p role="status" className="font-bold">
+                Còn {rolloverStatus.unpaidCount} học viên chưa thanh toán, tổng còn phải thu {formatCurrencyVND(rolloverStatus.unpaidAmount)}.
+              </p>
+              <p>Vào danh sách để mở QR SePay hoặc ghi nhận khoản đã nhận bằng nút <strong>Đã thu</strong>.</p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={viewOutstandingNovember}>
+                  Xem khoản chưa thanh toán
+                </Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => void refreshRolloverStatus()} disabled={rolloverFinishing}>
+                  Kiểm tra lại
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">
+              Học phí tháng 11 đã thanh toán đầy đủ. Có thể chốt và chuyển tháng.
+            </p>
+          ))}
+          {rolloverError && (
+            <div className="flex flex-wrap items-center gap-2">
+              <p role="alert" className="text-sm text-red-700">{rolloverError}</p>
+              {!rolloverStatus && (
+                <Button type="button" size="sm" variant="outline" onClick={() => void refreshRolloverStatus()}>
+                  Kiểm tra lại
+                </Button>
+              )}
+            </div>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setRolloverOpen(false)} disabled={rolloverFinishing}>
+              Đóng
+            </Button>
+            <Button type="button" onClick={() => void finishNovemberRollover()}
+              disabled={generating || rolloverChecking || rolloverFinishing || rolloverStatus?.unpaidCount !== 0}>
+              {rolloverFinishing ? "Đang kiểm tra lần cuối…" : "Chốt tháng 11 và chuyển tháng 12"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* KPI Summary */}
       {data && (
@@ -419,6 +704,7 @@ export default function AdminTrainingBillingPage() {
       </div>
 
       {actionError && <p role="alert" className="text-sm text-red-700">{actionError}</p>}
+      {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
       <div className="rounded-2xl border border-border bg-white overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -443,6 +729,10 @@ export default function AdminTrainingBillingPage() {
                   <td colSpan={11} className="py-10 text-center text-zinc-400">
                     Đang tính học phí {monthLabel}…
                   </td>
+                </tr>
+              ) : !data ? (
+                <tr>
+                  <td colSpan={11} className="py-10 text-center text-zinc-500">Bảng học phí chưa được tải.</td>
                 </tr>
               ) : filteredItems.length === 0 ? (
                 <tr>
@@ -621,13 +911,13 @@ export default function AdminTrainingBillingPage() {
         <TuitionPaymentDialog statement={paymentTarget.statement}
           transferContent={paymentTarget.statement.transferContent ?? paymentTarget.transferContent}
           onClose={() => setPaymentTarget(null)}
-          onSaved={() => { setPaymentTarget(null); load() }}
+          onSaved={() => { void load(paymentTarget.statement?.periodMonth ?? month, true); setPaymentTarget(null) }}
         />
       )}
       {receiptTarget && (
         <TuitionReceiptDialog statement={receiptTarget}
           onClose={() => setReceiptTarget(null)}
-          onSaved={() => { setReceiptTarget(null); load() }}
+          onSaved={() => { void load(receiptTarget.periodMonth, true); setReceiptTarget(null) }}
         />
       )}
       {sepayTarget && sepayTarget.invoice && (
@@ -641,7 +931,7 @@ export default function AdminTrainingBillingPage() {
           onClose={() => setSepayTarget(null)}
           onPaid={() => {
             setSepayTarget(null)
-            load()
+            void load(sepayTarget.periodMonth, true)
           }}
         />
       )}

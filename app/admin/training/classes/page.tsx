@@ -27,6 +27,7 @@ import {
   formatClassHours,
   formatCurrencyVND,
   formatWeekdays,
+  groupClassHours,
   PackageAudience,
   StudentSummaryItem,
   TRAINING_CATEGORY_LABELS,
@@ -47,6 +48,7 @@ const KID_DAYS = [2, 4, 6, 0]
 const WEEKEND_DAYS = [6, 0]
 const KID_WEEKEND_HOURS = WEEKEND_DAYS.map((weekday) => ({ weekday, timeStart: "16:00", timeEnd: "18:00" }))
 const GA_CHIEN_HOURS = WEEKEND_DAYS.map((weekday) => ({ weekday, timeStart: "14:00", timeEnd: "16:00" }))
+type WeekdayHoursGroup = ReturnType<typeof groupClassHours>[number]
 
 export default function AdminTrainingClassesPage() {
   const [classes, setClasses] = useState<TrainingClassItem[]>([])
@@ -76,6 +78,7 @@ export default function AdminTrainingClassesPage() {
   const [timeStart, setTimeStart] = useState("17:00")
   const [timeEnd, setTimeEnd] = useState("19:00")
   const [dayHours, setDayHours] = useState<TrainingWeekdayHours[]>([])
+  const [hoursDraft, setHoursDraft] = useState<WeekdayHoursGroup | null>(null)
   const scheduleCustomized = useRef(false)
   const [capacity, setCapacity] = useState(14)
   const [saving, setSaving] = useState(false)
@@ -86,6 +89,7 @@ export default function AdminTrainingClassesPage() {
   const visibleWeek = weekStart >= currentWeekStart ? weekStart : currentWeekStart
   const weekdayHours = useMemo(() => dayHours.filter((slot) => weekdays.includes(slot.weekday)), [dayHours, weekdays])
   const validHours = weekdays.length > 0 && weekdayHours.every((slot) => slot.timeStart && slot.timeEnd && slot.timeStart < slot.timeEnd)
+  const hoursGroups = validHours ? groupClassHours({ weekdays, weekdayHours, timeStart, timeEnd }) : []
   const scheduleRequest = useMemo<TrainingScheduleRequest | null>(() => {
     if (!modalOpen || !branchId || !courtId || !validHours) return null
     return {
@@ -159,6 +163,7 @@ export default function AdminTrainingClassesPage() {
 
   const openCreate = () => {
     scheduleCustomized.current = false
+    setHoursDraft(null)
     setEditing(null)
     setName("")
     setClassType("monthly")
@@ -181,6 +186,7 @@ export default function AdminTrainingClassesPage() {
   }
 
   const openEdit = (cls: TrainingClassItem) => {
+    setHoursDraft(null)
     setEditing(cls)
     setName(cls.name)
     setClassType(cls.classType || "monthly")
@@ -207,6 +213,7 @@ export default function AdminTrainingClassesPage() {
     scheduleCustomized.current = true
     setError("")
     setWeekdays(next)
+    setHoursDraft((draft) => draft && { ...draft, weekdays: draft.weekdays.filter((day) => next.includes(day)) })
   }
 
   const updateDayHours = (weekday: number, field: "timeStart" | "timeEnd", value: string) => {
@@ -218,8 +225,22 @@ export default function AdminTrainingClassesPage() {
     })
   }
 
+  const applyHoursToDays = () => {
+    if (!hoursDraft?.weekdays.length || !hoursDraft.timeStart || hoursDraft.timeStart >= hoursDraft.timeEnd) return
+
+    const { weekdays: selectedDays, timeStart, timeEnd } = hoursDraft
+    scheduleCustomized.current = true
+    setError("")
+    setDayHours((previous) => [
+      ...previous.filter((slot) => !selectedDays.includes(slot.weekday)),
+      ...selectedDays.map((weekday) => ({ weekday, timeStart, timeEnd })),
+    ])
+    setHoursDraft(null)
+  }
+
   const applySchedulePreset = (program: typeof audienceChoice | "private") => {
     if (editing || scheduleCustomized.current) return
+    setHoursDraft(null)
     if (program === "gachien") setWeekdays(WEEKEND_DAYS)
     if (program === "kid") setWeekdays(KID_DAYS)
     setDayHours(program === "gachien" ? GA_CHIEN_HOURS : program === "kid" ? KID_WEEKEND_HOURS : [])
@@ -464,9 +485,17 @@ export default function AdminTrainingClassesPage() {
               <p className="text-sm text-zinc-600 mt-1">
                 👨‍🏫 HLV phụ trách: <strong>{cls.coach?.fullName || "—"}</strong>
               </p>
-              <p className="text-xs text-zinc-600 mt-1">
-                📅 Lịch mở lớp: <strong>{formatClassHours(cls)}</strong>
-              </p>
+              <div className="mt-2 space-y-1.5">
+                <p className="text-xs font-semibold text-zinc-600">Lịch mở lớp</p>
+                <ul aria-label="Các khung giờ của lớp" className="flex flex-wrap gap-1.5">
+                  {groupClassHours(cls).map((group) => (
+                    <li key={group.weekdays[0]} className="flex flex-wrap items-baseline gap-x-2 rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 text-sm text-zinc-800">
+                      <span>{formatWeekdays(group.weekdays)}</span>
+                      <strong className="whitespace-nowrap tabular-nums">{group.timeStart}–{group.timeEnd}</strong>
+                    </li>
+                  ))}
+                </ul>
+              </div>
               <p className="text-xs text-zinc-500 mt-1">
                 📍 {cls.branch?.code ? `${cls.branch.code} · ` : ""}{displayBranchName(cls.branch?.name ?? "")}
                 {cls.court ? ` (${cls.court.name})` : ""} · 💰 Đơn giá:{" "}
@@ -812,6 +841,71 @@ export default function AdminTrainingClassesPage() {
                     )
                   })}
                 </div>
+                {weekdays.length > 1 && (
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-sm font-bold text-zinc-700">Khung giờ theo nhóm ngày</h4>
+                      <Button type="button" size="sm" variant="outline"
+                        onClick={() => setHoursDraft({ weekdays: [], timeStart, timeEnd })}>
+                        Đặt giờ cho nhiều ngày
+                      </Button>
+                    </div>
+                    {hoursGroups.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {hoursGroups.map((group) => (
+                          <Button key={group.weekdays[0]} type="button" variant="outline" size="sm"
+                            aria-label={`Chỉnh giờ ${formatWeekdays(group.weekdays)} ${group.timeStart}–${group.timeEnd}`}
+                            onClick={() => setHoursDraft(group)} className="h-auto min-h-9 flex-wrap gap-x-2 whitespace-normal tabular-nums">
+                            {formatWeekdays(group.weekdays)}
+                            <strong className="whitespace-nowrap">{group.timeStart}–{group.timeEnd}</strong>
+                            <Edit3 aria-hidden className="size-3.5" />
+                          </Button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {hoursDraft && weekdays.length > 0 && (
+                  <fieldset className="min-w-0 space-y-3 rounded-xl border border-border bg-white p-3">
+                    <legend className="px-1 text-sm font-bold text-zinc-900">Đặt giờ chung</legend>
+                    <div className="flex flex-wrap gap-2">
+                      {ORDERED_DAYS.filter((day) => weekdays.includes(day)).map((day) => (
+                        <label key={day} className="flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-sm">
+                          <input type="checkbox" className="size-4 accent-red-700" checked={hoursDraft.weekdays.includes(day)}
+                            onChange={(e) => setHoursDraft({
+                              ...hoursDraft,
+                              weekdays: e.target.checked ? [...hoursDraft.weekdays, day] : hoursDraft.weekdays.filter((item) => item !== day),
+                            })} />
+                          {WEEKDAY_LABELS[day]}
+                        </label>
+                      ))}
+                    </div>
+                    <div className="grid gap-2 sm:max-w-sm sm:grid-cols-2">
+                      <label className="min-w-0 space-y-1 text-sm font-medium text-zinc-700">
+                        <span>Giờ bắt đầu chung</span>
+                        <input type="time" value={hoursDraft.timeStart}
+                          onChange={(e) => setHoursDraft({ ...hoursDraft, timeStart: e.target.value })}
+                          className="block min-h-10 w-full min-w-0 rounded-lg border border-border px-2 text-base tabular-nums" />
+                      </label>
+                      <label className="min-w-0 space-y-1 text-sm font-medium text-zinc-700">
+                        <span>Giờ kết thúc chung</span>
+                        <input type="time" value={hoursDraft.timeEnd}
+                          onChange={(e) => setHoursDraft({ ...hoursDraft, timeEnd: e.target.value })}
+                          className="block min-h-10 w-full min-w-0 rounded-lg border border-border px-2 text-base tabular-nums" />
+                      </label>
+                    </div>
+                    {hoursDraft.timeStart && hoursDraft.timeEnd && hoursDraft.timeStart >= hoursDraft.timeEnd && (
+                      <p className="text-sm text-red-700">Giờ kết thúc phải sau giờ bắt đầu.</p>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" size="sm" onClick={applyHoursToDays}
+                        disabled={!hoursDraft.weekdays.length || !hoursDraft.timeStart || hoursDraft.timeStart >= hoursDraft.timeEnd}>
+                        Áp dụng giờ
+                      </Button>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => setHoursDraft(null)}>Đóng</Button>
+                    </div>
+                  </fieldset>
+                )}
                 {weekdays.length > 0 && (
                   <fieldset className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     <legend className="mb-2 text-sm font-bold text-zinc-700">Giờ học từng thứ</legend>

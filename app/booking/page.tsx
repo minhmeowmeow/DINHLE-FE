@@ -107,41 +107,29 @@ function paymentSessionMatchesBooking(session: PendingPaymentSession, booking: P
 
 // ─── Stepper ──────────────────────────────────────────────────────────────────
 function Stepper({ step }: { step: number }) {
-  const steps = [
-    { label: "Xác nhận", desc: "Xem lại thông tin sân" },
-    { label: "Thông tin", desc: "Thông tin liên hệ" },
-    { label: "Thanh toán", desc: "Chọn phương thức" },
-  ]
+  const steps = ["Xác nhận", "Thông tin", "Thanh toán"]
   return (
-    <div className="flex items-center justify-center">
-
-
-      {steps.map((s, i) => (
-        <div key={i} className="flex items-center">
-          <div className="flex flex-col items-center gap-1.5">
-            <div className={cn(
-              "h-9 w-9 rounded-full flex items-center justify-center text-sm font-bold ring-4 transition-all duration-300",
-              i < step
-                ? "bg-primary text-white ring-primary/20"
-                : i === step
-                  ? "bg-primary text-white ring-primary/20"
-                  : "bg-gray-100 text-gray-400 ring-transparent",
-            )}>
-              {i < step ? <Check className="h-4 w-4" /> : i + 1}
-            </div>
-            <div className="text-center hidden sm:block">
-              <p className={cn("text-xs font-semibold leading-none", i === step ? "text-primary" : i < step ? "text-primary" : "text-gray-400")}>{s.label}</p>
-            </div>
-          </div>
+    <ol aria-label="Tiến độ đặt sân" className="mx-auto grid w-full max-w-sm grid-cols-3">
+      {steps.map((label, i) => (
+        <li key={label} aria-current={i === step ? "step" : undefined} className="relative flex min-w-0 flex-col items-center gap-2">
           {i < steps.length - 1 && (
-            <div className={cn(
-              "w-16 sm:w-24 h-0.5 mx-3 mb-5 sm:mb-5 rounded-full transition-all duration-300",
+            <span aria-hidden className={cn(
+              "absolute left-1/2 top-[1.0625rem] h-0.5 w-full transition-colors",
               i < step ? "bg-primary" : "bg-gray-200",
             )} />
           )}
-        </div>
+          <span aria-hidden className={cn(
+            "relative z-10 grid size-9 place-items-center rounded-full text-sm font-bold ring-4 ring-white",
+            i <= step ? "bg-primary text-white" : "bg-gray-100 text-gray-600",
+          )}>
+            {i < step ? <Check className="size-4" /> : i + 1}
+          </span>
+          <span className={cn("text-center text-xs font-semibold", i <= step ? "text-primary" : "text-gray-600")}>
+            {label}
+          </span>
+        </li>
       ))}
-    </div>
+    </ol>
   )
 }
 
@@ -1248,7 +1236,7 @@ export default function BookingPage() {
     <div className="min-h-screen flex flex-col bg-background">
         <Navbar />
 
-        <main className="flex-1 pb-24 lg:pb-10">
+        <main className="flex-1 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-10">
           {/* Header strip */}
           <div className="bg-white border-b border-gray-100">
             <div className="mx-auto max-w-5xl px-4 py-6">
@@ -1260,10 +1248,10 @@ export default function BookingPage() {
             </div>
           </div>
 
-          <div className="mx-auto max-w-5xl px-4 py-7 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
+          <div className="mx-auto grid max-w-5xl grid-cols-1 gap-5 px-4 py-5 sm:py-7 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6">
 
             {/* ── Main content ── */}
-            <div className="space-y-5">
+            <div className="min-w-0 space-y-5">
 
               {/* ── STEP 0: Confirm ── */}
               {step === 0 && (
@@ -1697,9 +1685,9 @@ export default function BookingPage() {
         </main>
 
         {/* ── Mobile price bar ── */}
-        <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-t border-gray-100 px-4 py-3 shadow-xl z-40">
-          <div className="flex items-center justify-between gap-4">
-            <div>
+        <div data-mobile-action-bar="" className="mobile-action-bar fixed inset-x-0 bottom-0 z-40 border-t border-gray-100 bg-white/95 shadow-xl backdrop-blur-sm lg:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
               <p className="text-xs text-gray-400">{booking.slotCount} slot · {booking.courtName}</p>
               <p className="font-serif font-extrabold text-lg text-primary">{formatVND(total)}</p>
             </div>
@@ -1710,7 +1698,7 @@ export default function BookingPage() {
                   else if (step === 1) proceedToPaymentStep()
                 }}
                 disabled={holdingSlot}
-                className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-hover px-5 py-2.5 text-sm font-bold text-white shadow-md"
+                className="flex min-h-11 shrink-0 items-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-hover px-4 py-2.5 text-sm font-bold text-white shadow-md"
               >
                 {holdingSlot ? <Loader2 className="h-4 w-4 animate-spin" /> : <>Tiếp <ChevronRight className="h-4 w-4" /></>}
               </button>
@@ -1718,7 +1706,7 @@ export default function BookingPage() {
               <button
                 onClick={handleSubmit}
                 disabled={!agreed || submitting}
-                className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-hover px-5 py-2.5 text-sm font-bold text-white shadow-md disabled:opacity-60"
+                className="flex min-h-11 shrink-0 items-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-hover px-4 py-2.5 text-sm font-bold text-white shadow-md disabled:opacity-60"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
                 Thanh toán

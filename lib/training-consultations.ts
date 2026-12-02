@@ -1,6 +1,6 @@
 import { apiFetch } from "@/lib/api"
 import { displayBranchName } from "@/lib/brand"
-import type { TrainingGroupType } from "./training-api"
+import type { TrainingGroupType, TrainingWeekdayHours } from "./training-api"
 
 export interface PublicTrainingPackage {
   isTrial: boolean
@@ -18,10 +18,12 @@ export interface PublicTrainingClass {
   classType: "monthly" | "private"
   groupType: TrainingGroupType | null
   audience: "kid" | "adult"
+  isGaChien: boolean
   pricePerSession: number
   extraSessionFee: number
   packageId: number | null
   weekdays: number[]
+  weekdayHours?: TrainingWeekdayHours[]
   timeStart: string
   timeEnd: string
   capacity: number

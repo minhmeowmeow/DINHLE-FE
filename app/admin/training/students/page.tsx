@@ -320,9 +320,9 @@ export default function AdminTrainingStudentsPage() {
       reservedCredits: Number(editReservedCredits) || 0,
       ...(detail.trainingMode === "private"
         ? {
-            packageTotalSessions: editPrivateQuota,
-            packageStartedAt: editStartDate !== getBusinessDate(new Date(detail.packageStartedAt)) ? editStartDate : undefined,
-          }
+          packageTotalSessions: editPrivateQuota,
+          packageStartedAt: editStartDate !== getBusinessDate(new Date(detail.packageStartedAt)) ? editStartDate : undefined,
+        }
         : { startDate: editStartDate || undefined }),
       status: editStatus,
       guardianName: editGuardianName,
@@ -358,15 +358,15 @@ export default function AdminTrainingStudentsPage() {
 
   const availableDetailClasses = detail
     ? classes.filter(
-        (c) =>
-          c.isActive &&
-          c.branchId === detail.branchId &&
-          c.groupType === detail.groupType &&
-          c.classType === detail.trainingMode &&
-          Boolean(c.isGaChien) === Boolean(detail.isGaChien) &&
-          (detail.groupType || detail.trainingMode === "private" || c.audience === detail.audience) &&
-          !detail.classes.some((enrolled) => enrolled.id === c.id),
-      )
+      (c) =>
+        c.isActive &&
+        c.branchId === detail.branchId &&
+        c.groupType === detail.groupType &&
+        c.classType === detail.trainingMode &&
+        Boolean(c.isGaChien) === Boolean(detail.isGaChien) &&
+        (detail.groupType || detail.trainingMode === "private" || c.audience === detail.audience) &&
+        !detail.classes.some((enrolled) => enrolled.id === c.id),
+    )
     : []
   const selectedEnrollClass = classes.find((c) => String(c.id) === enrollClassId) || null
 
@@ -425,33 +425,30 @@ export default function AdminTrainingStudentsPage() {
           <button
             type="button"
             onClick={() => setFilterPeriodMonth("2026-10")}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
-              filterPeriodMonth === "2026-10"
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${filterPeriodMonth === "2026-10"
                 ? "bg-red-600 text-white"
                 : "text-zinc-600 hover:bg-muted"
-            }`}
+              }`}
           >
             Tháng 10 / 2026
           </button>
           <button
             type="button"
             onClick={() => setFilterPeriodMonth("2026-11")}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
-              filterPeriodMonth === "2026-11"
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${filterPeriodMonth === "2026-11"
                 ? "bg-red-600 text-white"
                 : "text-zinc-600 hover:bg-muted"
-            }`}
+              }`}
           >
             Tháng 11 / 2026
           </button>
           <button
             type="button"
             onClick={() => setFilterPeriodMonth("")}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
-              filterPeriodMonth === ""
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${filterPeriodMonth === ""
                 ? "bg-red-600 text-white"
                 : "text-zinc-600 hover:bg-muted"
-            }`}
+              }`}
           >
             Tất cả T10 &amp; T11 ({students.length})
           </button>
@@ -605,13 +602,12 @@ export default function AdminTrainingStudentsPage() {
                     </td>
                     <td className="px-4 py-3">
                       <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                          s.trainingMode === "private"
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${s.trainingMode === "private"
                             ? "bg-amber-100 text-amber-900"
                             : s.isGaChien
                               ? "bg-violet-100 text-violet-900"
-                            : "bg-red-100 text-red-800"
-                        }`}
+                              : "bg-red-100 text-red-800"
+                          }`}
                       >
                         {s.programLabel}
                       </span>
@@ -852,11 +848,10 @@ export default function AdminTrainingStudentsPage() {
                         key={q}
                         type="button"
                         onClick={() => setPrivateQuota(q)}
-                        className={`rounded-xl border py-2 text-base sm:text-sm font-extrabold transition-colors ${
-                          privateQuota === q
+                        className={`rounded-xl border py-2 text-base sm:text-sm font-extrabold transition-colors ${privateQuota === q
                             ? "border-primary bg-primary text-white"
                             : "border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
-                        }`}
+                          }`}
                       >
                         {q} buổi
                       </button>
@@ -949,11 +944,10 @@ export default function AdminTrainingStudentsPage() {
                               prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d],
                             )
                           }
-                          className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
-                            active
+                          className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${active
                               ? "border-red-600 bg-red-600 text-white"
                               : "border-border bg-white text-zinc-600"
-                          }`}
+                            }`}
                         >
                           {WEEKDAY_LABELS[d]}
                         </button>
@@ -962,17 +956,17 @@ export default function AdminTrainingStudentsPage() {
                   </div>
                   {selectedCreateClass.weekdays.filter((d) => !registeredWeekdays.includes(d))
                     .length > 0 && (
-                    <p className="text-xs text-red-700">
-                      ➜ Ngày học bù tương ứng:{" "}
-                      <strong>
-                        {formatWeekdays(
-                          selectedCreateClass.weekdays.filter(
-                            (d) => !registeredWeekdays.includes(d),
-                          ),
-                        )}
-                      </strong>
-                    </p>
-                  )}
+                      <p className="text-xs text-red-700">
+                        ➜ Ngày học bù tương ứng:{" "}
+                        <strong>
+                          {formatWeekdays(
+                            selectedCreateClass.weekdays.filter(
+                              (d) => !registeredWeekdays.includes(d),
+                            ),
+                          )}
+                        </strong>
+                      </p>
+                    )}
                   {createPreviewCalc && (
                     <p className="text-xs font-semibold text-zinc-800">
                       📅 Tháng {currentMonth} ({createPreviewCalc.midMonth ? `từ ${startDate}` : "trọn tháng"}):{" "}
@@ -1219,11 +1213,10 @@ export default function AdminTrainingStudentsPage() {
                               prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d],
                             )
                           }
-                          className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
-                            active
+                          className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${active
                               ? "border-red-600 bg-red-600 text-white"
                               : "border-border bg-white text-zinc-600"
-                          }`}
+                            }`}
                         >
                           {WEEKDAY_LABELS[d]}
                         </button>

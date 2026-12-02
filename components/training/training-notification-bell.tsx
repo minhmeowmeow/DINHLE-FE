@@ -182,7 +182,7 @@ export function TrainingNotificationBell({ darkTrigger = false }: { darkTrigger?
         <PopoverTrigger asChild>
           <button
             className={cn(
-              "relative p-2 rounded-xl transition-all",
+              "relative grid size-11 shrink-0 place-items-center rounded-xl transition-colors",
               darkTrigger
                 ? "text-white/85 hover:text-white hover:bg-white/10"
                 : "text-zinc-600 hover:bg-muted",

@@ -430,11 +430,11 @@ export default function ProductDetailPage() {
           </nav>
 
           {/* ────── Product Section ────── */}
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-8">
             {/* Left: Image Gallery */}
             <div
-              className="transition-all duration-600"
-              style={{ opacity: pageVisible ? 1 : 0, transform: pageVisible ? "translateX(0)" : "translateX(-20px)", transitionDelay: "100ms" }}
+              className="min-w-0 transition-opacity duration-500"
+              style={{ opacity: pageVisible ? 1 : 0 }}
             >
               <ImageGallery
                 key={product.id}
@@ -450,17 +450,17 @@ export default function ProductDetailPage() {
 
             {/* Right: Product Info */}
             <div
-              className="flex flex-col transition-all duration-600"
-              style={{ opacity: pageVisible ? 1 : 0, transform: pageVisible ? "translateX(0)" : "translateX(20px)", transitionDelay: "200ms" }}
+              className="flex min-w-0 flex-col transition-opacity duration-500"
+              style={{ opacity: pageVisible ? 1 : 0 }}
             >
               {/* Brand */}
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="outline" className="text-xs">{product.brand}</Badge>
                 <Badge variant="outline" className="text-xs text-muted-foreground">{product.category}</Badge>
               </div>
 
               {/* Name */}
-              <h1 className="font-serif text-2xl font-extrabold text-foreground mt-3 lg:text-3xl">
+              <h1 className="mt-3 break-words font-serif text-2xl font-extrabold text-foreground lg:text-3xl">
                 {product.name}
               </h1>
 
@@ -527,21 +527,23 @@ export default function ProductDetailPage() {
               {/* Quantity */}
               <div className="mt-5">
                 <p className="text-sm font-semibold mb-2">Số lượng</p>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                   <button
                     onClick={() => setQty(q => Math.max(1, q - 1))}
-                    className="h-10 w-10 rounded-xl border-2 flex items-center justify-center hover:bg-muted hover:scale-110 active:scale-95 transition-all duration-150"
+                    aria-label="Giảm số lượng"
+                    className="flex size-11 items-center justify-center rounded-xl border-2 transition-colors hover:bg-muted"
                   >
                     <Minus className="h-4 w-4" />
                   </button>
                   <span className="font-bold text-xl w-10 text-center">{qty}</span>
                   <button
                     onClick={() => setQty(q => q + 1)}
-                    className="h-10 w-10 rounded-xl border-2 flex items-center justify-center hover:bg-muted hover:scale-110 active:scale-95 transition-all duration-150"
+                    aria-label="Tăng số lượng"
+                    className="flex size-11 items-center justify-center rounded-xl border-2 transition-colors hover:bg-muted"
                   >
                     <Plus className="h-4 w-4" />
                   </button>
-                  <span className="text-sm text-muted-foreground ml-2">
+                  <span className="basis-full text-sm text-muted-foreground sm:ml-2 sm:basis-auto">
                     Thành tiền: <strong className="text-primary">{formatVND(product.price * qty)}</strong>
                   </span>
                 </div>
@@ -617,22 +619,22 @@ export default function ProductDetailPage() {
           {/* ────── Tabs: Chi tiết / Thông số / Đánh giá ────── */}
           <div className="mt-12">
             <Tabs defaultValue="details">
-              <TabsList className="w-full justify-start border-b rounded-none bg-transparent h-auto p-0 gap-0">
+              <TabsList className="grid h-auto w-full grid-cols-3 gap-0 rounded-none border-b bg-transparent p-0 sm:flex sm:justify-start">
                 <TabsTrigger
                   value="details"
-                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:shadow-none px-6 py-3 font-semibold"
+                  className="min-h-11 whitespace-normal rounded-none border-b-2 border-transparent px-1.5 py-2 text-xs font-semibold data-[state=active]:border-primary data-[state=active]:shadow-none sm:px-6 sm:text-sm"
                 >
                   Mô tả sản phẩm
                 </TabsTrigger>
                 <TabsTrigger
                   value="specs"
-                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:shadow-none px-6 py-3 font-semibold"
+                  className="min-h-11 whitespace-normal rounded-none border-b-2 border-transparent px-1.5 py-2 text-xs font-semibold data-[state=active]:border-primary data-[state=active]:shadow-none sm:px-6 sm:text-sm"
                 >
                   Thông số kỹ thuật
                 </TabsTrigger>
                 <TabsTrigger
                   value="reviews"
-                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:shadow-none px-6 py-3 font-semibold"
+                  className="min-h-11 whitespace-normal rounded-none border-b-2 border-transparent px-1.5 py-2 text-xs font-semibold data-[state=active]:border-primary data-[state=active]:shadow-none sm:px-6 sm:text-sm"
                 >
                   Đánh giá ({product.reviews})
                 </TabsTrigger>

@@ -14,8 +14,8 @@ export function Footer() {
   return (
     <footer className="border-t-4 border-primary bg-white text-muted-foreground">
       {/* Main footer */}
-      <div className="mx-auto max-w-[1440px] px-6 sm:px-8 pt-14 pb-12">
-        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8 xl:gap-12">
+      <div className="mx-auto max-w-[1440px] px-4 pb-8 pt-10 sm:px-8 sm:pb-12 sm:pt-14">
+        <div className="grid grid-cols-1 gap-7 sm:grid-cols-2 sm:gap-10 lg:grid-cols-12 lg:gap-8 xl:gap-12">
           {/* Brand */}
           <div className="sm:col-span-2 lg:col-span-4 min-w-0">
             <Link prefetch={false} href="/" className="inline-flex items-center gap-3 mb-5 max-w-full">
@@ -111,11 +111,11 @@ export function Footer() {
 
       {/* Bottom bar */}
       <div className="border-t border-border">
-        <div className="mx-auto max-w-[1440px] px-6 sm:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="text-sm sm:text-base text-muted-foreground">
+        <div className="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-3 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 sm:flex-row sm:px-8">
+          <p className="text-center text-sm text-muted-foreground sm:text-left sm:text-base">
             © 2026 <span className="font-semibold text-foreground">Trung tâm Cầu lông Đĩnh Lê</span>. All rights reserved.
           </p>
-          <div className="flex items-center gap-6 text-sm sm:text-base text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-muted-foreground sm:text-base">
             <Link href="#" className="hover:text-primary transition-colors">Chính sách</Link>
             <Link href="#" className="hover:text-primary transition-colors">Điều khoản</Link>
             <Link href="#" className="hover:text-primary transition-colors">Hỗ trợ</Link>

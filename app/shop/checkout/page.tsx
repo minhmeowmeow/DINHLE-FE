@@ -168,23 +168,23 @@ export default function CheckoutPage() {
     <div className="min-h-screen flex flex-col bg-background">
       <Navbar />
       <main className="flex-1">
-        <div className="mx-auto max-w-5xl px-4 py-8">
+        <div className="mx-auto max-w-5xl px-3 py-5 sm:px-4 sm:py-8">
           {/* Header */}
-          <div className="flex items-center gap-4 mb-8">
-            <Link href="/shop">
-              <Button variant="ghost" size="icon" className="rounded-full">
-                <ArrowLeft className="h-5 w-5" />
-              </Button>
-            </Link>
+          <div className="mb-5 flex items-center gap-2 sm:mb-8 sm:gap-4">
+            <Button asChild variant="ghost" size="icon" className="size-11 shrink-0 rounded-full">
+              <Link href="/shop" aria-label="Về cửa hàng">
+                <ArrowLeft className="size-5" aria-hidden />
+              </Link>
+            </Button>
             <div>
               <h1 className="font-serif text-2xl font-extrabold text-foreground lg:text-3xl">Thanh toán</h1>
               <p className="text-muted-foreground mt-0.5">Hoàn tất đơn hàng của bạn</p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_380px]">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6">
             {/* Left: Form */}
-            <div className="flex flex-col gap-6">
+            <div className="flex min-w-0 flex-col gap-4 sm:gap-6">
               {/* Delivery Method */}
               <Card>
                 <CardHeader>
@@ -261,33 +261,41 @@ export default function CheckoutPage() {
                 <CardContent className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <Label className="text-sm">Họ tên <span className="text-red-500">*</span></Label>
+                      <Label htmlFor="checkout-name" className="text-sm">Họ tên <span className="text-red-500">*</span></Label>
                       <Input
+                        id="checkout-name"
+                        autoComplete="name"
                         value={fullName}
                         onChange={(e) => { setFullName(e.target.value); setErrors(p => ({ ...p, fullName: "" })) }}
                         placeholder="Nguyễn Văn A"
-                        className={cn("mt-1.5", errors.fullName && "border-red-500")}
+                        className={cn("mt-1.5 h-11 md:h-9", errors.fullName && "border-red-500")}
                       />
                       {errors.fullName && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertCircle className="h-3 w-3" />{errors.fullName}</p>}
                     </div>
                     <div>
-                      <Label className="text-sm">Số điện thoại <span className="text-red-500">*</span></Label>
+                      <Label htmlFor="checkout-phone" className="text-sm">Số điện thoại <span className="text-red-500">*</span></Label>
                       <Input
+                        id="checkout-phone"
+                        type="tel"
+                        autoComplete="tel"
                         value={phone}
                         onChange={(e) => { setPhone(e.target.value); setErrors(p => ({ ...p, phone: "" })) }}
                         placeholder="0901234567"
-                        className={cn("mt-1.5", errors.phone && "border-red-500")}
+                        className={cn("mt-1.5 h-11 md:h-9", errors.phone && "border-red-500")}
                       />
                       {errors.phone && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertCircle className="h-3 w-3" />{errors.phone}</p>}
                     </div>
                   </div>
                   <div>
-                    <Label className="text-sm">Email <span className="text-red-500">*</span></Label>
+                    <Label htmlFor="checkout-email" className="text-sm">Email <span className="text-red-500">*</span></Label>
                     <Input
+                      id="checkout-email"
+                      type="email"
+                      autoComplete="email"
                       value={email}
                       onChange={(e) => { setEmail(e.target.value); setErrors(p => ({ ...p, email: "" })) }}
                       placeholder="email@example.com"
-                      className={cn("mt-1.5", errors.email && "border-red-500")}
+                      className={cn("mt-1.5 h-11 md:h-9", errors.email && "border-red-500")}
                     />
                     {errors.email && <p className="text-xs text-red-500 mt-1 flex items-center gap-1"><AlertCircle className="h-3 w-3" />{errors.email}</p>}
                   </div>
@@ -318,8 +326,9 @@ export default function CheckoutPage() {
                     </div>
                   )}
                   <div>
-                    <Label className="text-sm">Ghi chú đơn hàng</Label>
+                    <Label htmlFor="checkout-note" className="text-sm">Ghi chú đơn hàng</Label>
                     <Textarea
+                      id="checkout-note"
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
                       placeholder="Ví dụ: Giao giờ hành chính, gọi trước khi giao..."
@@ -383,8 +392,8 @@ export default function CheckoutPage() {
             </div>
 
             {/* Right: Order Summary */}
-            <div className="flex flex-col gap-6">
-              <Card className="sticky top-24">
+            <div className="flex min-w-0 flex-col gap-6">
+              <Card className="lg:sticky lg:top-24">
                 <CardHeader>
                   <CardTitle className="font-serif text-lg flex items-center gap-2">
                     <ShoppingCart className="h-5 w-5 text-primary" /> Tóm tắt đơn hàng
@@ -432,7 +441,7 @@ export default function CheckoutPage() {
 
                   <Separator />
 
-                  <div className="flex justify-between items-center">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-serif font-bold text-lg">Tổng cộng</span>
                     <span className="font-serif font-bold text-xl text-primary">{formatVND(total)}</span>
                   </div>

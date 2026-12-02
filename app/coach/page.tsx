@@ -23,7 +23,7 @@ import {
 import { Button } from "@/components/ui/button"
 import {
   CoachTimetableResponse,
-  formatWeekdays,
+  formatClassHours,
   LeaveRequestItem,
   trainingApi,
   trainingCategoryLabel,
@@ -421,7 +421,7 @@ export default function CoachDashboardPage() {
                             : "bg-red-100 text-red-800"
                         }`}
                       >
-                        {trainingCategoryLabel(cls.classType, cls.audience, cls.groupType)}
+                        {trainingCategoryLabel(cls.classType, cls.audience, cls.groupType, cls.isGaChien)}
                       </span>
                       {isToday && (
                         <span className="rounded-full bg-red-100 text-red-700 px-2.5 py-0.5 text-xs font-bold">
@@ -436,12 +436,7 @@ export default function CoachDashboardPage() {
                     <div className="mt-4 space-y-2 text-sm text-zinc-600">
                       <div className="flex items-center gap-2">
                         <Clock className="h-4 w-4 text-zinc-400" />
-                        <span>
-                          {formatWeekdays(cls.weekdays)} ·{" "}
-                          <strong>
-                            {cls.timeStart} – {cls.timeEnd}
-                          </strong>
-                        </span>
+                        <strong>{formatClassHours(cls)}</strong>
                       </div>
                       <div className="flex items-center gap-2">
                         <MapPin className="h-4 w-4 text-zinc-400" />

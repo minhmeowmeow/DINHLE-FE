@@ -77,13 +77,13 @@ function FilterSidebar({
       )}
 
       <aside className={cn(
-        "w-72 shrink-0 space-y-6",
+        "w-72 max-w-[90vw] shrink-0 space-y-6",
         "max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-50 max-lg:bg-card max-lg:p-6 max-lg:shadow-xl max-lg:overflow-y-auto max-lg:transition-transform max-lg:duration-300",
-        open ? "max-lg:translate-x-0" : "max-lg:-translate-x-full"
+        open ? "max-lg:translate-x-0" : "max-lg:invisible max-lg:-translate-x-full"
       )}>
         <div className="flex items-center justify-between lg:hidden">
           <h3 className="font-serif font-bold text-lg">Bộ lọc</h3>
-          <button onClick={onClose}><X className="h-5 w-5" /></button>
+          <button type="button" aria-label="Đóng bộ lọc" className="inline-flex size-11 items-center justify-center" onClick={onClose}><X className="h-5 w-5" /></button>
         </div>
 
         {/* Loại sân */}
@@ -216,8 +216,8 @@ function CourtCard({ court }: { court: ApiCourt }) {
   }
 
   return (
-    <Link href={`/courts/${court.id}`} prefetch={false} className="block">
-      <Card className="group overflow-hidden hover:-translate-y-1.5 transition-all duration-300 hover:shadow-xl cursor-pointer">
+    <Link href={`/courts/${court.id}`} prefetch={false} className="block min-w-0">
+      <Card className="group gap-0 overflow-hidden py-0 hover:-translate-y-1.5 transition-all duration-300 hover:shadow-xl cursor-pointer">
         <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-brand-surface via-brand-surface to-primary">
           <CourtPhoto court={court} />
           {/* Hover overlay */}
@@ -246,9 +246,9 @@ function CourtCard({ court }: { court: ApiCourt }) {
           <div className="flex items-start justify-between">
             <div className="min-w-0 flex-1 pr-2">
               <h3 className="font-serif font-bold text-foreground truncate">{court.name}</h3>
-              <p className="text-sm text-muted-foreground flex items-center gap-1 mt-0.5">
-                <MapPin className="h-3 w-3 shrink-0" />
-                <span className="truncate">{court.address || court.branch}</span>
+              <p className="mt-1 flex items-start gap-1 text-sm text-muted-foreground">
+                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span className="min-w-0 break-words">{court.address || court.branch}</span>
               </p>
             </div>
             <div className="flex items-center gap-1 text-sm shrink-0">
@@ -263,7 +263,7 @@ function CourtCard({ court }: { court: ApiCourt }) {
             </span>
           </div>
           <div className="mt-3">
-            <span className="inline-flex items-center w-full justify-center rounded-lg bg-primary/5 border border-primary/20 text-primary text-xs font-semibold py-1.5 group-hover:bg-primary group-hover:text-primary-foreground transition-colors duration-200">
+            <span className="inline-flex min-h-11 items-center w-full justify-center rounded-lg bg-primary/5 border border-primary/20 text-primary text-sm font-semibold py-1.5 group-hover:bg-primary group-hover:text-primary-foreground transition-colors duration-200">
               Xem lịch &amp; đặt sân
             </span>
           </div>
@@ -328,7 +328,7 @@ export default function CourtList({ courts }: { courts: ApiCourt[] }) {
       <section aria-label="Danh sách sân" className="min-w-0 flex-1">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" className="gap-1.5 lg:hidden" onClick={() => setFilterOpen(true)}>
+            <Button variant="outline" size="sm" className="h-11 gap-1.5 lg:hidden" onClick={() => setFilterOpen(true)}>
               <Filter className="h-4 w-4" /> Bộ lọc
               {activeFilterCount > 0 && <span className="text-primary">({activeFilterCount})</span>}
             </Button>
@@ -343,7 +343,7 @@ export default function CourtList({ courts }: { courts: ApiCourt[] }) {
               aria-label="Dạng lưới"
               aria-pressed={viewMode === "grid"}
               onClick={() => setViewMode("grid")}
-              className={cn("p-2 transition-colors", viewMode === "grid" ? "bg-primary text-primary-foreground" : "hover:bg-muted")}
+              className={cn("grid size-11 place-items-center transition-colors", viewMode === "grid" ? "bg-primary text-primary-foreground" : "hover:bg-muted")}
             >
               <Grid3X3 className="h-4 w-4" />
             </button>
@@ -352,7 +352,7 @@ export default function CourtList({ courts }: { courts: ApiCourt[] }) {
               aria-label="Dạng danh sách"
               aria-pressed={viewMode === "list"}
               onClick={() => setViewMode("list")}
-              className={cn("p-2 transition-colors", viewMode === "list" ? "bg-primary text-primary-foreground" : "hover:bg-muted")}
+              className={cn("grid size-11 place-items-center transition-colors", viewMode === "list" ? "bg-primary text-primary-foreground" : "hover:bg-muted")}
             >
               <List className="h-4 w-4" />
             </button>
@@ -374,7 +374,7 @@ export default function CourtList({ courts }: { courts: ApiCourt[] }) {
         </div>
 
         {filteredCourts.length > 0 ? (
-          <div className={cn("grid gap-4", viewMode === "grid" && "sm:grid-cols-2")}>
+          <div className={cn("grid grid-cols-1 gap-4", viewMode === "grid" && "sm:grid-cols-2")}>
             {filteredCourts.map((court) => <CourtCard key={court.id} court={court} />)}
           </div>
         ) : (

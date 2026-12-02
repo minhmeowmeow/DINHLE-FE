@@ -135,6 +135,42 @@
     @apply bg-background text-foreground overflow-x-hidden w-full;
     scroll-behavior: smooth;
   }
+
+  body {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+
+  @supports (overflow: clip) {
+    html, body {
+      overflow-x: clip;
+    }
+  }
+}
+
+.mobile-action-bar {
+  padding: 0.75rem max(1rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+}
+
+@media (max-width: 1023px) {
+  body:has([data-mobile-action-bar]) :is(.ai-chatbox-trigger, .tutorial-trigger) {
+    visibility: hidden;
+  }
+}
+
+.ai-chatbox {
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  right: max(0.75rem, env(safe-area-inset-right));
+}
+
+.ai-chatbox-panel {
+  width: min(380px, calc(100vw - max(0.75rem, env(safe-area-inset-left)) - max(0.75rem, env(safe-area-inset-right))));
+  height: min(520px, calc(var(--chat-viewport-height, 100dvh) - max(0.75rem, env(safe-area-inset-top)) - max(0.75rem, env(safe-area-inset-bottom))));
+}
+
+@media (max-width: 639px), (hover: none) and (pointer: coarse) {
+  .ai-chatbox[data-open="true"] {
+    bottom: max(0.75rem, env(safe-area-inset-bottom), var(--chat-keyboard-offset, 0px));
+  }
 }
 
 @layer utilities {

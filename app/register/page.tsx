@@ -71,7 +71,7 @@ function DateSelectInput({ value, onChange }: { value: string; onChange: (v: str
   const daysInMonth  = draft.year && draft.month ? new Date(parseInt(draft.year), parseInt(draft.month), 0).getDate() : 31
   const days   = Array.from({ length: daysInMonth }, (_, i) => i + 1)
 
-  const cls = "h-11 min-w-0 w-full rounded-xl border-2 border-gray-200 bg-gray-50/50 px-3 text-sm text-gray-900 outline-none transition-all duration-200 cursor-pointer hover:border-gray-300 focus:border-primary focus:bg-primary/5"
+  const cls = "h-11 min-w-0 w-full rounded-xl border-2 border-gray-200 bg-gray-50/50 px-3 text-base text-gray-900 outline-none transition-all duration-200 cursor-pointer hover:border-gray-300 focus:border-primary focus:bg-primary/5 sm:text-sm"
 
   return (
     <div className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -133,7 +133,7 @@ function CustomInput({
         onBlur={onBlur}
         autoFocus={autoFocus}
         autoComplete={autoComplete}
-        className="min-w-0 flex-1 bg-transparent px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none font-medium"
+        className="min-w-0 flex-1 bg-transparent px-3.5 py-2.5 text-base font-medium text-gray-900 outline-none placeholder:text-gray-400 sm:text-sm"
       />
       {suffix}
     </div>
@@ -287,7 +287,7 @@ export default function RegisterPage() {
         <Orb className="w-72 h-72 bg-primary/10 -top-20 -right-20 lg:hidden" />
 
         <div
-          className="relative z-10 w-full max-w-[640px] py-8"
+          className="relative z-10 w-full max-w-[640px] py-3 sm:py-8"
           style={{
             opacity: mounted ? 1 : 0,
             transform: mounted ? "translateY(0)" : "translateY(20px)",
@@ -296,15 +296,15 @@ export default function RegisterPage() {
           }}
         >
           {/* Mobile logo */}
-          <div className="flex flex-col items-center mb-8 lg:hidden">
-            <BrandLogo className="h-20 w-20 mb-3" />
+          <div className="mb-5 flex flex-col items-center sm:mb-8 lg:hidden">
+            <BrandLogo className="mb-2 h-16 w-16 sm:h-20 sm:w-20" />
             <h1 className="font-serif text-2xl font-extrabold text-white">
               <BrandWordmark />
             </h1>
           </div>
 
           {/* Card */}
-          <div className="bg-white rounded-3xl shadow-2xl shadow-black/10 px-5 py-8 sm:px-8 sm:py-9 lg:px-10 border border-gray-100">
+          <div className="rounded-3xl border border-gray-100 bg-white px-4 py-6 shadow-2xl shadow-black/10 sm:px-8 sm:py-9 lg:px-10">
             <div className="mb-7">
               <h2 className="font-serif text-2xl font-extrabold text-foreground">Tạo tài khoản</h2>
               <p className="text-gray-500 text-sm mt-1.5">Điền thông tin để bắt đầu đặt sân 🏸</p>
@@ -467,7 +467,7 @@ export default function RegisterPage() {
                     onFocus={() => setFocused("confirmPassword")}
                     onBlur={() => setFocused(null)}
                     autoComplete="new-password"
-                    className="min-w-0 flex-1 bg-transparent px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none font-medium"
+                    className="min-w-0 flex-1 bg-transparent px-3.5 py-2.5 text-base font-medium text-gray-900 outline-none placeholder:text-gray-400 sm:text-sm"
                   />
                   {form.confirmPassword && (
                     <span className="pr-3.5">

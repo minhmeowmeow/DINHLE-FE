@@ -2,7 +2,7 @@
 import { BrandLogo, BrandWordmark } from "@/components/brand"
 
 import Link from "next/link"
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useId, useRef } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Menu, X, ShoppingCart, User, Phone, MapPin, LogOut, Shield, LogIn, ChevronDown } from "lucide-react"
@@ -43,6 +43,8 @@ const navLinks = [
 
 export function Navbar({ branchCount }: { branchCount?: number } = {}) {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const mobileMenuId = useId()
+  const mobileMenuTrigger = useRef<HTMLButtonElement>(null)
   const [scrolled, setScrolled] = useState(false)
   const [bookingMenuOpen, setBookingMenuOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -56,13 +58,25 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
     const handleScroll = () => {
       setScrolled(window.scrollY > 20)
       // Đóng dropdown khi scroll
-      if (bookingMenuOpen) {
+      if (bookingMenuOpen && !mobileOpen) {
         setBookingMenuOpen(false)
       }
     }
     window.addEventListener("scroll", handleScroll, { passive: true })
     return () => window.removeEventListener("scroll", handleScroll)
-  }, [bookingMenuOpen])
+  }, [bookingMenuOpen, mobileOpen])
+
+  useEffect(() => {
+    if (!mobileOpen) return
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      setMobileOpen(false)
+      setBookingMenuOpen(false)
+      mobileMenuTrigger.current?.focus()
+    }
+    window.addEventListener("keydown", handleEscape)
+    return () => window.removeEventListener("keydown", handleEscape)
+  }, [mobileOpen])
 
   // Click outside to close dropdown
   useEffect(() => {
@@ -72,14 +86,14 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
       }
     }
 
-    if (bookingMenuOpen) {
+    if (bookingMenuOpen && !mobileOpen) {
       document.addEventListener("mousedown", handleClickOutside)
     }
 
     return () => {
       document.removeEventListener("mousedown", handleClickOutside)
     }
-  }, [bookingMenuOpen])
+  }, [bookingMenuOpen, mobileOpen])
 
   // Check if current path is in booking submenu
   const isBookingMenuActive = pathname.startsWith('/courts') || pathname.startsWith('/booking/fixed-schedule')
@@ -108,7 +122,7 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
       {/* Main Navbar */}
       <header
         className={cn(
-          "sticky top-0 z-50 transition-all duration-300 relative overflow-visible",
+          "sticky top-0 z-40 overflow-visible pt-[env(safe-area-inset-top)] transition-colors duration-300",
           scrolled
             ? "bg-white/95 backdrop-blur-md shadow-sm shadow-red-950/5"
             : "bg-white border-b border-border"
@@ -116,12 +130,12 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
       >
         <div aria-hidden="true" className="brand-nav-particles absolute inset-0 pointer-events-none" />
 
-        <div className="relative z-10 px-4 sm:px-6 lg:px-8 h-20 sm:h-24">
+        <div className="relative z-10 h-16 px-3 sm:h-24 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-full gap-2 sm:gap-5">
             {/* Logo - Bên trái */}
-            <Link prefetch={false} href="/" className="flex items-center gap-2.5 sm:gap-3.5 group shrink-0">
-              <BrandLogo className="h-14 w-14 sm:h-[72px] sm:w-[72px]" priority />
-              <BrandWordmark className="h-12 sm:h-[62px] w-auto text-foreground" />
+            <Link prefetch={false} href="/" className="group flex min-w-0 items-center gap-2 sm:gap-3.5 sm:shrink-0">
+              <BrandLogo className="h-10 w-10 min-[375px]:h-12 min-[375px]:w-12 sm:h-[72px] sm:w-[72px]" priority />
+              <BrandWordmark className="h-9 min-w-0 w-auto min-[375px]:h-10 sm:h-[62px] text-foreground" />
             </Link>
 
             {/* Desktop Nav - Giữa */}
@@ -340,28 +354,33 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
           </div>
 
           {(!user || user.role === "guest") && (
-            <Link
-              prefetch={false}
-              href="/login"
-              className="2xl:hidden ml-auto"
-              onClick={() => {
-                if (user?.role === "guest") logout()
-              }}
-            >
-              <Button aria-label="Đăng nhập" className="h-12 min-w-12 rounded-xl bg-primary text-primary-foreground hover:bg-primary-hover px-3 text-base font-bold shadow-md shadow-red-950/10">
+            <Button asChild className="ml-auto h-11 min-w-11 shrink-0 rounded-xl bg-primary px-2.5 text-base font-bold text-primary-foreground shadow-md shadow-red-950/10 hover:bg-primary-hover sm:h-12 sm:px-3 2xl:hidden">
+              <Link
+                prefetch={false}
+                href="/login"
+                aria-label="Đăng nhập"
+                onClick={() => {
+                  if (user?.role === "guest") logout()
+                }}
+              >
                 <LogIn className="h-5 w-5" />
                 <span className="hidden sm:inline">Đăng nhập</span>
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           )}
 
           {/* Mobile Menu Toggle */}
           <button
+            ref={mobileMenuTrigger}
             type="button"
             aria-label={mobileOpen ? "Đóng menu" : "Mở menu"}
             aria-expanded={mobileOpen}
-            className="2xl:hidden flex shrink-0 items-center justify-center h-12 w-12 rounded-xl text-muted-foreground hover:bg-accent transition-all duration-200 active:scale-95"
-            onClick={() => setMobileOpen(!mobileOpen)}
+            aria-controls={mobileMenuId}
+            className="2xl:hidden flex shrink-0 items-center justify-center h-11 w-11 rounded-xl text-muted-foreground hover:bg-accent transition-all duration-200 active:scale-95 sm:h-12 sm:w-12"
+            onClick={() => {
+              setMobileOpen(!mobileOpen)
+              setBookingMenuOpen(false)
+            }}
           >
             {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
@@ -370,9 +389,11 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
 
         {/* Mobile Menu */}
         <div
+          id={mobileMenuId}
+          inert={!mobileOpen}
           className={cn(
-            "2xl:hidden overflow-hidden transition-all duration-300 ease-in-out bg-white",
-            mobileOpen ? "max-h-[calc(100dvh-6rem)] overflow-y-auto border-t border-border" : "max-h-0"
+            "absolute inset-x-0 top-full max-h-[calc(100dvh-4rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain border-t border-border bg-white pb-[env(safe-area-inset-bottom)] shadow-lg sm:max-h-[calc(100dvh-6rem-env(safe-area-inset-top))] 2xl:hidden",
+            !mobileOpen && "hidden",
           )}
         >
           <div className="px-4 pb-5 pt-3">
@@ -384,6 +405,8 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
                   return (
                     <div key={link.label} className="space-y-1">
                       <button
+                        type="button"
+                        aria-expanded={bookingMenuOpen}
                         onClick={() => setBookingMenuOpen(!bookingMenuOpen)}
                         className={cn(
                           "w-full flex items-center justify-between gap-3 px-4 py-3 text-base font-semibold rounded-xl transition-all duration-200",
@@ -400,10 +423,7 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
                           bookingMenuOpen && "rotate-180"
                         )} />
                       </button>
-                      <div className={cn(
-                        "overflow-hidden transition-all duration-300 ease-in-out",
-                        bookingMenuOpen ? "max-h-48 opacity-100" : "max-h-0 opacity-0"
-                      )}>
+                      <div hidden={!bookingMenuOpen}>
                         <div className="pl-4 space-y-1">
                           {link.submenu.map(item => {
                             const isActive = pathname === item.href
@@ -457,6 +477,16 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
                   )
                 }
               })}
+              {totalItems > 0 && (
+                <Link
+                  href="/shop/checkout"
+                  prefetch={false}
+                  onClick={() => setMobileOpen(false)}
+                  className="flex min-h-11 items-center gap-3 rounded-xl px-4 py-3 font-semibold text-muted-foreground hover:bg-accent hover:text-primary"
+                >
+                  <ShoppingCart className="size-4" /> Giỏ hàng ({totalItems})
+                </Link>
+              )}
             </nav>
             
             {/* Mobile Auth */}
@@ -492,9 +522,9 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
                     <div className="h-8 w-8 rounded-full bg-primary/20 text-primary flex items-center justify-center text-base font-bold">
                       {user.fullName.charAt(0).toUpperCase()}
                     </div>
-                    <div>
-                      <p className="text-base font-semibold text-foreground">{user.fullName}</p>
-                      <p className="text-sm text-muted-foreground">@{user.username}</p>
+                    <div className="min-w-0">
+                      <p className="break-words text-base font-semibold text-foreground">{user.fullName}</p>
+                      <p className="break-words text-sm text-muted-foreground">@{user.username}</p>
                     </div>
                   </div>
                   {user.role === "admin" && (

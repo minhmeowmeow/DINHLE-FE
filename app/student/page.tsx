@@ -24,9 +24,11 @@ import { TrainingNotificationBell } from "@/components/training/training-notific
 import { StudentSessionProgress } from "@/components/training/student-session-progress"
 import { useAuth } from "@/lib/auth-context"
 import { useBusinessDate, useLiveRefresh } from "@/hooks/use-live-refresh"
+import { getBusinessDate } from "@/lib/utils"
 import {
+  formatClassHours,
   formatCurrencyVND,
-  formatWeekdays,
+  formatTuitionPaidAt,
   LeaveRequestItem,
   trainingApi,
   TuitionStatementItem,
@@ -44,7 +46,7 @@ function StudentPortalContent() {
   const { logout } = useAuth()
   const router = useRouter()
   const [loading, setLoading] = useState(true)
-  const [portal, setPortal] = useState<any>(null)
+  const [portal, setPortal] = useState<Awaited<ReturnType<typeof trainingApi.getMyPortal>>["data"] | null>(null)
   const [payTarget, setPayTarget] = useState<TuitionStatementItem | null>(null)
   const [checkingOutMonth, setCheckingOutMonth] = useState<string | null>(null)
 
@@ -111,25 +113,26 @@ function StudentPortalContent() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-40 bg-brand-surface text-white border-b border-white/10 shadow-md">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 h-20 flex items-center justify-between gap-2">
-          <Link href="/student" className="flex items-center gap-3">
-            <BrandLogo className="h-14 w-14" />
-            <div>
-              <BrandWordmark className="h-11 w-auto text-white" />
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-brand-surface pt-[env(safe-area-inset-top)] text-white shadow-md">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2 px-3 sm:h-20 sm:px-6">
+          <Link href="/student" className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <BrandLogo className="size-10 sm:size-14" sizes="(max-width: 639px) 40px, 56px" />
+            <div className="min-w-0">
+              <BrandWordmark className="h-auto w-[6.5rem] max-w-full text-white sm:h-11 sm:w-auto" />
               <span className="ml-2 hidden md:inline-flex rounded-md bg-red-500/20 border border-red-400/30 px-2 py-0.5 text-xs font-bold text-red-100">
                 Sổ Học viên
               </span>
             </div>
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <TrainingNotificationBell darkTrigger />
             <Button
               size="sm"
               variant="ghost"
               onClick={() => load()}
-              className="text-white/80 hover:text-white hover:bg-white/10"
+              aria-label="Làm mới hồ sơ"
+              className="size-11 px-0 text-white/80 hover:bg-white/10 hover:text-white"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             </Button>
@@ -140,10 +143,11 @@ function StudentPortalContent() {
                 logout()
                 router.push("/login?portal=training")
               }}
-              className="text-red-300 hover:text-white hover:bg-red-500/20"
+              aria-label="Đăng xuất"
+              className="size-11 px-0 text-red-300 hover:bg-red-500/20 hover:text-white sm:w-auto sm:px-3"
             >
-              <LogOut className="h-4 w-4 mr-1.5" />
-              Đăng xuất
+              <LogOut className="size-4" aria-hidden />
+              <span className="hidden sm:inline">Đăng xuất</span>
             </Button>
           </div>
         </div>
@@ -171,7 +175,9 @@ function StudentPortalContent() {
                     : ""}
                 </p>
                 <p className="text-xs text-white/70">
-                  Ngày bắt đầu tham gia: {portal.profile.startDate}
+                  {portal.profile.trainingMode === "private"
+                    ? `Ngày bắt đầu gói: ${getBusinessDate(new Date(portal.profile.packageStartedAt))}`
+                    : `Ngày bắt đầu tham gia: ${portal.profile.startDate}`}
                 </p>
               </div>
 
@@ -207,7 +213,7 @@ function StudentPortalContent() {
                 </p>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {portal.classes.map((c: any) => (
+                  {portal.classes.map((c) => (
                     <div key={c.id} className="rounded-xl border border-border bg-muted p-4 space-y-1">
                       <p className="font-bold text-zinc-900">{c.name}</p>
                       {c.classType === "monthly" ? (
@@ -215,21 +221,19 @@ function StudentPortalContent() {
                           <p className="text-xs text-zinc-700">
                             📅 Lịch đi học cố định:{" "}
                             <strong className="text-red-700">
-                              {formatWeekdays(c.registeredWeekdays)}
-                            </strong>{" "}
-                            ({c.timeStart} – {c.timeEnd})
+                              {formatClassHours(c, c.registeredWeekdays)}
+                            </strong>
                           </p>
                           {c.makeupWeekdays?.length > 0 && (
                             <p className="text-xs text-zinc-600">
                               🔄 Lịch đi học bù khi nghỉ:{" "}
-                              <strong>{formatWeekdays(c.makeupWeekdays)}</strong>
+                              <strong>{formatClassHours(c, c.makeupWeekdays)}</strong>
                             </p>
                           )}
                         </>
                       ) : (
                         <p className="text-xs text-zinc-700">
-                          📅 Lịch lớp riêng: {formatWeekdays(c.weekdays)} · {c.timeStart} –{" "}
-                          {c.timeEnd}
+                          📅 Lịch lớp riêng: {formatClassHours(c)}
                         </p>
                       )}
                       <p className="text-xs text-zinc-500">👨‍🏫 HLV: {c.coachName}</p>
@@ -266,9 +270,9 @@ function StudentPortalContent() {
                       onChange={(e) => setLeaveClassId(Number(e.target.value))}
                       className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold"
                     >
-                      {portal.classes.map((c: any) => (
+                      {portal.classes.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.name} ({c.timeStart}–{c.timeEnd})
+                          {c.name} ({formatClassHours(c)})
                         </option>
                       ))}
                     </select>
@@ -510,6 +514,12 @@ function StudentPortalContent() {
                             : ""}{" "}
                           · Đi học thực tế: {st.attendedCount} buổi
                         </p>
+                        {st.status === "paid" && st.paidAt && (
+                          <p className="mt-1 text-xs text-zinc-600">Thanh toán lúc {formatTuitionPaidAt(st.paidAt)}</p>
+                        )}
+                        {st.transferContent && (
+                          <p className="mt-1 text-xs text-zinc-600">Nội dung chuyển khoản <strong>{st.transferContent}</strong></p>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-3">

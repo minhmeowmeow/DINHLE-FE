@@ -1681,7 +1681,8 @@ export default function FixedSchedulePage() {
           {step === 2 ? (
             <button
               onClick={() => setStep(1)}
-              className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-red-600 transition-colors"
+              aria-label="Quay lại"
+              className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 text-sm text-gray-600 hover:text-red-600 transition-colors"
             >
               <ArrowLeft className="h-4 w-4" />
               <span className="hidden sm:inline">Quay lại</span>
@@ -1689,7 +1690,7 @@ export default function FixedSchedulePage() {
           ) : (
             <button
               onClick={() => router.push("/courts")}
-              className="text-sm text-gray-500 hover:text-red-500 transition-colors"
+              className="min-h-11 min-w-11 text-sm text-gray-600 hover:text-red-500 transition-colors"
             >
               Hủy
             </button>
@@ -1698,7 +1699,7 @@ export default function FixedSchedulePage() {
       </div>
 
       {/* ── Page header ── */}
-      <div className="mx-auto max-w-[1600px] px-4 pt-8 pb-4 xl:px-6">
+      <div className="mx-auto max-w-[1600px] px-4 pb-4 pt-5 sm:pt-8 xl:px-6">
         <motion.div
           initial={{ opacity: 0, y: -12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -1707,7 +1708,7 @@ export default function FixedSchedulePage() {
           <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-red-100 text-red-700 rounded-full text-sm font-medium mb-3">
             <Sparkles className="h-3.5 w-3.5" /> Đặt sân cố định
           </div>
-          <h1 className="text-3xl font-bold text-gray-900 tracking-tight">
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">
             Lịch đặt sân cố định
           </h1>
           <p className="text-gray-500 mt-2 text-sm">
@@ -1723,9 +1724,9 @@ export default function FixedSchedulePage() {
           {step === 1 ? (
             <motion.div
               key="step1"
-              initial={{ opacity: 0, x: -24 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 24 }}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.25 }}
               className="mx-auto w-full space-y-4"
             >
@@ -1750,7 +1751,7 @@ export default function FixedSchedulePage() {
                     data-tutorial="fixed-court-select"
                     value={courtId}
                     onChange={(e) => setCourtId(e.target.value)}
-                    className="w-full h-11 px-3.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 transition-all"
+                    className="h-11 min-w-0 w-full rounded-xl border border-gray-200 bg-white px-3.5 text-base transition-all focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/30 sm:text-sm"
                   >
                     <option value="">-- Chọn sân cầu lông --</option>
                     {courts.map((c) => (
@@ -1828,7 +1829,7 @@ export default function FixedSchedulePage() {
                       {scheduleRuleGroups.length} thẻ lịch
                     </span>
                   </div>
-                  <div className={cn("grid grid-cols-7 gap-1.5", cycle === "daily" && "hidden")}>
+                  <div className={cn("grid grid-cols-4 gap-1.5 sm:grid-cols-7", cycle === "daily" && "hidden")}>
                     {DAY_LABELS.map((day) => {
                       const isSelected = selectedDays.includes(day.value);
                       return (
@@ -1837,6 +1838,8 @@ export default function FixedSchedulePage() {
                           type="button"
                           onClick={() => toggleSelectedDay(day.value)}
                           title={day.label}
+                          aria-label={day.label}
+                          aria-pressed={isSelected}
                           className={cn(
                             "h-11 rounded-xl border text-sm font-semibold transition-all",
                             isSelected
@@ -2685,9 +2688,9 @@ export default function FixedSchedulePage() {
             /* ════════ STEP 2 ════════ */
             <motion.div
               key="step2"
-              initial={{ opacity: 0, x: 24 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -24 }}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.25 }}
               className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start"
             >
@@ -3424,21 +3427,29 @@ function FixedWeekSlotGrid({
 }) {
   const durationHours = Math.max(1, Math.round((toMinutes(occ.timeEnd) - toMinutes(occ.timeStart)) / 60));
   const [weekStart, setWeekStart] = useState(() => startOfUtcWeek(toUtcDate(customDate || occ.date)));
+  const [mobileDate, setMobileDate] = useState("");
   const [slotsByDate, setSlotsByDate] = useState<Record<string, Record<string, CourtSlotStatus>>>({});
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
   const timeSlots = generateTimeSlots();
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addUtcDays(weekStart, index)), [weekStart]);
   const weekEnd = days[6];
+  const activeDate =
+    days.find((day) => formatUtcDate(day) === mobileDate) ??
+    days.find((day) => formatUtcDate(day) === customDate) ??
+    days.find((day) => formatUtcDate(day) >= minDate) ??
+    days[0];
 
   useEffect(() => {
     if (!customDate) return;
     const selectedDate = toUtcDate(customDate);
-    const currentEnd = addUtcDays(weekStart, 6);
-    if (selectedDate < weekStart || selectedDate > currentEnd) {
-      setWeekStart(startOfUtcWeek(selectedDate));
-    }
-  }, [customDate, weekStart]);
+    setMobileDate("");
+    setWeekStart((current) =>
+      selectedDate < current || selectedDate > addUtcDays(current, 6)
+        ? startOfUtcWeek(selectedDate)
+        : current,
+    );
+  }, [customDate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -3450,6 +3461,7 @@ function FixedWeekSlotGrid({
       let hadLoadError = false;
 
       for (const day of days) {
+        if (cancelled) return;
         const dateKey = formatUtcDate(day);
         try {
           const slots = await courtApi.getSlots(courtId, dateKey);
@@ -3494,8 +3506,55 @@ function FixedWeekSlotGrid({
     return true;
   };
 
+  const renderTimeButton = (day: Date, time: string, mobile = false) => {
+    const dateKey = formatUtcDate(day);
+    const status = slotsByDate[dateKey]?.[time];
+    const original = isOriginal(dateKey, time);
+    const selected = isSelected(dateKey, time);
+    const selectable = !loading && canSelect(dateKey, time);
+    const label =
+      status === "training" ? "Lịch học" :
+      selected ? "Đã chọn" :
+      original ? "Lịch gốc" :
+      selectable ? "Trống" :
+      status === "hold" ? "Giữ chỗ" :
+      status === "booked" ? "Đã đặt" :
+      status === "past" || dateKey < minDate ? "Đã qua" :
+      loading ? "Đang tải" :
+      status === "available" ? "Không đủ giờ" : "Chưa có dữ liệu";
+
+    return (
+      <button
+        key={`${dateKey}-${time}`}
+        type="button"
+        disabled={!selectable}
+        aria-label={`${dateShortLabel(day)}, ${formatSlotRange(time)}, ${label}`}
+        aria-pressed={selectable ? selected : undefined}
+        onClick={() => onSelect(dateKey, time, addHoursToTime(time, durationHours))}
+        className={cn(
+          "rounded-md border text-[10px] font-semibold transition-colors disabled:cursor-not-allowed",
+          mobile ? "flex min-h-12 min-w-0 flex-col items-center justify-center px-1 py-1.5" : "h-8",
+          status === "training" ? "border-teal-300 bg-teal-50 text-teal-900" :
+          selected ? "border-primary-hover bg-primary text-white shadow-sm" :
+          original ? "border-sky-400 bg-sky-100 text-sky-800" :
+          selectable ? "border-zinc-900/25 bg-court-available text-foreground hover:border-primary/60 hover:bg-red-50" :
+          status === "hold" ? "border-amber-400 bg-court-hold text-amber-900" :
+          status === "booked" ? "border-red-300 bg-court-booked text-red-800" :
+          "border-zinc-300 bg-zinc-100 text-zinc-600",
+        )}
+      >
+        {mobile ? (
+          <>
+            <span className="text-xs tabular-nums">{formatSlotRange(time)}</span>
+            <span>{label}</span>
+          </>
+        ) : status === "training" ? "Lịch học" : selected ? "Chọn" : original ? "Gốc" : status === "hold" ? "Giữ" : null}
+      </button>
+    );
+  };
+
   return (
-    <div className="rounded-2xl border border-red-100 bg-red-50/40 p-4">
+    <div className="rounded-2xl border border-red-100 bg-red-50/40 p-3 sm:p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Lịch trống theo tuần</p>
@@ -3505,7 +3564,7 @@ function FixedWeekSlotGrid({
           <button
             type="button"
             onClick={() => setWeekStart((current) => addUtcDays(current, -7))}
-            className="h-8 w-8 rounded-lg border border-gray-200 bg-white text-gray-500 hover:bg-gray-50"
+            className="size-11 rounded-lg border border-gray-200 bg-white text-gray-500 hover:bg-gray-50 sm:size-8"
             aria-label="Tuần trước"
           >
             <ChevronLeft className="mx-auto h-4 w-4" />
@@ -3513,7 +3572,7 @@ function FixedWeekSlotGrid({
           <button
             type="button"
             onClick={() => setWeekStart((current) => addUtcDays(current, 7))}
-            className="h-8 w-8 rounded-lg border border-gray-200 bg-white text-gray-500 hover:bg-gray-50"
+            className="size-11 rounded-lg border border-gray-200 bg-white text-gray-500 hover:bg-gray-50 sm:size-8"
             aria-label="Tuần sau"
           >
             <ChevronRight className="mx-auto h-4 w-4" />
@@ -3521,7 +3580,7 @@ function FixedWeekSlotGrid({
         </div>
       </div>
 
-      <div className="mb-3 flex flex-wrap gap-3 text-[11px] text-gray-600 font-medium">
+      <div className="mb-3 hidden flex-wrap gap-3 text-[11px] font-medium text-gray-600 lg:flex">
         <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-court-available ring-1 ring-zinc-900/35" /> Trống</span>
         <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-court-booked ring-1 ring-red-400" /> Đã đặt</span>
         <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-court-hold ring-1 ring-amber-400" /> Giữ chỗ</span>
@@ -3534,7 +3593,34 @@ function FixedWeekSlotGrid({
         <div className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-600">{loadError}</div>
       )}
 
-      <div className="overflow-x-auto">
+      <div className="space-y-2 lg:hidden">
+        <div role="group" aria-label="Chọn ngày đổi lịch" className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
+          {days.map((day) => {
+            const dateKey = formatUtcDate(day);
+            const active = day === activeDate;
+            return (
+              <button
+                key={dateKey}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setMobileDate(dateKey)}
+                className={cn(
+                  "flex min-h-11 flex-col items-center justify-center rounded-lg border px-1 py-1 text-[11px] font-semibold",
+                  active ? "border-primary bg-primary text-white" : "border-gray-200 bg-white text-gray-700",
+                )}
+              >
+                <span>{getDayMeta(day.getUTCDay()).short}</span>
+                <span className="tabular-nums">{dateShortLabel(day)}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          {timeSlots.map((time) => renderTimeButton(activeDate, time, true))}
+        </div>
+      </div>
+
+      <div className="hidden overflow-x-auto lg:block">
         <div className="min-w-[720px]">
           <div className="mb-1 grid grid-cols-[96px_repeat(7,1fr)] gap-1">
             <div />
@@ -3555,41 +3641,7 @@ function FixedWeekSlotGrid({
               <div className="flex items-center justify-end pr-2 font-mono text-[10px] text-gray-500">
                 {formatSlotRange(time)}
               </div>
-              {days.map((day) => {
-                const dateKey = formatUtcDate(day);
-                const status = slotsByDate[dateKey]?.[time];
-                const original = isOriginal(dateKey, time);
-                const selected = isSelected(dateKey, time);
-                const selectable = canSelect(dateKey, time);
-
-                return (
-                  <button
-                    key={`${dateKey}-${time}`}
-                    type="button"
-                    disabled={loading || !selectable}
-                    onClick={() => onSelect(dateKey, time, addHoursToTime(time, durationHours))}
-                    className={cn(
-                      "h-8 rounded-md border text-[10px] font-semibold transition-colors",
-                      status === "training"
-                        ? "bg-teal-50 border-teal-300 text-teal-900 cursor-not-allowed"
-                        : selected
-                        ? "bg-primary border-primary-hover text-white shadow-sm"
-                        : original
-                          ? "bg-sky-100 border-sky-400 text-sky-800"
-                          : status === "available" && selectable
-                            ? "bg-court-available border-zinc-900/25 text-foreground hover:bg-red-50 hover:border-primary/60"
-                            : status === "hold"
-                              ? "bg-court-hold border-amber-400 text-amber-900"
-                              : status === "past"
-                                ? "bg-zinc-200/80 border-zinc-300 text-zinc-500"
-                              : "bg-court-booked border-red-300 text-red-800",
-                      (loading || !selectable) && !selected && !original && "cursor-not-allowed",
-                    )}
-                  >
-                    {status === "training" ? "Lịch học" : selected ? "Chọn" : original ? "Gốc" : status === "hold" ? "Giữ" : ""}
-                  </button>
-                );
-              })}
+              {days.map((day) => renderTimeButton(day, time))}
             </div>
           ))}
         </div>
@@ -3725,9 +3777,9 @@ function AdjustSlotModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center modal-backdrop backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[92vh] overflow-y-auto">
+      <div role="dialog" aria-modal="true" aria-label="Đổi ngày giờ" className="max-h-[calc(100dvh-2rem)] w-full max-w-6xl overflow-y-auto overscroll-contain rounded-2xl bg-white shadow-2xl">
         {/* Header */}
-        <div className="px-6 pt-5 pb-4 border-b border-gray-100">
+        <div className="border-b border-gray-100 px-4 pb-4 pt-4 sm:px-6 sm:pt-5">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="font-bold text-gray-900">
@@ -3739,15 +3791,17 @@ function AdjustSlotModal({
               </p>
             </div>
             <button
+              type="button"
+              aria-label="Đóng đổi ngày giờ"
               onClick={onClose}
-              className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100 transition-colors"
+              className="flex size-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-gray-100"
             >
               <XCircle className="h-5 w-5 text-gray-400" />
             </button>
           </div>
         </div>
 
-        <div className="p-6 space-y-5">
+        <div className="space-y-5 p-3 sm:p-6">
           <div className="space-y-2">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5" /> Chọn ngày mới
@@ -3757,7 +3811,8 @@ function AdjustSlotModal({
               value={customDate}
               min={minDate}
               onChange={(event) => handleChangeDate(event.target.value)}
-              className="w-full h-10 rounded-xl border border-gray-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500"
+              aria-label="Chọn ngày mới"
+              className="h-11 w-full min-w-0 rounded-xl border border-gray-200 px-3 text-base focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/30 sm:h-10 sm:text-sm"
             />
             {customDate !== occ.date && (
               <p className="text-xs text-red-600">
@@ -4095,7 +4150,7 @@ function OccurrenceRow({
     <>
       <div
         className={cn(
-          "flex items-center gap-4 px-5 py-3.5 transition-colors",
+          "grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-3 py-3.5 transition-colors sm:flex sm:items-center sm:gap-4 sm:px-5",
           occ.action === "skip"
             ? "opacity-50 bg-gray-50/50"
             : "hover:bg-gray-50/60",
@@ -4155,7 +4210,7 @@ function OccurrenceRow({
         </div>
 
         {/* Action buttons */}
-        <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+        <div className="col-span-2 flex shrink-0 flex-wrap items-center gap-1.5 sm:justify-end">
           {!occ.hasConflict ? (
             // Buổi OK: Giữ / Đổi giờ / Bỏ
             <>
@@ -4269,9 +4324,11 @@ function ActionBtn({
   }[color];
   return (
     <button
+      type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={cn(
-        "h-7 px-2.5 rounded-lg text-xs font-semibold border transition-all",
+        "min-h-11 rounded-lg border px-3 text-xs font-semibold transition-colors sm:min-h-7 sm:px-2.5",
         active ? activeClass : inactiveClass,
       )}
     >

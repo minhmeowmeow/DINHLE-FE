@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { useLiveRefresh } from "@/hooks/use-live-refresh"
 import { branchApi, courtApi, type ApiBranch, type ApiCourt } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
-import { formatWeekdays, trainingApi, trainingCategoryLabel, type TrainingClassItem } from "@/lib/training-api"
+import { formatClassHours, trainingApi, trainingCategoryLabel, type TrainingClassItem } from "@/lib/training-api"
 
 export default function EmployeeTrainingPage() {
   const { user } = useAuth()
@@ -62,10 +62,10 @@ export default function EmployeeTrainingPage() {
           {visibleClasses.map((cls) => (
             <article key={cls.id} className="space-y-2 rounded-xl border bg-card p-4">
               <div className="text-sm font-semibold text-primary">
-                {trainingCategoryLabel(cls.classType, cls.audience, cls.groupType)}
+                {trainingCategoryLabel(cls.classType, cls.audience, cls.groupType, cls.isGaChien)}
               </div>
               <h2 className="text-lg font-bold">{cls.name}</h2>
-              <p className="text-sm">{cls.court?.name} · {formatWeekdays(cls.weekdays)} · {cls.timeStart}–{cls.timeEnd}</p>
+              <p className="text-sm">{cls.court?.name} · {formatClassHours(cls)}</p>
               <p className="text-sm text-muted-foreground">{cls.coach?.fullName} · {cls.enrolledCount}/{cls.capacity} học viên</p>
             </article>
           ))}
