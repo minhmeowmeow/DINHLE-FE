@@ -12,6 +12,7 @@ import {
   FileSpreadsheet,
   Info,
   Lock,
+  Plus,
   QrCode,
   RefreshCw,
   RotateCcw,
@@ -254,6 +255,115 @@ function TuitionReceiptDialog({ statement, onClose, onSaved }: {
   )
 }
 
+function AddExtraSessionsDialog({ row, month, onClose, onSaved }: {
+  row: BillingRow
+  month: string
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const [extraSessions, setExtraSessions] = useState(1)
+  const [note, setNote] = useState("")
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState("")
+
+  const unitPrice = row.lockedPricePerSession
+  const currentTotal = row.statement ? row.statement.totalAmount : row.estimatedTotal
+  const addedAmount = Math.max(0, extraSessions) * unitPrice
+  const nextTotal = currentTotal + addedAmount
+
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose() }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Thêm buổi phát sinh vào học phí</DialogTitle>
+          <DialogDescription>
+            {row.studentCode} · {row.fullName} · Kỳ {month}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-4"
+          onSubmit={async (event) => {
+            event.preventDefault()
+            if (saving || extraSessions < 1) return
+            setSaving(true)
+            setError("")
+            const res = await trainingApi.addBillingExtraSessions({
+              studentId: row.studentId,
+              month,
+              extraSessions,
+              note: note.trim() || undefined,
+            })
+            if (res.success) {
+              onSaved()
+            } else {
+              setError(res.message || "Không thể cộng thêm buổi phát sinh.")
+              setSaving(false)
+            }
+          }}
+        >
+          <div className="rounded-xl border border-border bg-zinc-50 p-3 text-sm space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-zinc-600">Đơn giá theo gói học viên:</span>
+              <strong className="text-red-700">{formatCurrencyVND(unitPrice)} / buổi</strong>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-zinc-600">Học phí hiện tại:</span>
+              <strong>{formatCurrencyVND(currentTotal)}</strong>
+            </div>
+            <div className="flex items-center justify-between border-t border-border pt-1.5">
+              <span className="text-zinc-600">Cộng thêm ({extraSessions} buổi):</span>
+              <strong className="text-amber-700">+{formatCurrencyVND(addedAmount)}</strong>
+            </div>
+            <div className="flex items-center justify-between text-base">
+              <span className="font-semibold text-zinc-900">Tổng học phí mới:</span>
+              <strong className="text-red-600">{formatCurrencyVND(nextTotal)}</strong>
+            </div>
+          </div>
+
+          {row.statement?.status === "paid" && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
+              Bảng học phí kỳ {month} đang ở trạng thái <strong>Đã đóng</strong>. Khi cộng thêm buổi phát sinh, hệ thống sẽ cập nhật tổng tiền mới và mở lại trạng thái <strong>Chưa đóng</strong> để theo dõi khoản phát sinh.
+            </p>
+          )}
+
+          <label className="block space-y-1 text-sm font-medium">
+            <span>Số buổi phát sinh thêm *</span>
+            <input
+              type="number"
+              min={1}
+              max={31}
+              required
+              value={extraSessions}
+              onChange={(e) => setExtraSessions(Math.max(1, Math.min(31, Number(e.target.value) || 1)))}
+              className="w-full rounded-lg border border-border bg-white p-2 font-semibold"
+            />
+          </label>
+
+          <label className="block space-y-1 text-sm font-medium">
+            <span>Ghi chú (tùy chọn)</span>
+            <input
+              type="text"
+              maxLength={300}
+              placeholder="VD: Học thêm buổi tối T6 ngày 28/11..."
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="w-full rounded-lg border border-border bg-white p-2"
+            />
+          </label>
+
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Hủy</Button>
+            <Button type="submit" disabled={saving} className="bg-red-600 hover:bg-red-700 text-white">
+              {saving ? "Đang cộng buổi…" : `Cộng +${extraSessions} buổi (${formatCurrencyVND(addedAmount)})`}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export default function AdminTrainingBillingPage() {
   const [month, setMonth] = useState(NOVEMBER_PERIOD)
   const today = useBusinessDate()
@@ -273,6 +383,7 @@ export default function AdminTrainingBillingPage() {
   const [sepayTarget, setSepayTarget] = useState<BillingStatement | null>(null)
   const [paymentTarget, setPaymentTarget] = useState<BillingRow | null>(null)
   const [receiptTarget, setReceiptTarget] = useState<BillingStatement | null>(null)
+  const [extraTarget, setExtraTarget] = useState<BillingRow | null>(null)
   const [actionError, setActionError] = useState("")
   const [copiedStudent, setCopiedStudent] = useState("")
   const [filterPaidStatus, setFilterPaidStatus] = useState<"all" | "paid" | "unpaid">("all")
@@ -397,7 +508,7 @@ export default function AdminTrainingBillingPage() {
   useLiveRefresh(() => {
     if (Date.now() - (loadedAt ?? 0) >= 15000) return load(month)
   }, month < today.slice(0, 7) ? 60000 : 20000,
-    !loading && !generating && !rolloverOpen && !sepayTarget && !paymentTarget && !receiptTarget)
+    !loading && !generating && !rolloverOpen && !sepayTarget && !paymentTarget && !receiptTarget && !extraTarget)
 
   const openNovemberSetup = () => {
     showMonth(NOVEMBER_PERIOD)
@@ -477,7 +588,7 @@ export default function AdminTrainingBillingPage() {
         <div>
           <h1 className="text-2xl font-bold text-zinc-900">Tính &amp; Chốt Học phí theo Lịch dương</h1>
           <p className="text-sm text-zinc-500 mt-1">
-            <strong>Lớp theo tháng:</strong> Đếm số ngày thực tế trong tháng của các thứ học viên đăng ký (VD 8 buổi = 1tr2; tháng 5 tuần 9 buổi tính 9 buổi; vào giữa tháng tính từ ngày đi học đầu tiên đến hết tháng) + buổi lẻ phát sinh <strong>150k/buổi</strong> chưa thu.{" "}
+            <strong>Lớp theo tháng:</strong> Đếm số ngày thực tế trong tháng của các thứ học viên đăng ký + buổi phát sinh tính theo <strong>đúng đơn giá gói của học viên</strong> (có thể cộng thêm trực tiếp kể cả tháng đã qua).{" "}
             <strong>Lớp riêng:</strong> Tính theo gói 5 · 10 · 15 · 20 buổi.
           </p>
         </div>
@@ -774,6 +885,11 @@ export default function AdminTrainingBillingPage() {
                             −{row.reservedDeductedCount} buổi bảo lưu
                           </p>
                         )}
+                        {(row.tuitionCreditApplied ?? 0) > 0 && (
+                          <p className="text-[11px] font-semibold text-emerald-700">
+                            −{formatCurrencyVND(row.tuitionCreditApplied ?? 0)} ghi có
+                          </p>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <span className="inline-flex items-center gap-1 font-semibold text-red-700">
@@ -858,36 +974,47 @@ export default function AdminTrainingBillingPage() {
                         ) : <span className="text-zinc-400">—</span>}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {st && st.status === "issued" && (
-                          <div className="inline-flex items-center gap-1.5">
-                            {st.invoice && (
+                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setExtraTarget(row)}
+                            title="Cộng thêm buổi phát sinh theo đơn giá gói của học viên"
+                          >
+                            <Plus className="h-3.5 w-3.5 mr-1" />
+                            Thêm buổi
+                          </Button>
+                          {st && st.status === "issued" && (
+                            <>
+                              {st.invoice && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setSepayTarget(st)}
+                                  title="Mở mã QR SePay"
+                                >
+                                  <QrCode className="h-3.5 w-3.5 mr-1 text-red-600" />
+                                  QR SePay
+                                </Button>
+                              )}
                               <Button
                                 size="sm"
-                                variant="outline"
-                                onClick={() => setSepayTarget(st)}
-                                title="Mở mã QR SePay"
+                                className="bg-red-600 hover:bg-red-700 text-white"
+                                onClick={() => setPaymentTarget(row)}
                               >
-                                <QrCode className="h-3.5 w-3.5 mr-1 text-red-600" />
-                                QR SePay
+                                <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                                Đã thu
                               </Button>
-                            )}
-                            <Button
-                              size="sm"
-                              className="bg-red-600 hover:bg-red-700 text-white"
-                              onClick={() => setPaymentTarget(row)}
-                            >
-                              <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                              Đã thu
-                            </Button>
-                            <button
-                              onClick={() => handleCancelStatement(st)}
-                              className="p-1.5 text-zinc-400 hover:text-red-600"
-                              title="Hủy bảng chốt"
-                            >
-                              <RotateCcw className="h-4 w-4" />
-                            </button>
-                          </div>
-                        )}
+                              <button
+                                onClick={() => handleCancelStatement(st)}
+                                className="p-1.5 text-zinc-400 hover:text-red-600"
+                                title="Hủy bảng chốt"
+                              >
+                                <RotateCcw className="h-4 w-4" />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   )
@@ -907,6 +1034,17 @@ export default function AdminTrainingBillingPage() {
         />
       </div>
 
+      {extraTarget && (
+        <AddExtraSessionsDialog
+          row={extraTarget}
+          month={month}
+          onClose={() => setExtraTarget(null)}
+          onSaved={() => {
+            setExtraTarget(null)
+            void load(month, true)
+          }}
+        />
+      )}
       {paymentTarget?.statement && (
         <TuitionPaymentDialog statement={paymentTarget.statement}
           transferContent={paymentTarget.statement.transferContent ?? paymentTarget.transferContent}

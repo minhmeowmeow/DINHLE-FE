@@ -22,6 +22,19 @@ export interface TrainingSchedulePreview {
   entries: TrainingScheduleEntry[]
   conflicts: TrainingScheduleEntry[]
   conflictCount: number
+  sessionOverrides?: TrainingSessionSchedule[]
+  leaveCounts?: Array<{ date: string; status: "pending" | "approved"; count: number }>
+}
+
+export type TrainingSessionSchedule = {
+  date: string
+  timeStart: string
+  timeEnd: string
+  courtId: number | null
+  courtName?: string
+  status?: "scheduled" | "cancelled" | "moved"
+  movedTo?: string
+  originalDate?: string
 }
 
 export interface TrainingScheduleRequest {
@@ -33,6 +46,7 @@ export interface TrainingScheduleRequest {
   classId?: number
   trialLessonId?: number
   date?: string
+  originalDate?: string
   weekdays: number[]
   weekdayHours?: TrainingWeekdayHours[]
   timeStart: string
@@ -107,7 +121,8 @@ export interface CoachTimetableSlot {
   approvedLeaveCount: number
   pendingLeaveCount: number
   effectiveHeadcount: number
-  sessionStatus: "not_opened" | "in_progress" | "finalized"
+  sessionStatus: "not_opened" | "in_progress" | "finalized" | "cancelled" | "moved"
+  movedTo?: string | null
   attendedCount: number
   canOpenNow: boolean
   lockReason: string | null
@@ -545,6 +560,8 @@ export interface TuitionStatementItem {
   extraSessionsCount: number
   extraSessionsAmount: number
   reservedDeductedCount: number
+  tuitionCreditApplied?: number
+  cancelledSessionsAfterPayment?: number
   baseTuitionAmount: number
   unitPriceSnapshot: number
   totalAmount: number
@@ -599,6 +616,7 @@ export interface BillingPreviewResponse {
     midMonthApplied: boolean
     effectiveStartDate: string | null
     reservedDeductedCount: number
+    tuitionCreditApplied?: number
     attendedCount: number
     makeupCount: number
     absentCount: number
@@ -1079,6 +1097,21 @@ export const trainingApi = {
     apiFetch(`/training/classes/${classId}/students/${studentId}`, { method: "DELETE" }),
 
   // Sessions & Attendance
+  updateClassSessionSchedule: (
+    classId: number,
+    data: Pick<TrainingSessionSchedule, "date" | "timeStart" | "timeEnd"> & { courtId: number; newDate?: string },
+  ) =>
+    apiFetch<TrainingSessionSchedule>(`/training/classes/${classId}/sessions/schedule`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+
+  cancelClassSession: (classId: number, date: string) =>
+    apiFetch<{ date: string; status: "cancelled" }>(`/training/classes/${classId}/sessions/cancel`, {
+      method: "POST",
+      body: JSON.stringify({ date }),
+    }),
+
   getClassSessions: async (
     classId: number,
     from?: string,
@@ -1231,6 +1264,23 @@ export const trainingApi = {
       },
     ),
 
+  addBillingExtraSessions: async (data: {
+    studentId: string
+    month: string
+    extraSessions: number
+    note?: string
+  }) =>
+    apiFetch<{
+      message: string
+      addedSessions: number
+      unitPrice: number
+      addedAmount: number
+      statement: TuitionStatementItem
+    }>("/training/billing/add-extra-sessions", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
   markStatementPaid: async (id: string, data: {
     paymentMethod: "cash" | "bank_transfer"
     paidAt: string
@@ -1293,10 +1343,13 @@ export const trainingApi = {
         priceLockedAt: string
         startDate: string
         reservedCredits: number
+        tuitionCredit?: number
         packageTotalSessions: number | null
         packageStartedAt: string
       }
-      classes: StudentClassEnrollmentInfo[]
+      classes: Array<StudentClassEnrollmentInfo & {
+        sessionOverrides?: Array<Omit<TrainingSessionSchedule, "courtId">>
+      }>
       currentMonthSchedule: StudentSummaryItem["currentMonthSchedule"]
       summary: {
         trainingMode: TrainingMode
@@ -1321,6 +1374,7 @@ export const trainingApi = {
         midMonthApplied: boolean
         effectiveStartDate: string | null
         reservedDeductedCount: number
+        tuitionCreditApplied?: number
         extraUnpaidCount: number
         amount: number
       }>
