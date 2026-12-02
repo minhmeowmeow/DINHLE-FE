@@ -176,6 +176,70 @@ export default function EmployeeSales() {
   const [selectedOrderDetail, setSelectedOrderDetail] = useState<SalesOrder | null>(null)
   const [selectedOnlineOrder, setSelectedOnlineOrder] = useState<OnlineOrder | null>(null)
   const [selectedSlipDetail, setSelectedSlipDetail] = useState<ExportSlip | null>(null)
+  const [approvingOrderId, setApprovingOrderId] = useState<string | null>(null)
+  const [approvalNotice, setApprovalNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null)
+
+  const reloadSalesOrders = async () => {
+    try {
+      const soRes = await salesOrderApi.getAll()
+      if (soRes.success && soRes.data) {
+        setSalesOrders(soRes.data.map((o: any) => ({
+          id: formatSalesOrderReference(o.sales_code || o.orderCode || o.order_code || o.code || o.id, o.created_at),
+          rawId: String(o.id),
+          date: o.created_at ? new Date(o.created_at).toISOString().split("T")[0] : "",
+          time: o.created_at ? new Date(o.created_at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "",
+          customer: o.customer_name || "Khách lẻ", phone: o.customer_phone || "",
+          items: (o.items || []).map((i: any) => ({ productId: i.product_id, name: i.product_name || i.name || "", price: i.price || 0, qty: i.qty || i.quantity || 0 })),
+          total: o.total || o.amount || 0,
+          discount: o.discount || 0,
+          finalTotal: o.final_total || o.amount || o.total || 0,
+          paymentMethod: o.payment_method || "", note: o.note || "",
+          status: o.status || "pending",
+          createdBy: o.creator_name || o.created_by || "",
+        })))
+      }
+    } catch {}
+  }
+
+  const handleApproveAndPay = async (order: SalesOrder) => {
+    const targetId = order.rawId || order.id
+    setApprovingOrderId(targetId)
+    setApprovalNotice(null)
+    try {
+      const res = await salesOrderApi.confirmPayment(targetId, { note: `Duyệt thanh toán trực tiếp bởi ${user?.fullName || "Nhân viên"}` })
+      if (!res.success) {
+        setApprovalNotice({ type: "err", text: res.error || "Không thể duyệt thanh toán đơn hàng" })
+        return
+      }
+      // Tự động xuất kho / hoàn tất đơn bán nước ngay sau khi duyệt thanh toán
+      await salesOrderApi.complete(targetId).catch(() => {})
+      await reloadSalesOrders()
+      setApprovalNotice({ type: "ok", text: `Đã duyệt thanh toán & hoàn tất đơn ${order.id} (${formatVND(order.finalTotal)})!` })
+    } catch {
+      setApprovalNotice({ type: "err", text: "Lỗi kết nối khi duyệt thanh toán" })
+    } finally {
+      setApprovingOrderId(null)
+    }
+  }
+
+  const handleRejectOrder = async (order: SalesOrder) => {
+    const targetId = order.rawId || order.id
+    setApprovingOrderId(targetId)
+    setApprovalNotice(null)
+    try {
+      const res = await salesOrderApi.reject(targetId, "Từ chối từ form bán hàng")
+      if (!res.success) {
+        setApprovalNotice({ type: "err", text: res.error || "Không thể từ chối đơn hàng" })
+        return
+      }
+      await reloadSalesOrders()
+      setApprovalNotice({ type: "ok", text: `Đã từ chối đơn ${order.id}.` })
+    } catch {
+      setApprovalNotice({ type: "err", text: "Lỗi kết nối khi từ chối đơn hàng" })
+    } finally {
+      setApprovingOrderId(null)
+    }
+  }
 
   // Load data from API + localStorage fallback
   const [products, setProducts] = useState<{id: number; name: string; price: number; brand: string; inStock: boolean}[]>([])
@@ -1219,6 +1283,111 @@ export default function EmployeeSales() {
               </Card>
             </div>
           </div>
+
+          {/* Lịch sử form bán hàng & Duyệt thanh toán trực tiếp ngay tại đây */}
+          <Card className="mt-6">
+            <CardHeader className="pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="font-serif text-base flex items-center gap-2">
+                  <Receipt className="h-4 w-4 text-primary" />
+                  Lịch sử đơn bán gần đây &amp; Duyệt thanh toán trực tiếp
+                </CardTitle>
+                <div className="flex items-center gap-2 text-xs">
+                  {pendingOrdersCount > 0 && (
+                    <Badge className="bg-red-100 text-red-700">{pendingOrdersCount} đơn chờ duyệt thanh toán</Badge>
+                  )}
+                  <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => void reloadSalesOrders()}>
+                    Làm mới ({salesOrders.length})
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              {approvalNotice && (
+                <div className={cn(
+                  "mx-4 mb-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium",
+                  approvalNotice.type === "ok"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                    : "border-red-200 bg-red-50 text-red-700",
+                )}>
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>{approvalNotice.text}</span>
+                </div>
+              )}
+              {salesOrders.length === 0 ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  Chưa có đơn bán nào. Tạo đơn ở form trên để xem lịch sử và duyệt thanh toán ngay tại đây.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="text-xs">Mã đơn</TableHead>
+                        <TableHead className="text-xs">Thời gian</TableHead>
+                        <TableHead className="text-xs">Khách hàng</TableHead>
+                        <TableHead className="text-xs">Sản phẩm</TableHead>
+                        <TableHead className="text-xs text-right">Tổng tiền</TableHead>
+                        <TableHead className="text-xs">Trạng thái</TableHead>
+                        <TableHead className="text-xs text-right">Thao tác</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {salesOrders.slice(0, 10).map((order) => {
+                        const statusCfg = orderStatusConfig[order.status] || orderStatusConfig.pending
+                        const isBusy = approvingOrderId === (order.rawId || order.id)
+                        return (
+                          <TableRow key={order.id} className={cn(order.status === "pending" && "bg-red-50/40")}>
+                            <TableCell className="font-mono text-xs font-bold text-red-600">{order.id}</TableCell>
+                            <TableCell className="text-xs whitespace-nowrap">{order.date} {order.time}</TableCell>
+                            <TableCell className="text-xs font-medium">{order.customer}</TableCell>
+                            <TableCell className="text-xs text-muted-foreground max-w-[220px] truncate">
+                              {order.items.map((i) => `${i.name} x${i.qty}`).join(", ")}
+                            </TableCell>
+                            <TableCell className="text-right text-xs font-bold">{formatVND(order.finalTotal)}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className={cn("gap-1 text-xs", statusCfg.color)}>
+                                {statusCfg.icon} {statusCfg.label}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                {order.status === "pending" && (
+                                  <>
+                                    <Button
+                                      size="sm"
+                                      disabled={isBusy}
+                                      className="h-7 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                                      onClick={() => handleApproveAndPay(order)}
+                                    >
+                                      <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                                      {isBusy ? "Đang duyệt..." : "Duyệt thanh toán"}
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      disabled={isBusy}
+                                      className="h-7 border-red-200 text-red-600 hover:bg-red-50 text-xs"
+                                      onClick={() => handleRejectOrder(order)}
+                                    >
+                                      Từ chối
+                                    </Button>
+                                  </>
+                                )}
+                                <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setSelectedOrderDetail(order)}>
+                                  <Eye className="h-3 w-3 mr-1" /> Xem
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* Orders Tab */}
@@ -1305,10 +1474,34 @@ export default function EmployeeSales() {
                               </Badge>
                             </TableCell>
                             <TableCell className="text-xs text-muted-foreground">{order.createdBy}</TableCell>
-                            <TableCell>
-                              <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setSelectedOrderDetail(order)}>
-                                <Eye className="h-3 w-3 mr-1" /> Xem
-                              </Button>
+                            <TableCell className="text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                {order.status === "pending" && (
+                                  <>
+                                    <Button
+                                      size="sm"
+                                      disabled={approvingOrderId === (order.rawId || order.id)}
+                                      className="h-7 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                                      onClick={() => handleApproveAndPay(order)}
+                                    >
+                                      <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                                      {approvingOrderId === (order.rawId || order.id) ? "Đang duyệt..." : "Duyệt thanh toán"}
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      disabled={approvingOrderId === (order.rawId || order.id)}
+                                      className="h-7 border-red-200 text-red-600 hover:bg-red-50 text-xs"
+                                      onClick={() => handleRejectOrder(order)}
+                                    >
+                                      Từ chối
+                                    </Button>
+                                  </>
+                                )}
+                                <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setSelectedOrderDetail(order)}>
+                                  <Eye className="h-3 w-3 mr-1" /> Xem
+                                </Button>
+                              </div>
                             </TableCell>
                           </TableRow>
                         )
