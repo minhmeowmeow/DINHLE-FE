@@ -1,6 +1,7 @@
 "use client"
 
-import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react"
+import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react"
+import { usePathname } from "next/navigation"
 import { inventoryApi, transferApi, purchaseOrderApi, getToken } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import { formatTransferReference } from "@/lib/utils"
@@ -181,15 +182,24 @@ function saveSlips(s: AdminWarehouseSlip[]) { if(typeof window==="undefined")ret
 const whMap: Record<string, number> = {}
 async function ensureWhMap() { if(Object.keys(whMap).length>0)return; try{const r=await inventoryApi.getWarehouses();if(r.success&&r.data)for(const w of r.data)whMap[w.name]=w.id}catch{} }
 
+function needsInventoryOnPath(pathname: string): boolean {
+  if (!pathname) return false
+  if (pathname === "/admin" || pathname === "/employee") return true
+  return /\/(inventory|purchase-orders|orders|sales|approval|hub|reports|document-audit|products)(\/|$)/.test(pathname)
+}
+
 export function InventoryProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
+  const pathname = usePathname()
   const canAccess = user?.role === "admin" || user?.role === "employee"
+  const shouldLoad = canAccess && needsInventoryOnPath(pathname || "")
+  const loadedOnceRef = useRef(false)
   const [inventory, setInventory] = useState<InventoryItem[]>([])
   const [transactions, setTransactions] = useState<InventoryTransaction[]>([])
   const [transferRequests, setTransferRequests] = useState<TransferRequest[]>([])
   const [adminSlips, setAdminSlips] = useState<AdminWarehouseSlip[]>([])
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
 
   const fetchInv = useCallback(async()=>{if(!canAccess)return;try{const r=await inventoryApi.getAll();if(r.success&&r.data)setInventory(r.data.map(txItem))}catch{}}, [canAccess])
   const fetchTxn = useCallback(async()=>{if(!canAccess)return;try{const r=await inventoryApi.getTransactions();if(r.success&&r.data)setTransactions(r.data.map(txTxn))}catch{}}, [canAccess])
@@ -199,7 +209,21 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
 
   const refreshInventory = useCallback(async()=>{if(!canAccess){setLoading(false);return};await Promise.all([fetchInv(),fetchTxn(),fetchTfr(),fetchPOs(),fetchSlips()])}, [canAccess,fetchInv,fetchTxn,fetchTfr,fetchPOs,fetchSlips])
 
-  useEffect(()=>{const init=async()=>{setLoading(true);if(canAccess){await ensureWhMap();await refreshInventory()}else{setAdminSlips(loadSlips())}setLoading(false)};init()}, [canAccess,refreshInventory])
+  useEffect(()=>{
+    if(!shouldLoad){
+      if(!canAccess) setAdminSlips(loadSlips())
+      return
+    }
+    if(loadedOnceRef.current) return
+    loadedOnceRef.current = true
+    const init=async()=>{
+      setLoading(true)
+      await ensureWhMap()
+      await refreshInventory()
+      setLoading(false)
+    }
+    void init()
+  }, [shouldLoad,canAccess,refreshInventory])
 
   const importItems = useCallback(async({items,warehouse,note,date,operator}:{items:{sku:string;name:string;qty:number;cost:number}[];warehouse:string;note:string;date:string;operator:string})=>{
     await ensureWhMap(); const wid=whMap[warehouse]; if(!wid)throw new Error("Kho not found: "+warehouse)

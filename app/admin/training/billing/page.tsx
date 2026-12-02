@@ -175,6 +175,8 @@ function TuitionReceiptDialog({ statement, onClose, onSaved }: {
   )
 }
 
+const billingMonthCache = new Map<string, BillingPreviewResponse>()
+
 export default function AdminTrainingBillingPage() {
   const [chosenMonth, setMonth] = useState<string>("2026-11")
   const today = useBusinessDate()
@@ -218,11 +220,30 @@ export default function AdminTrainingBillingPage() {
 
   const load = async (background = false) => {
     const requestId = ++requestSeq.current
-    if (!background) setLoading(true)
+    const cached = billingMonthCache.get(month)
+    if (cached && !background) {
+      setData(cached)
+      setLoading(false)
+    } else if (!background) {
+      setLoading(true)
+    }
     const res = await trainingApi.previewBilling(month)
     if (requestId !== requestSeq.current) return
-    if (res || !background) setData(res)
+    if (res) {
+      billingMonthCache.set(month, res)
+      setData(res)
+    } else if (!background && !cached) {
+      setData(res)
+    }
     setLoading(false)
+
+    // Prefetch ngầm tháng còn lại (T10 <-> T11) để bấm chuyển tháng hiển thị tức thì 0ms
+    const adjacentMonth = month === "2026-11" ? "2026-10" : month === "2026-10" ? "2026-11" : null
+    if (adjacentMonth && !billingMonthCache.has(adjacentMonth)) {
+      void trainingApi.previewBilling(adjacentMonth).then((adj) => {
+        if (adj) billingMonthCache.set(adjacentMonth, adj)
+      })
+    }
   }
 
   useEffect(() => {

@@ -56,6 +56,25 @@ interface ProfileUpdateData {
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 const SESSION_KEY = "badmintonhub_session"
+const USER_CACHE_KEY = "badmintonhub_user_cache"
+
+function readCachedUser(): User | null {
+  if (typeof window === "undefined") return null
+  try {
+    const raw = sessionStorage.getItem(USER_CACHE_KEY)
+    return raw ? (JSON.parse(raw) as User) : null
+  } catch {
+    return null
+  }
+}
+
+function writeCachedUser(u: User | null) {
+  if (typeof window === "undefined") return
+  try {
+    if (u) sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(u))
+    else sessionStorage.removeItem(USER_CACHE_KEY)
+  } catch {}
+}
 
 function apiUserToUser(apiUser: any): User {
   // Handle cả camelCase (từ transformUser) lẫn snake_case (trực tiếp từ BE mapUser)
@@ -84,17 +103,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
-  // Restore session on mount — nếu có token thì gọi API /me
+  // Restore session on mount — hydrate ngay từ cache để bỏ màn hình chờ, đồng thời xác thực ngầm /auth/me
   useEffect(() => {
     const restore = async () => {
       const token = getToken()
       if (token) {
+        const cached = readCachedUser()
+        if (cached) {
+          setUser(cached)
+          setIsLoading(false)
+        }
         const res = await authApi.getProfile()
         if (res.success && res.user) {
-          setUser(apiUserToUser(res.user))
+          const fresh = apiUserToUser(res.user)
+          setUser(fresh)
+          writeCachedUser(fresh)
         } else {
           // Token hết hạn hoặc không hợp lệ
           setToken(null)
+          setUser(null)
+          writeCachedUser(null)
           localStorage.removeItem(SESSION_KEY)
         }
       }
@@ -108,6 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (res.success && res.user) {
       const u = apiUserToUser(res.user)
       setUser(u)
+      writeCachedUser(u)
       localStorage.setItem(SESSION_KEY, u.id)
       return { success: true }
     }
@@ -152,6 +181,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     setUser(null)
     setToken(null)
+    writeCachedUser(null)
     localStorage.removeItem(SESSION_KEY)
   }, [])
 
