@@ -134,6 +134,7 @@ export function PostDetail({ id }: { id: string }) {
                   fill
                   className="object-cover"
                   sizes="(max-width: 640px) 100vw, 600px"
+                  unoptimized={Boolean(src)}
                 />
               </div>
             ))}

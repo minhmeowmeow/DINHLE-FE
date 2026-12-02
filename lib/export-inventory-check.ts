@@ -15,14 +15,14 @@
 import * as XLSX from "xlsx"
 import type { InventoryItem } from "@/lib/inventory-context"
 
-interface ExportOptions {
+export interface ExportInventoryCheckOptions {
   items: InventoryItem[]
   warehouseFilter?: string
   categoryFilter?: string
   exportedBy?: string
 }
 
-export function exportInventoryCheckSheet(options: ExportOptions) {
+export function exportInventoryCheckSheet(options: ExportInventoryCheckOptions) {
   const { items, warehouseFilter, categoryFilter, exportedBy } = options
   const now = new Date()
   const dateStr = now.toLocaleDateString("vi-VN", {

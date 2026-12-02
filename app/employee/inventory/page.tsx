@@ -26,9 +26,9 @@ import {
   Search, Package, AlertTriangle, XOctagon, DollarSign, Plus,
   Trash2, Eye, CheckCircle2, ArrowDownToLine, ArrowUpFromLine,
   FileText, ClipboardCheck, Clock, Inbox, Repeat, MapPin, ArrowRight, Truck, Download, Upload,
-  UserCheck, Users, ChevronsUpDown, Check, FileSpreadsheet, Printer
+  UserCheck, Users, ChevronsUpDown, Check, Printer
 } from "lucide-react"
-import { exportInventoryCheckSheet } from "@/lib/export-inventory-check"
+import { InventoryCheckExportButton } from "@/components/inventory-check-export-button"
 import {
   Pagination, PaginationContent, PaginationItem, PaginationLink,
   PaginationPrevious, PaginationNext, PaginationEllipsis
@@ -684,21 +684,12 @@ export default function EmployeeInventory() {
               {myWarehouse}
             </Badge>
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            className="text-xs gap-1.5"
-            onClick={() => {
-              exportInventoryCheckSheet({
-                items: filtered,
-                warehouseFilter,
-                categoryFilter,
-                exportedBy: user?.fullName || "Nhân viên",
-              })
-            }}
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5" /> Xuất phiếu kiểm kê
-          </Button>
+          <InventoryCheckExportButton
+            items={filtered}
+            warehouseFilter={warehouseFilter}
+            categoryFilter={categoryFilter}
+            exportedBy={user?.fullName || "Nhân viên"}
+          />
         </div>
       </div>
 

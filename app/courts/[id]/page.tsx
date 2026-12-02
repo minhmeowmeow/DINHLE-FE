@@ -140,10 +140,14 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
   const [court, setCourt] = useState<ApiCourt | null>(null)
   const [loading, setLoading] = useState(true)
   useEffect(() => {
-    courtApi.getById(parseInt(id)).then(c => {
+    const controller = new AbortController()
+    setLoading(true)
+    courtApi.getById(parseInt(id), controller.signal).then(c => {
+      if (controller.signal.aborted) return
       setCourt(c)
       setLoading(false)
     })
+    return () => controller.abort()
   }, [id])
   useLiveRefresh(async () => {
     const nextCourt = await courtApi.getById(Number(id))
@@ -186,19 +190,23 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
 
   // Reviews from API
   const [reviewsList, setReviewsList] = useState<{ id: number; user_name: string; rating: number; content: string; created_at: string }[]>([])
+  const courtId = court?.id
   useEffect(() => {
-    if (court) {
-      courtApi.getReviews(court.id).then((data: any[]) => {
-        setReviewsList(data.map((r: any) => ({
-          id: r.id,
-          user_name: r.user?.fullName || r.user?.username || 'Ẩn danh',
-          created_at: r.createdAt || '',
-          rating: r.rating,
-          content: r.content,
-        })))
-      })
-    }
-  }, [court?.id])
+    if (!courtId) return
+    const controller = new AbortController()
+    setReviewsList([])
+    courtApi.getReviews(courtId, controller.signal).then((data) => {
+      if (controller.signal.aborted) return
+      setReviewsList(data.map((r) => ({
+        id: r.id,
+        user_name: r.user?.fullName || r.user?.username || 'Ẩn danh',
+        created_at: r.createdAt || '',
+        rating: r.rating,
+        content: r.content,
+      })))
+    })
+    return () => controller.abort()
+  }, [courtId])
 
   // Weather state for outdoor courts
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -227,18 +235,19 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
   // Build availability from API slots data
   const [availability, setAvailability] = useState<Record<string, Record<string, CourtSlotStatus>>>({})
   useEffect(() => {
-    if (!court || isClosed) return
-    let cancelled = false
+    if (!courtId || isClosed) return
+    const controller = new AbortController()
+    const { signal } = controller
     let refreshing = false
     let lastLoadedAt = 0
-
-    const wait = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms))
+    const dates = weekDays.map(day => calendarDateKey(day.date))
+    setAvailability({})
 
     const applyPendingHold = (map: Record<string, Record<string, CourtSlotStatus>>) => {
       try {
         const pendingBooking = JSON.parse(localStorage.getItem('pendingBooking') || 'null') as { courtId?: number; slots?: string[] } | null
         const pendingSession = JSON.parse(localStorage.getItem('pendingPaymentSession') || 'null') as { bookingId?: string } | null
-        if (!pendingSession?.bookingId || pendingBooking?.courtId !== court.id || !pendingBooking.slots?.length) return
+        if (!pendingSession?.bookingId || pendingBooking?.courtId !== courtId || !pendingBooking.slots?.length) return
 
         pendingBooking.slots.forEach(slot => {
           const lastDash = slot.lastIndexOf('-')
@@ -256,21 +265,18 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
     const fetchSlots = async () => {
       if (refreshing || document.hidden || Date.now() - lastLoadedAt < 15_000) return
       refreshing = true
-      const map: Record<string, Record<string, CourtSlotStatus>> = {}
       try {
-        for (const d of weekDays) {
-          if (cancelled) return
-          const slots = await courtApi.getSlots(court.id, calendarDateKey(d.date))
-          map[d.label] = Object.fromEntries(slots.map((slot) => [slot.time, slot.status]))
-          await wait(180)
-        }
+        const slotsByDate = await courtApi.getSlotsRange(courtId, dates, signal)
+        if (signal.aborted) return
+        const map = Object.fromEntries(weekDays.map((day, index) => [
+          day.label,
+          Object.fromEntries((slotsByDate[dates[index]] ?? []).map(slot => [slot.time, slot.status])),
+        ]))
         applyPendingHold(map)
-        if (!cancelled) {
-          lastLoadedAt = Date.now()
-          setAvailability(map)
-        }
+        lastLoadedAt = Date.now()
+        setAvailability(map)
       } catch {
-        if (!cancelled) setAvailability({})
+        if (!signal.aborted) setAvailability({})
       } finally {
         refreshing = false
       }
@@ -282,12 +288,12 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
     const refreshTimer = window.setInterval(fetchSlots, 60_000)
 
     return () => {
-      cancelled = true
+      controller.abort()
       window.removeEventListener('focus', fetchSlots)
       document.removeEventListener('visibilitychange', fetchSlots)
       window.clearInterval(refreshTimer)
     }
-  }, [court?.id, isClosed, weekDays])
+  }, [courtId, isClosed, weekDays])
 
   const toggleSlot = (dayLabel: string, time: string) => {
     if (isClosed) return // Block slot selection on closed courts
@@ -774,7 +780,7 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
           {/* Image Gallery */}
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-2 rounded-xl overflow-hidden">
             <div className="relative aspect-video overflow-hidden bg-brand-surface lg:col-span-3">
-              <CourtPhoto court={court} eager />
+              <CourtPhoto court={court} eager sizes="(min-width: 1440px) 1032px, (min-width: 1024px) 75vw, 100vw" />
             </div>
             {/* Side thumbnails */}
             <div className="hidden lg:grid grid-rows-4 gap-2">

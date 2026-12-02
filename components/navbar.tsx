@@ -2,7 +2,7 @@
 import { BrandLogo, BrandWordmark } from "@/components/brand"
 
 import Link from "next/link"
-import { useState, useEffect, useId, useRef } from "react"
+import { useState, useEffect, useId, useRef, type ReactNode } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Menu, X, ShoppingCart, User, Phone, MapPin, LogOut, Shield, LogIn, ChevronDown } from "lucide-react"
@@ -42,7 +42,7 @@ const navLinks = [
   { href: "/community", label: "Cộng đồng" },
 ]
 
-export function Navbar({ branchCount }: { branchCount?: number } = {}) {
+export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?: ReactNode } = {}) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const mobileMenuId = useId()
   const mobileMenuTrigger = useRef<HTMLButtonElement>(null)
@@ -53,7 +53,6 @@ export function Navbar({ branchCount }: { branchCount?: number } = {}) {
   const router = useRouter()
   const { user, logout } = useAuth()
   const { totalItems } = useCart()
-  const branchLabel = branchCount ? `${branchCount} cơ sở` : "Hệ thống cơ sở"
 
   useEffect(() => {
     const handleScroll = () => {

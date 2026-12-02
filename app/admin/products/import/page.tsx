@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Label } from "@/components/ui/label"
 import { formatVND } from "@/lib/utils"
 import { inventoryApi, productApi, purchaseOrderApi, type ApiProduct } from "@/lib/api"
-import { getCatalogProductImage } from "@/lib/catalog-product-images"
+import { getCatalogProductImage, isBundledProductImage } from "@/lib/catalog-product-images"
 import { AlertTriangle, CheckCircle2, ImagePlus, Package, Pencil, Plus, Search, Trash2, Upload } from "lucide-react"
 
 interface SupplierOption {
@@ -492,7 +492,7 @@ export default function AdminProductImportPage() {
                   <TableRow key={p.id}>
                     <TableCell>
                       {src ? (
-                        <Image src={src} alt={p.name} width={48} height={48} className="h-12 w-12 rounded-md border object-contain" />
+                        <Image src={src} alt={p.name} width={48} height={48} unoptimized={!isBundledProductImage(src)} className="h-12 w-12 rounded-md border object-contain" />
                       ) : (
                         <div className="h-12 w-12 rounded-md border bg-muted flex items-center justify-center text-muted-foreground">
                           <ImagePlus className="h-4 w-4" />

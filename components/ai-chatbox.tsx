@@ -1,7 +1,7 @@
 'use client'
 
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { Bot, Loader2, MessageCircle, Send, X } from 'lucide-react'
+import { Bot, Loader2, Send, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { aiApi, type AiChatMessage } from '@/lib/api'
@@ -31,8 +31,7 @@ function createId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
 
-export function AiChatbox() {
-  const [open, setOpen] = useState(false)
+export function AiChatboxPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const panelRef = useRef<HTMLDivElement>(null)
   const [messages, setMessages] = useState<ChatMessage[]>(starterMessages)
   const [input, setInput] = useState('')
@@ -115,9 +114,10 @@ export function AiChatbox() {
     void submit()
   }
 
+  if (!open) return null
+
   return (
     <div ref={panelRef} data-open={open} className="ai-chatbox pointer-events-none fixed z-50 flex flex-col items-end">
-      {open && (
         <div role="region" aria-label="Trợ lý Đĩnh Lê Badminton" className="ai-chatbox-panel pointer-events-auto flex flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-2xl shadow-zinc-900/18">
           <div className="flex items-center gap-3 border-b border-border bg-brand-surface px-4 py-3 text-white">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/12">
@@ -129,7 +129,7 @@ export function AiChatbox() {
             </div>
             <button
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={onClose}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-white/75 transition-colors hover:bg-white/10 hover:text-white"
               aria-label="Đóng trợ lý"
             >
@@ -209,16 +209,6 @@ export function AiChatbox() {
             </form>
           </div>
         </div>
-      )}
-
-      {!open && <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="ai-chatbox-trigger pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white shadow-xl shadow-red-600/30 transition-transform hover:scale-105 sm:h-14 sm:w-14"
-        aria-label="Mở trợ lý ĐĨNH LÊ BADMINTON"
-      >
-        <MessageCircle className="h-6 w-6" />
-      </button>}
     </div>
   )
 }

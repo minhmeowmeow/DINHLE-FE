@@ -3,7 +3,7 @@
 import Image from "next/image"
 import { useState } from "react"
 import type { ApiProduct } from "@/lib/api"
-import { getCatalogProductImage } from "@/lib/catalog-product-images"
+import { getCatalogProductImage, isBundledProductImage } from "@/lib/catalog-product-images"
 import { cn } from "@/lib/utils"
 
 export function CatalogProductImage({ product, className, sizes }: {
@@ -23,6 +23,7 @@ export function CatalogProductImage({ product, className, sizes }: {
         alt={product.name}
         fill
         sizes={sizes}
+        unoptimized={!isBundledProductImage(src)}
         className={cn(src.startsWith("/products/") && "bg-white", className)}
         onError={() => setFailedSrc(src)}
       />

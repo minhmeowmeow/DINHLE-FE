@@ -146,7 +146,7 @@ export interface Consultation {
 
 export const consultationApi = {
   catalog: async () => {
-    const result = await apiFetch<TrainingCatalog>("/training/public/catalog")
+    const result = await apiFetch<TrainingCatalog>("/training/public/catalog", { authenticated: false })
     if (result.data) {
       result.data = {
         ...result.data,

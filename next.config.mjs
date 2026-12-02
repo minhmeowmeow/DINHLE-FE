@@ -12,7 +12,13 @@ const nextConfig = {
     ignoreBuildErrors: true,
   },
   images: {
-    unoptimized: true,
+    localPatterns: [
+      { pathname: '/_next/static/media/**' },
+      { pathname: '/brand/**', search: '' },
+      { pathname: '/products/**', search: '' },
+      { pathname: '/training/**', search: '' },
+      { pathname: '/anhsancaulongicon.png', search: '' },
+    ],
   },
 }
 

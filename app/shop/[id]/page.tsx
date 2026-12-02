@@ -10,21 +10,33 @@ import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import Image from "next/image"
 import Link from "next/link"
+import dynamic from "next/dynamic"
 import { useParams, useRouter } from "next/navigation"
 import { useState, useEffect, useRef } from "react"
 import { toast } from "sonner"
 import { formatVND } from "@/lib/utils"
 import { productApi, type ApiProduct } from "@/lib/api"
-import { getCatalogProductImage } from "@/lib/catalog-product-images"
+import { getCatalogProductImage, isBundledProductImage } from "@/lib/catalog-product-images"
 import { cn } from "@/lib/utils"
 import { useCart } from "@/lib/cart-context"
-import { Racket3DViewer } from "@/components/racket-3d-viewer"
 import { ShuttlecockLoader } from "@/components/shuttlecock-loader"
 import {
   Star, Heart, ShoppingCart, Minus, Plus, Truck, Shield, RotateCcw,
   ArrowLeft, Share2, Package, ChevronRight, CheckCircle2, Info,
   Ruler, Weight, Zap, Target, Globe, Award, ChevronLeft
 } from "lucide-react"
+
+const Racket3DViewer = dynamic(
+  () => import("@/components/racket-3d-viewer").then((module) => module.Racket3DViewer),
+  {
+    ssr: false,
+    loading: () => (
+      <div role="status" className="flex h-full items-center justify-center bg-muted text-sm text-muted-foreground">
+        Đang tải mô phỏng 3D…
+      </div>
+    ),
+  },
+)
 
 /* ─── Related products ─── */
 function RelatedProductCard({ product, index = 0 }: { product: ApiProduct; index?: number }) {
@@ -146,6 +158,7 @@ function ImageGallery({ images, isIllustration, name, brand, badges, category, m
             alt={`${name} - ${activeIdx + 1}`}
             fill
             sizes="(max-width: 1023px) 100vw, 50vw"
+            unoptimized={!isBundledProductImage(images[activeIdx])}
             className={cn(
               "object-contain p-6 transition-transform duration-300 group-hover:scale-105",
               images[activeIdx].startsWith("/products/") && "bg-white"
@@ -234,6 +247,8 @@ function ImageGallery({ images, isIllustration, name, brand, badges, category, m
                   src={img}
                   alt={`${name} thumb ${i + 1}`}
                   fill
+                  sizes="80px"
+                  unoptimized={!isBundledProductImage(img)}
                   className="object-contain p-2"
                   onError={() => setImgError(prev => new Set(prev).add(i))}
                 />
@@ -310,21 +325,32 @@ export default function ProductDetailPage() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
     setLoading(true)
-    Promise.all([
-      productApi.getById(productId),
-      productApi.getAll({ limit: 200 }),
-    ]).then(([prod, allRes]) => {
+    setMoreProducts([])
+
+    const loadProduct = async () => {
+      const prod = await productApi.getById(productId, signal)
+      if (signal.aborted) return
       setProduct(prod)
-      if (prod && allRes.products) {
-        const same = allRes.products.filter(p => p.id !== prod.id && p.category === prod.category).slice(0, 4)
-        const fill = same.length < 4
-          ? [...same, ...allRes.products.filter(p => p.id !== prod.id && !same.find(r => r.id === p.id)).slice(0, 4 - same.length)]
-          : same
-        setMoreProducts(fill)
-      }
       setLoading(false)
-    })
+      if (!prod) return
+
+      const related = await productApi.getAll({ category: prod.category, limit: 5, view: "card" }, signal)
+      if (signal.aborted) return
+      const suggestions = related.products.filter(p => p.id !== prod.id).slice(0, 4)
+      if (suggestions.length < 4) {
+        const fallback = await productApi.getAll({ limit: 5, view: "card" }, signal)
+        if (signal.aborted) return
+        const usedIds = new Set([prod.id, ...suggestions.map(p => p.id)])
+        suggestions.push(...fallback.products.filter(p => !usedIds.has(p.id)).slice(0, 4 - suggestions.length))
+      }
+      setMoreProducts(suggestions)
+    }
+
+    void loadProduct()
+    return () => controller.abort()
   }, [productId])
 
   const [added, setAdded] = useState(false)
@@ -675,6 +701,8 @@ export default function ProductDetailPage() {
                               src={img}
                               alt={`${product.name} - Hình ${i + 1}`}
                               fill
+                              sizes="(max-width: 639px) 100vw, 50vw"
+                              unoptimized={!isBundledProductImage(img)}
                               className="object-contain p-4"
                               onError={(e) => { (e.target as HTMLImageElement).style.display = "none" }}
                             />

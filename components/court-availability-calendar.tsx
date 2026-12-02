@@ -5,7 +5,7 @@ import { Check, ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import type { CourtSlotStatus } from "@/lib/api"
-import { calendarDateKey, cn, formatSlotRange, getWeekDays, isSlotPast } from "@/lib/utils"
+import { calendarDateKey, cn, formatSlotRange, getBusinessNowParts, getWeekDays, isSlotPast } from "@/lib/utils"
 
 type CalendarDay = ReturnType<typeof getWeekDays>[number]
 type DisplayStatus = CourtSlotStatus | "selected" | "unavailable"
@@ -54,6 +54,7 @@ export function CourtAvailabilityCalendar({
   now: Date
 }) {
   const [mobileDayKey, setMobileDayKey] = useState("")
+  const businessTime = getBusinessNowParts(now)
   const selectedDay = selectedSlots[0]?.slice(0, selectedSlots[0].lastIndexOf("-"))
   const mobileDay =
     days.find((day) => calendarDateKey(day.date) === mobileDayKey) ??
@@ -62,7 +63,7 @@ export function CourtAvailabilityCalendar({
 
   const renderSlot = (day: CalendarDay, time: string, mobile = false) => {
     const status = availability[day.label]?.[time]
-    const past = status === "past" || isSlotPast(day.date, time, now)
+    const past = status === "past" || isSlotPast(day.date, time, businessTime)
     const canSelect = !closed && !past && status === "available"
     const selected = canSelect && selectedSlots.includes(`${day.label}-${time}`)
     const displayStatus: DisplayStatus =

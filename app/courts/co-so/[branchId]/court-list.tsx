@@ -198,7 +198,7 @@ function FilterSidebar({
   )
 }
 
-function CourtCard({ court }: { court: ApiCourt }) {
+function CourtCard({ court, sizes }: { court: ApiCourt; sizes: string }) {
   if (!court.available) {
     return (
       <Card className="px-4 py-3">
@@ -219,7 +219,7 @@ function CourtCard({ court }: { court: ApiCourt }) {
     <Link href={`/courts/${court.id}`} prefetch={false} className="block min-w-0">
       <Card className="group gap-0 overflow-hidden py-0 hover:-translate-y-1.5 transition-all duration-300 hover:shadow-xl cursor-pointer">
         <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-brand-surface via-brand-surface to-primary">
-          <CourtPhoto court={court} />
+          <CourtPhoto court={court} sizes={sizes} />
           {/* Hover overlay */}
           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors duration-300 flex items-center justify-center">
             <span className="flex items-center gap-2 text-white font-semibold opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-2 group-hover:translate-y-0 bg-primary/80 px-4 py-2 rounded-full text-sm">
@@ -375,7 +375,13 @@ export default function CourtList({ courts }: { courts: ApiCourt[] }) {
 
         {filteredCourts.length > 0 ? (
           <div className={cn("grid grid-cols-1 gap-4", viewMode === "grid" && "sm:grid-cols-2")}>
-            {filteredCourts.map((court) => <CourtCard key={court.id} court={court} />)}
+            {filteredCourts.map((court) => (
+              <CourtCard
+                key={court.id}
+                court={court}
+                sizes={viewMode === "grid" ? "(min-width: 1024px) 37vw, (min-width: 640px) 50vw, 100vw" : "(min-width: 1024px) 75vw, 100vw"}
+              />
+            ))}
           </div>
         ) : (
           <div className="rounded-xl border bg-card p-8 text-center">

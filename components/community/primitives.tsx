@@ -58,6 +58,7 @@ export function CommunityAvatar({
         alt={name}
         width={size}
         height={size}
+        unoptimized
         className={cn('rounded-full object-cover', className)}
         onError={() => setHasError(true)}
       />

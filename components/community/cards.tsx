@@ -163,6 +163,7 @@ export function PostCard({
                 fill
                 className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                 sizes="(max-width: 640px) 100vw, 540px"
+                unoptimized={Boolean(src)}
               />
             </div>
           ))}
@@ -494,6 +495,7 @@ export function PlayerCard({
           fill
           className="object-cover"
           sizes="320px"
+          unoptimized={Boolean(player.cover)}
         />
       </div>
       <div className="px-5 pb-5">

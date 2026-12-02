@@ -199,6 +199,7 @@ export default function NotificationsPage() {
                           alt={actor.name}
                           width={44}
                           height={44}
+                          unoptimized
                           className="size-11 rounded-full object-cover"
                         />
                       ) : (

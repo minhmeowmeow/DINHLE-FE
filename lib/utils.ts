@@ -9,8 +9,10 @@ export function cn(...inputs: ClassValue[]) {
 
 export const WEATHER_API_KEY = "8a4755cdd81b4bdcb9973512251210"
 
+const vndFormatter = new Intl.NumberFormat('vi-VN')
+
 export function formatVND(amount: number): string {
-  return new Intl.NumberFormat('vi-VN').format(amount) + '\u0111'
+  return vndFormatter.format(amount) + '\u0111'
 }
 
 export function generateTimeSlots(): string[] {
@@ -104,14 +106,18 @@ export function resolveLegacyBookingDate(label: string, today = getBusinessDate(
   return candidates[0] ?? null
 }
 
-export function isSlotPast(dateLabel: string | Date, time: string, currentTime = new Date()): boolean {
+export function isSlotPast(
+  dateLabel: string | Date,
+  time: string,
+  currentTime: Date | ReturnType<typeof getBusinessNowParts> = new Date(),
+): boolean {
   // Do not disable a slot when data is incomplete.
   if (!dateLabel || !time) return false
 
   const [hour, minute = 0] = time.split(':').map(Number)
   if (Number.isNaN(hour) || Number.isNaN(minute)) return false
 
-  const now = getBusinessNowParts(currentTime)
+  const now = currentTime instanceof Date ? getBusinessNowParts(currentTime) : currentTime
   const slotMinutes = hour * 60 + minute
 
   const token = dateLabel instanceof Date

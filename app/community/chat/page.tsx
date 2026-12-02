@@ -6,12 +6,12 @@ import { Loader2, MessageCircle, Send, Users, Wifi, WifiOff } from 'lucide-react
 import { type Socket } from 'socket.io-client'
 import {
   communityApi,
-  createCommunityChatSocket,
   type CommunityChatJoinAck,
   type CommunityChatMessage,
   type CommunityChatRoom,
   type CommunityChatSocketEvents,
 } from '@/lib/community-api'
+import { createCommunityChatSocket } from '@/lib/community-chat-socket'
 import { useAuth } from '@/lib/auth-context'
 import { cn } from '@/lib/utils'
 import { CommunityAvatar } from '@/components/community/primitives'

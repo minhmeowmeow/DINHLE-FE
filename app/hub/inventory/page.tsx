@@ -16,11 +16,11 @@ import { purchaseOrderApi } from "@/lib/api"
 import { useInventory } from "@/lib/inventory-context"
 import { useAuth } from "@/lib/auth-context"
 import { cn } from "@/lib/utils"
-import { exportInventoryCheckSheet } from "@/lib/export-inventory-check"
+import { InventoryCheckExportButton } from "@/components/inventory-check-export-button"
 import { printWarehouseSlip } from "@/lib/print-utils"
 import {
   Search, Package, AlertTriangle, XOctagon, DollarSign,
-  Warehouse, FileSpreadsheet, FileText, Clock, CheckCircle2, Printer, ArrowDownToLine
+  Warehouse, FileText, Clock, CheckCircle2, Printer, ArrowDownToLine
 } from "lucide-react"
 import {
   Pagination, PaginationContent, PaginationItem, PaginationLink,
@@ -171,21 +171,12 @@ export default function HubInventoryPage() {
             Tổng {totalQty.toLocaleString("vi-VN")} sản phẩm trong kho Hub
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="text-xs gap-1.5"
-          onClick={() => {
-            exportInventoryCheckSheet({
-              items: filtered,
-              warehouseFilter: "Kho Hub",
-              categoryFilter,
-              exportedBy: user?.fullName || "NV Hub",
-            })
-          }}
-        >
-          <FileSpreadsheet className="h-3.5 w-3.5" /> Xuất phiếu kiểm kê
-        </Button>
+        <InventoryCheckExportButton
+          items={filtered}
+          warehouseFilter="Kho Hub"
+          categoryFilter={categoryFilter}
+          exportedBy={user?.fullName || "NV Hub"}
+        />
       </div>
 
       {selectedTransaction && (

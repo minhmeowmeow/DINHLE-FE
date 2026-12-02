@@ -23,9 +23,9 @@ import {
   Search, Package, AlertTriangle, XOctagon, DollarSign, Plus,
   Trash2, Eye, CheckCircle2, ArrowDownToLine, ArrowUpFromLine,
   FileText, Repeat, ArrowRight, Clock, Inbox, UserCheck, Truck, Users,
-  Send, RefreshCw, FileSpreadsheet, Printer
+  Send, RefreshCw, Printer
 } from "lucide-react"
-import { exportInventoryCheckSheet } from "@/lib/export-inventory-check"
+import { InventoryCheckExportButton } from "@/components/inventory-check-export-button"
 import {
   Pagination, PaginationContent, PaginationItem, PaginationLink,
   PaginationPrevious, PaginationNext, PaginationEllipsis
@@ -454,21 +454,12 @@ export default function AdminInventory() {
           <p className="text-sm text-muted-foreground">Theo dõi, nhập xuất và điều chuyển hàng tồn kho</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="text-xs gap-1.5"
-            onClick={() => {
-              exportInventoryCheckSheet({
-                items: filtered,
-                warehouseFilter,
-                categoryFilter,
-                exportedBy: "Admin",
-              })
-            }}
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5" /> Xuất phiếu kiểm kê
-          </Button>
+          <InventoryCheckExportButton
+            items={filtered}
+            warehouseFilter={warehouseFilter}
+            categoryFilter={categoryFilter}
+            exportedBy="Admin"
+          />
           <Button variant="outline" size="sm" className="text-xs gap-1.5" onClick={ctx.resetAll}>
             <RefreshCw className="h-3.5 w-3.5" /> Reset dữ liệu
           </Button>

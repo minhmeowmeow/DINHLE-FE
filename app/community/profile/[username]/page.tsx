@@ -109,6 +109,7 @@ export default function ProfilePage() {
                 fill
                 className="object-cover"
                 sizes="(max-width: 1024px) 100vw, 960px"
+                unoptimized
                 priority
               />
             ) : (

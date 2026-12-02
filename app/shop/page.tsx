@@ -528,7 +528,7 @@ export default function ShopPage() {
   useEffect(() => {
     const loadProducts = async () => {
       try {
-        const res = await productApi.getAll({ limit: 200 })
+        const res = await productApi.getAll({ limit: 200, view: "card" })
         setProducts(res.products || [])
       } catch (err) {
         console.error('[SHOP] Product load error:', err)

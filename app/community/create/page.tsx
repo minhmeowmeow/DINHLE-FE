@@ -175,7 +175,7 @@ export default function CreatePage() {
                 key={`${src}-${index}`}
                 className="relative size-24 overflow-hidden rounded-2xl border border-border"
               >
-                <Image src={src} alt="" fill className="object-cover" sizes="96px" />
+                <Image src={src} alt="" fill unoptimized className="object-cover" sizes="96px" />
                 <button
                   type="button"
                   onClick={() => setImages((current) => current.filter((_, idx) => idx !== index))}
@@ -338,7 +338,7 @@ export default function CreatePage() {
               >
                 {images.map((src, index) => (
                   <div key={`${src}-${index}`} className="relative aspect-[4/3] bg-muted">
-                    <Image src={src} alt="" fill className="object-cover" sizes="320px" />
+                    <Image src={src} alt="" fill unoptimized className="object-cover" sizes="320px" />
                   </div>
                 ))}
               </div>

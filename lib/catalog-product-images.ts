@@ -24,6 +24,10 @@ const catalogImages: Record<string, CatalogImage> = {
   "QAO-LIN-001": { model: "askr394", file: "li-ning-askr394", oldPhoto: "1539794830467-1f1755804d13", illustration: true },
 }
 
+export function isBundledProductImage(src: string) {
+  return /^\/products\/[a-z0-9-]+\.webp$/.test(src)
+}
+
 export function getCatalogProductImage({ sku, name, image }: Pick<ApiProduct, "sku" | "name" | "image">) {
   const src = image?.trim() || null
   const entry = Object.hasOwn(catalogImages, sku) ? catalogImages[sku] : undefined

@@ -2,9 +2,8 @@ import type { Metadata, Viewport } from 'next'
 import { Montserrat, Plus_Jakarta_Sans } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { AuthProvider } from '@/lib/auth-context'
-import { InventoryProvider } from '@/lib/inventory-context'
 import { CartProvider } from '@/lib/cart-context'
-import { AiChatbox } from '@/components/ai-chatbox'
+import { AiChatboxLauncher } from '@/components/ai-chatbox-launcher'
 import { NotificationTarget } from '@/components/notification-target'
 import { Toaster } from 'sonner'
 import './globals.css'
@@ -45,14 +44,12 @@ export default function RootLayout({
     <html lang="vi" suppressHydrationWarning>
       <body className={`${_montserrat.variable} ${_plusJakarta.variable} font-sans antialiased`} suppressHydrationWarning>
         <AuthProvider>
-          <InventoryProvider>
-            <CartProvider>
-              {children}
-              <NotificationTarget />
-              <AiChatbox />
-              <Toaster theme="light" position="top-right" />
-            </CartProvider>
-          </InventoryProvider>
+          <CartProvider>
+            {children}
+            <NotificationTarget />
+            <AiChatboxLauncher />
+            <Toaster theme="light" position="top-right" />
+          </CartProvider>
         </AuthProvider>
         <Analytics />
       </body>

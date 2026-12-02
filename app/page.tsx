@@ -14,6 +14,9 @@ import { cn } from "@/lib/utils"
 import featuredBackdrop from "@/public/ANHBIA1.webp"
 import court8717 from "@/assets/home/court-8717.webp"
 import court8717Mobile from "@/assets/home/court-8717-mobile.webp"
+import court8717DesktopAvif from "@/assets/home/court-8717-desktop.avif"
+import court8717TabletAvif from "@/assets/home/court-8717-tablet.avif"
+import court8717MobileAvif from "@/assets/home/court-8717-mobile.avif"
 
 // ─── Scroll reveal hook ───────────────────────────────────────────────────────
 function useReveal(threshold = 0.15) {
@@ -39,7 +42,13 @@ function HeroSection() {
       <h1 className="sr-only">Trung tâm cầu lông Đĩnh Lê — Sân Cầu Lông Đẳng Cấp Hà Nội</h1>
 
       <picture className="absolute inset-0">
+        <source media="(max-width: 639px)" type="image/avif" srcSet={court8717MobileAvif.src} />
         <source media="(max-width: 639px)" srcSet={court8717Mobile.src} />
+        <source
+          type="image/avif"
+          srcSet={`${court8717TabletAvif.src} ${court8717TabletAvif.width}w, ${court8717DesktopAvif.src} ${court8717DesktopAvif.width}w`}
+          sizes="100vw"
+        />
         <Image
           src={court8717}
           alt="Sân cầu lông trong nhà tại Trung tâm Đĩnh Lê"
@@ -77,7 +86,7 @@ function FeaturedCourts() {
   return (
     <section className="relative py-20 overflow-hidden" ref={ref}>
       <div className="absolute inset-0 z-0">
-        <Image src={featuredBackdrop} alt="" fill className="object-cover" />
+        <Image src={featuredBackdrop} alt="" fill unoptimized className="object-cover" />
         <div className="absolute inset-0 bg-background/95 backdrop-blur-[2px]" />
       </div>
       <div className="relative z-10 mx-auto max-w-[1440px] px-5 sm:px-8">
@@ -112,7 +121,7 @@ function FeaturedCourts() {
                 >
                   <div className="group h-full overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm hover:-translate-y-2 hover:shadow-xl transition-all duration-300 cursor-pointer">
                     <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-brand-surface via-brand-surface to-primary">
-                      <CourtPhoto court={court} />
+                      <CourtPhoto court={court} sizes="(min-width: 1440px) 438px, (min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw" />
                       <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors duration-300 flex items-center justify-center">
                         <span className="inline-flex items-center gap-1.5 text-white text-base font-bold opacity-0 group-hover:opacity-100 transition-all duration-300 bg-primary/90 px-4 py-2 rounded-full">
                           Xem lịch &amp; đặt <ArrowRight className="h-3.5 w-3.5" />
@@ -171,7 +180,7 @@ function ShopPreview() {
   const { ref, visible } = useReveal(0.1)
 
   useEffect(() => {
-    if (visible) void productApi.getAll({ limit: 4 }).then(res => setProducts(res.products))
+    if (visible) void productApi.getAll({ limit: 4, view: "card" }).then(res => setProducts(res.products))
   }, [visible])
 
   return (

@@ -25,9 +25,11 @@ const seedPhotos = new Set([
 export function CourtPhoto({
   court,
   eager = false,
+  sizes,
 }: {
   court: Pick<ApiCourt, "id" | "name" | "image" | "indoor">
   eager?: boolean
+  sizes: string
 }) {
   const [failedSource, setFailedSource] = useState<string>()
   const source = court.image.trim()
@@ -46,8 +48,10 @@ export function CourtPhoto({
         src={isIllustration ? illustration : source}
         alt={alt}
         fill
-        unoptimized
+        sizes={sizes}
+        unoptimized={!isIllustration}
         loading={eager ? "eager" : "lazy"}
+        fetchPriority={eager ? "high" : undefined}
         className="object-cover"
         onError={isIllustration ? undefined : () => setFailedSource(source)}
       />

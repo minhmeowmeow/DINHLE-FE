@@ -56,14 +56,14 @@ export function getToken(): string | null {
 
 export async function apiFetch<T = any>(
   endpoint: string,
-  options: RequestInit = {},
+  { authenticated = true, ...options }: RequestInit & { authenticated?: boolean } = {},
 ): Promise<{ success: boolean; data?: T; message?: string; pagination?: any; status?: number; errors?: unknown }> {
-  const token = getToken();
-  const headers: Record<string, string> = {
-    ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
-    ...((options.headers as Record<string, string>) || {}),
-  };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
+  const token = authenticated ? getToken() : null;
+  const headers = new Headers(options.headers);
+  if (options.body != null && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (token) headers.set("Authorization", `Bearer ${token}`);
 
   try {
     const res = await fetch(`${getApiBase()}${endpoint}`, {
@@ -143,6 +143,7 @@ export interface ApiBranch {
 
 export type CourtSlotStatus = "available" | "booked" | "hold" | "past" | "training";
 export type CourtTrainingSlots = Record<number, Record<string, string[]>>;
+type CourtSlot = { time: string; available: boolean; status: CourtSlotStatus; price: number };
 
 export interface ApiCourt {
   id: number;
@@ -713,11 +714,11 @@ function transformBranch(raw: any): ApiBranch {
 
 export const branchApi = {
   getAll: async (pickup = false): Promise<ApiBranch[]> => {
-    const res = await apiFetch<any[]>(pickup ? "/branches/pickup" : "/branches");
+    const res = await apiFetch<any[]>(pickup ? "/branches/pickup" : "/branches", { authenticated: false });
     return res.success && res.data ? res.data.map(transformBranch) : [];
   },
   getWithCourts: async (id: number) => {
-    const res = await apiFetch<any>(`/branches/${id}`);
+    const res = await apiFetch<any>(`/branches/${id}`, { authenticated: false });
     if (!res.success || !res.data) {
       return { branch: null, courts: [], status: res.status };
     }
@@ -749,22 +750,40 @@ export const courtApi = {
     if (filters?.includeUnavailable)
       params.set("includeUnavailable", "true");
     const qs = params.toString();
-    const res = await apiFetch<any[]>(`/courts${qs ? "?" + qs : ""}`);
+    const res = await apiFetch<any[]>(`/courts${qs ? "?" + qs : ""}`, { authenticated: false });
     if (res.success && res.data) return res.data.map(transformCourt);
     return [];
   },
 
-  getById: async (id: number): Promise<ApiCourt | null> => {
-    const res = await apiFetch<any>(`/courts/${id}`);
+  getById: async (id: number, signal?: AbortSignal): Promise<ApiCourt | null> => {
+    const res = await apiFetch<any>(`/courts/${id}`, { authenticated: false, signal });
     if (res.success && res.data) return transformCourt(res.data);
     return null;
   },
 
-  getSlots: async (courtId: number, date: string) => {
-    const res = await apiFetch<{ time: string; available: boolean; status: CourtSlotStatus; price: number }[]>(
+  getSlots: async (courtId: number, date: string, signal?: AbortSignal) => {
+    const res = await apiFetch<CourtSlot[]>(
       `/courts/${courtId}/slots?date=${date}`,
+      { authenticated: false, cache: "no-store", signal },
     );
     if (res.success && res.data) return res.data;
+    throw new Error(res.message || "Không thể tải lịch trống");
+  },
+
+  getSlotsRange: async (courtId: number, dates: string[], signal?: AbortSignal): Promise<Record<string, CourtSlot[]>> => {
+    if (dates.length === 0) return {};
+    const params = new URLSearchParams({ startDate: dates[0], days: String(dates.length) });
+    const res = await apiFetch<Record<string, CourtSlot[]>>(`/courts/${courtId}/slots/range?${params}`, {
+      authenticated: false,
+      cache: "no-store",
+      signal,
+    });
+    if (res.success && res.data) return res.data;
+    if (res.status === 404 && res.message?.startsWith("Cannot GET ") && !signal?.aborted) {
+      // Keep working during staggered deployments with the previous API.
+      const entries = await Promise.all(dates.map(async (date) => [date, await courtApi.getSlots(courtId, date, signal)] as const));
+      return Object.fromEntries(entries);
+    }
     throw new Error(res.message || "Không thể tải lịch trống");
   },
 
@@ -784,8 +803,8 @@ export const courtApi = {
     return { success: false, error: res.message };
   },
 
-  getReviews: async (courtId: number) => {
-    const res = await apiFetch<any[]>(`/courts/${courtId}/reviews`);
+  getReviews: async (courtId: number, signal?: AbortSignal) => {
+    const res = await apiFetch<any[]>(`/courts/${courtId}/reviews`, { authenticated: false, signal });
     if (res.success && res.data) return res.data;
     return [];
   },
@@ -818,7 +837,8 @@ export const productApi = {
     search?: string;
     page?: number;
     limit?: number;
-  }): Promise<{ products: ApiProduct[]; pagination?: any }> => {
+    view?: "card";
+  }, signal?: AbortSignal): Promise<{ products: ApiProduct[]; pagination?: any }> => {
     const params = new URLSearchParams();
     if (filters?.category) params.set("category", filters.category);
     if (filters?.brand) params.set("brand", filters.brand);
@@ -826,8 +846,17 @@ export const productApi = {
     if (filters?.search) params.set("search", filters.search);
     if (filters?.page) params.set("page", String(filters.page));
     if (filters?.limit) params.set("limit", String(filters.limit));
-    const qs = params.toString();
-    const res = await apiFetch<any>(`/products${qs ? "?" + qs : ""}`);
+    if (filters?.view) params.set("view", filters.view);
+    const options = { authenticated: false, signal };
+    const request = () => {
+      const query = params.toString();
+      return apiFetch<any>(`/products${query ? `?${query}` : ""}`, options);
+    };
+    let res = await request();
+    if (filters?.view && res.status === 400 && res.message?.includes("property view should not exist") && !signal?.aborted) {
+      params.delete("view");
+      res = await request();
+    }
     if (res.success) {
       const list = Array.isArray(res.data)
         ? res.data
@@ -840,20 +869,20 @@ export const productApi = {
     return { products: [] };
   },
 
-  getById: async (id: number): Promise<ApiProduct | null> => {
-    const res = await apiFetch<any>(`/products/${id}`);
+  getById: async (id: number, signal?: AbortSignal): Promise<ApiProduct | null> => {
+    const res = await apiFetch<any>(`/products/${id}`, { authenticated: false, signal });
     if (res.success && res.data) return transformProduct(res.data);
     return null;
   },
 
   getCategories: async (): Promise<string[]> => {
-    const res = await apiFetch<string[]>("/products/categories");
+    const res = await apiFetch<string[]>("/products/categories", { authenticated: false });
     if (res.success && res.data) return res.data;
     return [];
   },
 
   getBrands: async (): Promise<string[]> => {
-    const res = await apiFetch<string[]>("/products/brands");
+    const res = await apiFetch<string[]>("/products/brands", { authenticated: false });
     if (res.success && res.data) return res.data;
     return [];
   },
