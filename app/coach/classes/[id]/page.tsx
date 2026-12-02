@@ -19,6 +19,7 @@ import {
   LockOpen,
   PlusCircle,
   Save,
+  Search,
   ShieldCheck,
   Trash2,
   UserPlus,
@@ -128,6 +129,8 @@ export default function CoachClassAttendancePage({
   const [finalizing, setFinalizing] = useState(false)
   const [actingLeaveId, setActingLeaveId] = useState<string | null>(null)
   const [warnedUnmarkedIds, setWarnedUnmarkedIds] = useState<string[]>([])
+  const [rosterFilter, setRosterFilter] = useState<"all" | "unmarked" | "present" | "absent">("all")
+  const [rosterSearch, setRosterSearch] = useState("")
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null)
   const requestSeqRef = useRef(0)
 
@@ -544,20 +547,35 @@ export default function CoachClassAttendancePage({
     (ex) => !roster.some((r) => r.studentId === ex.studentId),
   )
 
+  const filteredRoster = roster.filter((row) => {
+    const isMarked = Boolean(row.marked || row.hasApprovedLeave)
+    if (rosterFilter === "unmarked" && isMarked) return false
+    if (rosterFilter === "present" && (!isMarked || (row.status !== "present" && row.status !== "late"))) return false
+    if (rosterFilter === "absent" && (!isMarked || row.status !== "absent")) return false
+    const q = rosterSearch.trim().toLowerCase()
+    if (q) {
+      return (
+        row.fullName.toLowerCase().includes(q) ||
+        row.studentCode.toLowerCase().includes(q)
+      )
+    }
+    return true
+  })
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6 pb-24 lg:pb-6">
       {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <Link
           href={isAdmin ? "/admin/training/classes" : "/coach"}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-600 hover:text-zinc-900"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 -ml-2 text-sm font-semibold text-zinc-600 hover:bg-muted hover:text-zinc-900"
         >
           <ArrowLeft className="h-4 w-4" />
-          {isAdmin ? "Quản lý lớp học" : "Thời khóa biểu & Lớp dạy"}
+          {isAdmin ? "Quản lý lớp học" : "Lịch dạy"}
         </Link>
 
         <div className="flex items-center gap-2">
-          <Calendar className="h-4 w-4 text-zinc-500" />
+          <Calendar className="h-4 w-4 text-zinc-500 shrink-0" />
           <input
             type="date"
             value={selectedDate}
@@ -565,16 +583,16 @@ export default function CoachClassAttendancePage({
               setSelectedDate(e.target.value)
               if (e.target.value) loadDayView(e.target.value, false)
             }}
-            className="rounded-xl border border-border bg-white px-3 py-1.5 text-sm font-semibold"
+            className="min-h-10 rounded-xl border border-border bg-white px-3 py-1.5 text-sm font-semibold"
           />
         </div>
       </div>
 
       {/* Header & Headcount Summary */}
       {classMeta && (
-        <div className="rounded-2xl border border-border bg-white p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="rounded-2xl border border-border bg-white p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <span
                 className={`rounded-md px-2.5 py-0.5 text-xs font-bold ${classMeta.classType === "private"
                   ? "bg-amber-100 text-amber-900"
@@ -589,17 +607,17 @@ export default function CoachClassAttendancePage({
               </span>
               {isSessionFinalized ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-xs font-bold">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Đã chốt điểm danh cuối buổi
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Đã chốt cuối buổi
                 </span>
               ) : session ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 text-sky-800 px-2.5 py-0.5 text-xs font-bold">
-                  <LockOpen className="h-3.5 w-3.5" /> Đang mở sổ điểm danh
+                  <LockOpen className="h-3.5 w-3.5" /> Đang mở sổ
                 </span>
               ) : null}
             </div>
-            <h1 className="text-2xl font-bold text-zinc-900 mt-1">{classMeta.name}</h1>
-            <p className="text-sm text-zinc-500 mt-0.5">
-              Ngày học: <strong>{selectedDate}</strong> (
+            <h1 className="text-xl sm:text-2xl font-bold text-zinc-900 mt-1.5 break-words">{classMeta.name}</h1>
+            <p className="text-xs sm:text-sm text-zinc-500 mt-1 leading-relaxed">
+              Ngày: <strong>{selectedDate}</strong> (
               {session?.timeStart ?? dayStatus?.class.timeStart} –{" "}
               {session?.timeEnd ?? dayStatus?.class.timeEnd}) · HLV:{" "}
               <strong>{classMeta.coachName}</strong> ·{" "}
@@ -608,7 +626,7 @@ export default function CoachClassAttendancePage({
             </p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center shrink-0">
             <div className="rounded-xl bg-zinc-50 border border-zinc-200 px-3.5 py-2">
               <p className="text-[10px] font-semibold text-zinc-500 uppercase">Sĩ số lịch gốc</p>
               <p className="text-lg font-extrabold text-zinc-800">
@@ -803,31 +821,76 @@ export default function CoachClassAttendancePage({
         <>
           {/* Attendance Sheet */}
           <div className="rounded-2xl border border-border bg-white shadow-sm overflow-hidden">
-            <div className="px-5 py-3.5 bg-muted border-b border-border flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-sm font-bold text-zinc-800">
-                    Danh sách điểm danh ({roster.length} học viên · Sĩ số sau trừ nghỉ phép:{" "}
-                    {headcount.effectiveHeadcount})
-                  </h2>
-                  {unmarkedCount > 0 && !isSheetLockedForViewer && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-xs font-bold text-amber-900">
-                      <AlertTriangle className="h-3.5 w-3.5 text-amber-700" />
-                      Chưa điểm danh: {unmarkedCount}
-                    </span>
+            <div className="px-4 py-3.5 sm:px-5 bg-muted border-b border-border flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-sm font-bold text-zinc-800">
+                      Danh sách điểm danh ({roster.length} HV · Sĩ số: {headcount.effectiveHeadcount})
+                    </h2>
+                    {unmarkedCount > 0 && !isSheetLockedForViewer && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-xs font-bold text-amber-900">
+                        <AlertTriangle className="h-3.5 w-3.5 text-amber-700" />
+                        Chưa điểm danh: {unmarkedCount}
+                      </span>
+                    )}
+                  </div>
+                  {session.class.classType === "monthly" && (
+                    <p className="text-xs text-zinc-500 mt-0.5">
+                      Mặc định tất cả là <strong>Chưa điểm danh</strong>. Chạm <strong>Có mặt · Đi muộn · Vắng</strong> cho từng học viên.
+                    </p>
                   )}
                 </div>
-                {session.class.classType === "monthly" && (
-                  <p className="text-xs text-zinc-500 mt-0.5">
-                    Mặc định tất cả học viên là <strong>Chưa điểm danh</strong>. Chọn <strong>Có mặt · Đi muộn · Vắng</strong> cho từng học viên trước khi lưu.
-                  </p>
+                {!isSheetLockedForViewer && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={markAllPresent}
+                    className="h-10 w-full sm:w-auto font-semibold"
+                  >
+                    <CheckCheck className="h-4 w-4 mr-1.5 text-emerald-600" />
+                    Tất cả Có mặt
+                  </Button>
                 )}
               </div>
-              {!isSheetLockedForViewer && (
-                <Button variant="outline" size="sm" onClick={markAllPresent}>
-                  <CheckCheck className="h-4 w-4 mr-1.5 text-emerald-600" />
-                  Tất cả Có mặt
-                </Button>
+
+              {/* Bộ lọc nhanh + tìm kiếm tối ưu thao tác 1 tay trên điện thoại */}
+              {roster.length > 0 && (
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap">
+                    {[
+                      { id: "all" as const, label: `Tất cả (${roster.length})` },
+                      { id: "unmarked" as const, label: `Chưa (${unmarkedCount})` },
+                      { id: "present" as const, label: `Đi học (${presentCount + lateCount})` },
+                      { id: "absent" as const, label: `Vắng (${absentCount})` },
+                    ].map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setRosterFilter(tab.id)}
+                        className={`min-h-9 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-colors truncate ${
+                          rosterFilter === tab.id
+                            ? tab.id === "unmarked" && unmarkedCount > 0
+                              ? "bg-amber-600 text-white border-amber-600"
+                              : "bg-zinc-900 text-white border-zinc-900"
+                            : "bg-white text-zinc-600 border-border hover:bg-zinc-50"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="relative flex-1 min-w-0 sm:max-w-xs sm:ml-auto">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+                    <input
+                      type="text"
+                      value={rosterSearch}
+                      onChange={(e) => setRosterSearch(e.target.value)}
+                      placeholder="Tìm tên hoặc mã HV..."
+                      className="h-9 w-full rounded-xl border border-border bg-white pl-9 pr-3 text-xs font-medium"
+                    />
+                  </div>
+                </div>
               )}
             </div>
 
@@ -851,7 +914,11 @@ export default function CoachClassAttendancePage({
               </div>
             ) : (
               <div className="divide-y divide-border">
-                {roster.map((row) => {
+                {filteredRoster.length === 0 ? (
+                  <div className="p-8 text-center text-sm text-zinc-500">
+                    Không có học viên nào trong bộ lọc này.
+                  </div>
+                ) : filteredRoster.map((row) => {
                   const isMarked = Boolean(row.marked || row.hasApprovedLeave)
                   const isWarnedUnmarked = !isMarked && warnedUnmarkedIds.includes(row.studentId)
                   const isAbsent = isMarked && row.status === "absent"
@@ -861,7 +928,7 @@ export default function CoachClassAttendancePage({
                     <div
                       key={row.studentId}
                       id={`roster-row-${row.studentId}`}
-                      className={`p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 transition-colors ${isWarnedUnmarked
+                      className={`p-3.5 sm:p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-4 transition-colors ${isWarnedUnmarked
                         ? "bg-red-50/80 ring-1 ring-inset ring-red-300"
                         : row.hasApprovedLeave
                           ? "bg-zinc-50/80"
@@ -872,13 +939,13 @@ export default function CoachClassAttendancePage({
                               : ""
                         }`}
                     >
-                      <div className="flex items-start gap-3 min-w-[270px]">
+                      <div className="flex items-start gap-3 min-w-0 xl:min-w-[260px]">
                         <StudentAvatar
                           fullName={row.fullName}
                           avatarUrl={row.avatarUrl}
                           isWarned={isWarnedUnmarked}
                         />
-                        <div className="space-y-1 min-w-0">
+                        <div className="space-y-1 min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded">
                             {row.studentCode}
@@ -963,36 +1030,38 @@ export default function CoachClassAttendancePage({
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2">
-                        {STATUS_OPTIONS.map((opt) => {
-                          const active = isMarked && row.status === opt.value
-                          return (
-                            <button
-                              key={opt.value}
-                              type="button"
-                              disabled={rowDisabled}
-                              onClick={() => updateRowStatus(row.studentId, opt.value)}
-                              className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition-all disabled:opacity-50 ${active
-                                ? opt.activeClass
-                                : "bg-white text-zinc-600 border-border hover:bg-muted"
-                                }`}
-                            >
-                              {opt.label}
-                            </button>
-                          )
-                        })}
+                      <div className="flex flex-col gap-2 w-full xl:w-auto xl:flex-row xl:flex-wrap xl:items-center">
+                        <div className="grid grid-cols-3 gap-2 w-full xl:w-auto xl:flex">
+                          {STATUS_OPTIONS.map((opt) => {
+                            const active = isMarked && row.status === opt.value
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                disabled={rowDisabled}
+                                onClick={() => updateRowStatus(row.studentId, opt.value)}
+                                className={`min-h-11 xl:min-h-9 rounded-xl border px-2.5 sm:px-3.5 py-2 xl:py-1.5 text-xs sm:text-sm xl:text-xs font-bold transition-all active:scale-[0.98] disabled:opacity-50 ${active
+                                  ? opt.activeClass
+                                  : "bg-white text-zinc-700 border-border hover:bg-muted"
+                                  }`}
+                              >
+                                {opt.label}
+                              </button>
+                            )
+                          })}
+                        </div>
 
                         {/* Chọn Học bù hoặc Bảo lưu khi học viên lớp tháng vắng mặt */}
                         {session.class.classType === "monthly" &&
                           !row.isMakeup &&
                           !row.isExtra &&
                           isAbsent && (
-                            <div className="inline-flex rounded-xl border border-red-200 bg-red-50 p-0.5 text-xs">
+                            <div className="grid grid-cols-2 w-full xl:w-auto xl:inline-flex rounded-xl border border-red-200 bg-red-50 p-0.5 text-xs">
                               <button
                                 type="button"
                                 disabled={rowDisabled}
                                 onClick={() => toggleRowReserved(row.studentId, false)}
-                                className={`rounded-lg px-2.5 py-1 font-bold disabled:opacity-60 ${!row.isReserved
+                                className={`min-h-9 xl:min-h-0 rounded-lg px-2.5 py-1.5 font-bold disabled:opacity-60 ${!row.isReserved
                                   ? "bg-white text-red-700 shadow-xs"
                                   : "text-zinc-500"
                                   }`}
@@ -1003,7 +1072,7 @@ export default function CoachClassAttendancePage({
                                 type="button"
                                 disabled={rowDisabled}
                                 onClick={() => toggleRowReserved(row.studentId, true)}
-                                className={`rounded-lg px-2.5 py-1 font-bold disabled:opacity-60 ${row.isReserved
+                                className={`min-h-9 xl:min-h-0 rounded-lg px-2.5 py-1.5 font-bold disabled:opacity-60 ${row.isReserved
                                   ? "bg-amber-600 text-white shadow-xs"
                                   : "text-zinc-500"
                                   }`}
@@ -1033,14 +1102,14 @@ export default function CoachClassAttendancePage({
                           )}
                       </div>
 
-                      <div className="flex items-center gap-2 xl:w-56">
+                      <div className="flex items-center gap-2 w-full xl:w-56">
                         <input
                           type="text"
                           disabled={row.isBilled || isSheetLockedForViewer}
                           placeholder="Ghi chú buổi học..."
                           value={row.note}
                           onChange={(e) => updateRowNote(row.studentId, e.target.value)}
-                          className="w-full rounded-xl border border-border bg-white px-3 py-1.5 text-xs disabled:opacity-60"
+                          className="h-10 xl:h-9 w-full min-w-0 rounded-xl border border-border bg-white px-3 py-1.5 text-xs disabled:opacity-60"
                         />
                         {(row.isMakeup || row.isExtra) &&
                           !row.isBilled &&
@@ -1061,24 +1130,24 @@ export default function CoachClassAttendancePage({
               </div>
             )}
 
-            {/* Thanh ghi chú & 2 nút: Lưu tạm + Chốt điểm danh cuối buổi */}
-            <div className="p-4 bg-muted border-t border-border flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+            {/* Thanh ghi chú & 2 nút: Lưu tạm + Chốt điểm danh (dính đáy tiện bấm bằng ngón cái trên điện thoại) */}
+            <div className="p-3.5 sm:p-4 bg-muted border-t border-border flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
               <input
                 type="text"
                 disabled={isSheetLockedForViewer}
                 placeholder="Ghi chú chung của buổi tập (giáo án, nhận xét lớp...)"
                 value={sessionNote}
                 onChange={(e) => setSessionNote(e.target.value)}
-                className="flex-1 rounded-xl border border-border bg-white px-3.5 py-2 text-sm disabled:opacity-60"
+                className="flex-1 min-w-0 h-11 rounded-xl border border-border bg-white px-3.5 py-2 text-sm disabled:opacity-60"
               />
               {!isSheetLockedForViewer && (
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="hidden lg:flex flex-wrap items-center gap-2.5 shrink-0">
                   <Button
                     type="button"
                     variant="outline"
                     onClick={() => submitAttendance(false)}
                     disabled={saving || finalizing || roster.length === 0}
-                    className="font-bold"
+                    className="font-bold h-11"
                   >
                     <Save className="h-4 w-4 mr-1.5" />
                     {saving ? "Đang lưu tạm..." : "Lưu tạm điểm danh"}
@@ -1087,7 +1156,7 @@ export default function CoachClassAttendancePage({
                     type="button"
                     onClick={() => submitAttendance(true)}
                     disabled={saving || finalizing || roster.length === 0}
-                    className="bg-red-600 hover:bg-red-700 text-white font-bold px-5"
+                    className="bg-red-600 hover:bg-red-700 text-white font-bold px-5 h-11"
                   >
                     <CheckCircle2 className="h-4 w-4 mr-1.5" />
                     {finalizing ? "Đang chốt sổ..." : "Chốt điểm danh cuối buổi"}
@@ -1097,14 +1166,58 @@ export default function CoachClassAttendancePage({
             </div>
           </div>
 
+          {/* Thanh thao tác cố định đáy màn hình trên điện thoại/tablet */}
+          {!isSheetLockedForViewer && roster.length > 0 && (
+            <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-white/95 backdrop-blur-md px-3 pt-2.5 pb-[calc(0.65rem+env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(0,0,0,0.08)] lg:hidden">
+              <div className="flex items-center justify-between text-xs mb-2">
+                {unmarkedCount > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setRosterFilter("unmarked")}
+                    className="inline-flex items-center gap-1 font-bold text-amber-800"
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                    Còn {unmarkedCount} học viên chưa điểm danh (bấm để lọc)
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Đã điểm danh đủ {roster.length}/{roster.length} học viên
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => submitAttendance(false)}
+                  disabled={saving || finalizing}
+                  className="h-11 font-bold text-xs sm:text-sm"
+                >
+                  <Save className="h-4 w-4 mr-1.5 shrink-0" />
+                  {saving ? "Đang lưu..." : "Lưu tạm"}
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => submitAttendance(true)}
+                  disabled={saving || finalizing}
+                  className="h-11 bg-red-600 hover:bg-red-700 text-white font-bold text-xs sm:text-sm"
+                >
+                  <CheckCircle2 className="h-4 w-4 mr-1.5 shrink-0" />
+                  {finalizing ? "Đang chốt..." : "Chốt điểm danh"}
+                </Button>
+              </div>
+            </div>
+          )}
+
           {/* Khu vực Học bù & Buổi học lẻ phát sinh (ẩn toàn bộ giá đối với HLV) */}
           {session.class.classType === "monthly" && !isSheetLockedForViewer && (
-            <div className="grid gap-5 lg:grid-cols-2">
+            <div className="grid gap-4 sm:gap-5 lg:grid-cols-2">
               {/* 1. Học bù */}
-              <div className="rounded-2xl border border-sky-200 bg-sky-50/50 p-5 space-y-3">
-                <div className="flex items-center gap-2">
-                  <UserPlus className="h-5 w-5 text-sky-700" />
-                  <div>
+              <div className="min-w-0 overflow-hidden rounded-2xl border border-sky-200 bg-sky-50/50 p-4 sm:p-5 space-y-3">
+                <div className="flex items-start gap-2.5">
+                  <UserPlus className="h-5 w-5 text-sky-700 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
                     <h3 className="text-sm font-bold text-zinc-900">
                       Thêm học viên đi Học bù ({availableMakeups.length} buổi vắng chờ bù)
                     </h3>
@@ -1119,13 +1232,13 @@ export default function CoachClassAttendancePage({
                     Hiện không có học viên nào đang có buổi vắng chờ học bù.
                   </p>
                 ) : (
-                  <div className="space-y-2 max-h-60 overflow-y-auto">
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
                     {availableMakeups.map((m) => (
                       <div
                         key={m.missedAttendanceId}
-                        className="flex items-center justify-between rounded-xl border border-sky-200 bg-white px-3.5 py-2.5 text-xs"
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-sky-200 bg-white px-3.5 py-2.5 text-xs"
                       >
-                        <div>
+                        <div className="min-w-0">
                           <span className="font-mono font-bold text-red-600">{m.studentCode}</span>{" "}
                           <strong className="text-zinc-900">{m.fullName}</strong>
                           {m.isSameClass && (
@@ -1133,7 +1246,7 @@ export default function CoachClassAttendancePage({
                               Cùng lớp
                             </span>
                           )}
-                          <p className="text-zinc-500 mt-0.5">
+                          <p className="text-zinc-500 mt-0.5 break-words">
                             Bù buổi vắng ngày <strong>{m.missedDate}</strong> ({m.missedClassName})
                           </p>
                         </div>
@@ -1141,7 +1254,7 @@ export default function CoachClassAttendancePage({
                           size="sm"
                           variant="outline"
                           onClick={() => addMakeupStudent(m)}
-                          className="border-sky-300 text-sky-800 hover:bg-sky-50"
+                          className="h-10 sm:h-8 w-full sm:w-auto shrink-0 border-sky-300 text-sky-800 hover:bg-sky-50 font-semibold"
                         >
                           <PlusCircle className="h-3.5 w-3.5 mr-1" />
                           Cho học bù
@@ -1152,11 +1265,11 @@ export default function CoachClassAttendancePage({
                 )}
               </div>
 
-              {/* 2. Buổi học lẻ phát sinh */}
-              <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-5 space-y-3">
-                <div className="flex items-center gap-2">
-                  <Users className="h-5 w-5 text-amber-700" />
-                  <div>
+              {/* 2. Buổi học lẻ phát sinh — fix tràn nút ra ngoài khung */}
+              <div className="min-w-0 overflow-hidden rounded-2xl border border-amber-200 bg-amber-50/50 p-4 sm:p-5 space-y-3">
+                <div className="flex items-start gap-2.5">
+                  <Users className="h-5 w-5 text-amber-700 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
                     <h3 className="text-sm font-bold text-zinc-900">
                       Thêm học viên đi tập Buổi lẻ phát sinh
                       {isAdmin && session.class.extraSessionFee > 0
@@ -1177,11 +1290,11 @@ export default function CoachClassAttendancePage({
                     Tất cả học viên thuộc nhóm này đều đã có trong danh sách hôm nay.
                   </p>
                 ) : (
-                  <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 min-w-0">
                     <select
                       value={selectedExtraStudentId}
                       onChange={(e) => setSelectedExtraStudentId(e.target.value)}
-                      className="flex-1 rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-medium"
+                      className="h-11 w-full min-w-0 sm:flex-1 rounded-xl border border-amber-300 bg-white px-3 text-xs sm:text-sm font-medium truncate"
                     >
                       <option value="">— Chọn học viên tập thêm buổi lẻ —</option>
                       {availableExtras.map((ex) => (
@@ -1200,9 +1313,9 @@ export default function CoachClassAttendancePage({
                         )
                         if (target) addExtraStudent(target)
                       }}
-                      className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
+                      className="h-11 w-full sm:w-auto shrink-0 bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-bold px-4"
                     >
-                      <PlusCircle className="h-4 w-4 mr-1.5" />
+                      <PlusCircle className="h-4 w-4 mr-1.5 shrink-0" />
                       Thêm vào buổi học
                     </Button>
                   </div>
@@ -1215,15 +1328,15 @@ export default function CoachClassAttendancePage({
 
       {/* BẢNG LỊCH SỬ SĨ SỐ CÁC BUỔI HỌC CỦA LỚP */}
       <div className="rounded-2xl border border-border bg-white shadow-sm overflow-hidden">
-        <div className="px-5 py-3.5 bg-muted/60 border-b border-border flex items-center justify-between gap-2">
+        <div className="px-4 py-3.5 sm:px-5 bg-muted/60 border-b border-border flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <History className="h-4 w-4 text-red-600" />
+            <History className="h-4 w-4 text-red-600 shrink-0" />
             <h2 className="text-sm font-bold text-zinc-900">
               Lịch sử sĩ số các buổi học ({recentSessions.length} buổi)
             </h2>
           </div>
           <span className="text-xs text-zinc-500">
-            Bấm vào ngày bất kỳ để xem chi tiết điểm danh buổi đó
+            Chạm vào ngày bất kỳ để xem lại
           </span>
         </div>
 
@@ -1232,7 +1345,62 @@ export default function CoachClassAttendancePage({
             Lớp chưa có lịch sử buổi điểm danh nào.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Mobile card list */}
+            <div className="divide-y divide-border md:hidden">
+              {recentSessions.map((s) => {
+                const active = s.sessionDate === selectedDate
+                const finalized = Boolean(s.isFinalized || s.status === "completed")
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedDate(s.sessionDate)
+                      loadDayView(s.sessionDate, false)
+                    }}
+                    className={`w-full text-left p-3.5 space-y-2 transition-colors ${active ? "bg-red-50/70" : "hover:bg-muted/40"}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-bold text-zinc-900">{s.sessionDate}</p>
+                        <p className="text-xs text-zinc-500">{s.timeStart} – {s.timeEnd}</p>
+                      </div>
+                      {finalized ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[11px] font-bold">
+                          <CheckCircle2 className="h-3 w-3" /> Đã chốt
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-900 px-2.5 py-0.5 text-[11px] font-bold">
+                          Đang mở tạm
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5 text-center text-[11px]">
+                      <div className="rounded-lg bg-zinc-50 py-1">
+                        <span className="text-zinc-500 block">Sĩ số</span>
+                        <strong className="text-zinc-900">{s.summary.effectiveHeadcount ?? s.summary.totalMarked}</strong>
+                      </div>
+                      <div className="rounded-lg bg-emerald-50 py-1">
+                        <span className="text-emerald-700 block">Có mặt</span>
+                        <strong className="text-emerald-800">{s.summary.presentCount}</strong>
+                      </div>
+                      <div className="rounded-lg bg-amber-50 py-1">
+                        <span className="text-amber-700 block">Muộn</span>
+                        <strong className="text-amber-800">{s.summary.lateCount}</strong>
+                      </div>
+                      <div className="rounded-lg bg-red-50 py-1">
+                        <span className="text-red-700 block">Vắng</span>
+                        <strong className="text-red-700">{s.summary.absentCount}</strong>
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="bg-muted text-zinc-500 uppercase border-b border-border">
                 <tr>
@@ -1307,6 +1475,7 @@ export default function CoachClassAttendancePage({
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
     </div>
