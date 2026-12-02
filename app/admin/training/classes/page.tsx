@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import {
+  CalendarDays,
   CalendarPlus,
   Check,
   Edit3,
@@ -15,7 +16,7 @@ import { Button } from "@/components/ui/button"
 import { ClassScheduleTimeline, trainingWeekStart, useTrainingSchedulePreview } from "@/components/training/class-schedule-timeline"
 import { TrainingPagination, useTrainingPagination } from "@/components/training/training-pagination"
 import { useBusinessDate, useLiveRefresh } from "@/hooks/use-live-refresh"
-import { getBusinessDate } from "@/lib/utils"
+import { calendarDateFromKey, calendarDateKey, getBusinessDate } from "@/lib/utils"
 import { ApiBranch, ApiCourt, branchApi, courtApi } from "@/lib/api"
 import {
   CoachItem,
@@ -35,6 +36,7 @@ import {
   TrainingGroupType,
   TrainingMode,
   TrainingScheduleRequest,
+  TrainingSessionSchedule,
   TrainingWeekdayHours,
   WEEKDAY_LABELS,
 } from "@/lib/training-api"
@@ -46,6 +48,9 @@ const WEEKEND_DAYS = [6, 0]
 const KID_WEEKEND_HOURS = WEEKEND_DAYS.map((weekday) => ({ weekday, timeStart: "16:00", timeEnd: "18:00" }))
 const GA_CHIEN_HOURS = WEEKEND_DAYS.map((weekday) => ({ weekday, timeStart: "14:00", timeEnd: "16:00" }))
 type WeekdayHoursGroup = ReturnType<typeof groupClassHours>[number]
+type SessionDraft = Pick<TrainingSessionSchedule, "date" | "timeStart" | "timeEnd"> & { newDate: string; courtId: string }
+
+const formatSessionDate = (date: string) => date.split("-").reverse().join("/")
 
 function hasValidHours({ timeStart, timeEnd }: Pick<TrainingWeekdayHours, "timeStart" | "timeEnd">) {
   return Boolean(timeStart && timeEnd && timeStart < timeEnd)
@@ -86,9 +91,16 @@ export default function AdminTrainingClassesPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const [weekStart, setWeekStart] = useState("")
+  const [focusRequest, setFocusRequest] = useState<{ date: string; scroll?: boolean } | null>(null)
+  const [courtPickerDate, setCourtPickerDate] = useState<string | null>(null)
+  const courtPickerRef = useRef<HTMLInputElement>(null)
+  const [sessionDraft, setSessionDraft] = useState<SessionDraft | null>(null)
+  const [cancelSessionDate, setCancelSessionDate] = useState<string | null>(null)
+  const [savingSession, setSavingSession] = useState(false)
+  const [sessionFeedback, setSessionFeedback] = useState<{ date: string; message: string; error?: boolean } | null>(null)
   const today = useBusinessDate()
   const currentWeekStart = trainingWeekStart(today)
-  const visibleWeek = weekStart >= currentWeekStart ? weekStart : currentWeekStart
+  const visibleWeek = weekStart && (editing || weekStart >= currentWeekStart) ? weekStart : currentWeekStart
   const weekdayHours = useMemo(() => dayHours.filter((slot) => weekdays.includes(slot.weekday)), [dayHours, weekdays])
   const invalidWeekdays = new Set(weekdays.filter((day) =>
     !hasValidHours(weekdayHours.find((slot) => slot.weekday === day) ?? { timeStart, timeEnd }),
@@ -112,6 +124,18 @@ export default function AdminTrainingClassesPage() {
     }
   }, [modalOpen, branchId, courtIds, coachIds, editing?.id, weekdays, weekdayHours, timeStart, timeEnd, validHours, visibleWeek])
   const schedule = useTrainingSchedulePreview(scheduleRequest)
+  const dailyRequest = useMemo<TrainingScheduleRequest | null>(() => {
+    if (!modalOpen || !editing || !sessionDraft?.courtId || sessionDraft.newDate < today || !hasValidHours(sessionDraft)) return null
+    return {
+      branchId: editing.branchId, courtId: Number(sessionDraft.courtId), classId: editing.id,
+      date: sessionDraft.newDate, originalDate: sessionDraft.date, timeStart: sessionDraft.timeStart, timeEnd: sessionDraft.timeEnd,
+      weekdays: [], weekStart: trainingWeekStart(sessionDraft.newDate),
+    }
+  }, [modalOpen, editing, sessionDraft, today])
+  const dailySchedule = useTrainingSchedulePreview(dailyRequest)
+  const visibleSchedule = sessionDraft ? dailySchedule : schedule
+  const timetableWeek = dailyRequest?.weekStart ?? visibleWeek
+  const sessionBlocked = !dailyRequest || dailySchedule.loading || Boolean(dailySchedule.error || dailySchedule.data?.conflictCount)
   const editingCourtIdsKey = useMemo(() => {
     if (!editing) return ""
     const ids = editing.courtIds && editing.courtIds.length > 0
@@ -193,6 +217,11 @@ export default function AdminTrainingClassesPage() {
   )
 
   const openCreate = (existingClass?: TrainingClassItem) => {
+    setFocusRequest(null)
+    setCourtPickerDate(null)
+    setSessionDraft(null)
+    setCancelSessionDate(null)
+    setSessionFeedback(null)
     scheduleCustomized.current = false
     setHoursDraft(null)
     setEditing(null)
@@ -224,6 +253,11 @@ export default function AdminTrainingClassesPage() {
   }
 
   const openEdit = (cls: TrainingClassItem) => {
+    setFocusRequest(null)
+    setCourtPickerDate(null)
+    setSessionDraft(null)
+    setCancelSessionDate(null)
+    setSessionFeedback(null)
     setHoursDraft(null)
     setAddingTo(null)
     setEditing(cls)
@@ -262,6 +296,214 @@ export default function AdminTrainingClassesPage() {
     setHoursDraft((draft) => draft && { ...draft, weekdays: draft.weekdays.filter((day) => next.includes(day)) })
   }
 
+  const goToDate = (date: string, byCourtPicker = false) => {
+    setCourtPickerDate(byCourtPicker ? date : null)
+    setSessionDraft(null)
+    setCancelSessionDate(null)
+    setWeekStart(trainingWeekStart(date))
+    setFocusRequest({ date, scroll: !byCourtPicker })
+  }
+
+  const toggleCourtPicker = () => {
+    if (!editing) return
+    if (courtPickerDate) {
+      setCourtPickerDate(null)
+      setSessionDraft(null)
+      setCancelSessionDate(null)
+      return
+    }
+    const date = calendarDateFromKey(today)
+    const offset = Math.min(7, ...editing.weekdays.map((weekday) => (weekday - date.getDay() + 7) % 7))
+    date.setDate(date.getDate() + (offset === 7 ? 0 : offset))
+    goToDate(calendarDateKey(date), true)
+    requestAnimationFrame(() => courtPickerRef.current?.focus())
+  }
+
+  const showWeekday = (weekday: number) => {
+    const day = calendarDateFromKey(today)
+    day.setDate(day.getDate() + (weekday - day.getDay() + 7) % 7)
+    goToDate(calendarDateKey(day))
+  }
+
+  const saveSessionSchedule = async () => {
+    if (!editing || !sessionDraft || savingSession || sessionBlocked) return
+    setSavingSession(true)
+    setSessionFeedback(null)
+    const result = await trainingApi.updateClassSessionSchedule(editing.id, {
+      ...sessionDraft, courtId: Number(sessionDraft.courtId),
+    })
+    setSavingSession(false)
+    if (!result.success) {
+      setSessionFeedback({
+        date: sessionDraft.date, error: true,
+        message: result.message || "Không thể lưu lịch của buổi học.",
+      })
+      if (result.status === 409) dailySchedule.refresh()
+      return
+    }
+    setSessionDraft(null)
+    if (courtPickerDate) setCourtPickerDate(sessionDraft.newDate)
+    setWeekStart(trainingWeekStart(sessionDraft.newDate))
+    setFocusRequest({ date: sessionDraft.newDate, scroll: !courtPickerDate })
+    setSessionFeedback({ date: sessionDraft.newDate, message: "Đã lưu lịch riêng của buổi học." })
+    schedule.refresh()
+  }
+
+  const confirmCancelSession = async (date: string) => {
+    if (!editing || savingSession) return
+    setSavingSession(true)
+    setSessionFeedback(null)
+    const result = await trainingApi.cancelClassSession(editing.id, date)
+    setSavingSession(false)
+    if (!result.success) {
+      setSessionFeedback({ date, error: true, message: result.message || "Không thể hủy buổi học." })
+      if (result.status === 409) schedule.refresh()
+      return
+    }
+    setCancelSessionDate(null)
+    setSessionFeedback({
+      date,
+      message: editing.classType === "monthly" ? "Đã hủy buổi học và cập nhật học phí." : "Đã hủy buổi học.",
+    })
+    schedule.refresh()
+  }
+
+  const renderDayActions = (focusedDate: string, override?: TrainingSessionSchedule, inCourtPicker = false) => {
+    if (!editing?.isActive) return null
+    const draft = sessionDraft
+    const date = draft?.date ?? focusedDate
+    const weekday = calendarDateFromKey(date).getDay()
+    if (!draft && !override && !editing.weekdays.includes(weekday)) {
+      return inCourtPicker ? <p className="text-sm text-zinc-600">Lớp không có buổi học vào ngày đã chọn.</p> : null
+    }
+    const inactive = override?.status === "cancelled" || override?.status === "moved"
+    const confirmCancel = cancelSessionDate === date && !inactive
+    const hours = override ?? editing.weekdayHours?.find((slot) => slot.weekday === weekday) ?? editing
+    const courtName = override?.courtName ?? (editing.courts?.map((court) => court.name).join(", ") || editing.court?.name)
+    const feedback = sessionFeedback?.date === date ? sessionFeedback : null
+    const leaveCounts = schedule.data?.leaveCounts?.filter((item) => item.date === date)
+    const approved = leaveCounts?.find((item) => item.status === "approved")?.count ?? 0
+    const pending = leaveCounts?.find((item) => item.status === "pending")?.count ?? 0
+    const editingBlocked = saving || savingSession || !schedule.data || Boolean(schedule.error)
+    const updateDraft = (field: "newDate" | "courtId" | "timeStart" | "timeEnd", value: string) => {
+      setSessionDraft((current) => current && { ...current, [field]: value })
+      setSessionFeedback(null)
+    }
+    return (
+      <div className="space-y-2">
+        {inCourtPicker && !draft && (
+          <p className="text-sm font-medium text-zinc-800">
+            {override?.status === "cancelled" ? "Buổi học đã hủy."
+              : override?.status === "moved" && override.movedTo ? `Buổi học đã dời sang ngày ${formatSessionDate(override.movedTo)}.`
+                : `${hours.timeStart}–${hours.timeEnd}${courtName ? ` · ${courtName}` : ""}`}
+          </p>
+        )}
+        {!draft && !inactive && leaveCounts && (
+          <p className="text-xs text-zinc-700">
+            {approved || pending ? `Xin nghỉ · ${approved} đã duyệt · ${pending} chờ duyệt` : "Chưa có phiếu xin nghỉ."}
+          </p>
+        )}
+        {draft ? (
+          <fieldset disabled={savingSession} className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3">
+            <legend className="px-1 font-semibold text-zinc-900">Sửa buổi ngày {formatSessionDate(draft.date)}</legend>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="min-w-0 space-y-1 text-xs font-medium text-zinc-700">
+                <span>Ngày học</span>
+                <input type="date" min={today} value={draft.newDate} onChange={(e) => updateDraft("newDate", e.target.value)}
+                  className="block min-h-10 w-full rounded-lg border border-border bg-white px-2 text-base" />
+              </label>
+              <label className="min-w-0 space-y-1 text-xs font-medium text-zinc-700">
+                <span>Bắt đầu</span>
+                <input type="time" value={draft.timeStart} onChange={(e) => updateDraft("timeStart", e.target.value)}
+                  className="block min-h-10 w-full rounded-lg border border-border bg-white px-2 text-base" />
+              </label>
+              <label className="min-w-0 space-y-1 text-xs font-medium text-zinc-700">
+                <span>Kết thúc</span>
+                <input type="time" value={draft.timeEnd} onChange={(e) => updateDraft("timeEnd", e.target.value)}
+                  className="block min-h-10 w-full rounded-lg border border-border bg-white px-2 text-base" />
+              </label>
+              <label className="min-w-0 space-y-1 text-xs font-medium text-zinc-700">
+                <span>Sân của buổi học</span>
+                <select value={draft.courtId} onChange={(e) => updateDraft("courtId", e.target.value)}
+                  className="block min-h-10 w-full rounded-lg border border-border bg-white px-2 text-base">
+                  <option value="">Chọn sân</option>
+                  {courts.filter((court) => court.branchId === editing.branchId).map((court) => (
+                    <option key={court.id} value={court.id}>{court.name}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {draft.newDate < today && <p className="text-sm text-red-700">Chọn ngày học từ hôm nay trở đi.</p>}
+            {!hasValidHours(draft) && <p className="text-sm text-red-700">Nhập giờ bắt đầu và giờ kết thúc sau giờ bắt đầu.</p>}
+            {inCourtPicker && dailySchedule.loading && <p role="status" className="text-sm text-zinc-600">Đang kiểm tra lịch sân và HLV…</p>}
+            {inCourtPicker && dailySchedule.error && (
+              <div className="flex flex-wrap items-center gap-2 text-sm text-red-800" role="alert">
+                <p>{dailySchedule.error}</p>
+                <Button type="button" size="sm" variant="outline" onClick={dailySchedule.refresh}>Kiểm tra lại</Button>
+              </div>
+            )}
+            {inCourtPicker && Boolean(dailySchedule.data?.conflictCount) && (
+              <p role="alert" className="text-sm font-medium text-red-800">
+                Trùng {dailySchedule.data?.conflictCount} khung giờ. Chọn giờ hoặc sân khác.
+              </p>
+            )}
+            {draft.newDate && draft.newDate !== draft.date && (approved > 0 || pending > 0) && (
+              <p className="text-xs text-zinc-700">Các phiếu xin nghỉ của ngày cũ sẽ được hủy khi dời buổi.</p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" disabled={savingSession || sessionBlocked} onClick={saveSessionSchedule}>
+                {savingSession ? "Đang lưu..." : "Lưu riêng buổi này"}
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => { setSessionDraft(null); setSessionFeedback(null) }}>
+                Hủy đổi buổi
+              </Button>
+            </div>
+          </fieldset>
+        ) : confirmCancel ? (
+          <fieldset disabled={savingSession} className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3">
+            <legend className="px-1 font-semibold text-red-900">Hủy buổi ngày {formatSessionDate(date)}</legend>
+            <p className="text-sm text-zinc-800">
+              {hours.timeStart}–{hours.timeEnd}
+              {editing.classType === "monthly" ? ". Buổi này sẽ được trừ khỏi học phí. Học phí đã thanh toán sẽ được ghi có cho kỳ tiếp theo." : ". Buổi hủy không tính vào số buổi đã học của gói."}
+              {(approved > 0 || pending > 0) && " Các phiếu xin nghỉ của buổi này cũng sẽ được hủy."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" variant="destructive" onClick={() => confirmCancelSession(date)}>
+                {savingSession ? "Đang hủy..." : "Xác nhận hủy buổi"}
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => { setCancelSessionDate(null); setSessionFeedback(null) }}>
+                Quay lại
+              </Button>
+            </div>
+          </fieldset>
+        ) : !inactive && (
+          <div className="flex flex-wrap gap-2">
+            {date >= today && (
+              <Button type="button" size="sm" variant="outline" disabled={editingBlocked} onClick={() => {
+                const court = override?.courtId ?? editing.courtId
+                setSessionFeedback(null)
+                setSessionDraft({ date, newDate: date, timeStart: hours.timeStart, timeEnd: hours.timeEnd, courtId: court ? String(court) : "" })
+              }}>
+                {inCourtPicker ? "Chọn sân cho buổi này" : "Đổi ngày, giờ và sân"}
+              </Button>
+            )}
+            <Button type="button" size="sm" variant="outline" className="text-red-700" disabled={editingBlocked} onClick={() => {
+              setSessionFeedback(null)
+              setCancelSessionDate(date)
+            }}>
+              Hủy buổi học
+            </Button>
+          </div>
+        )}
+        {feedback && (
+          <p role={feedback.error ? "alert" : "status"} className={feedback.error ? "text-red-700" : "text-green-800"}>
+            {feedback.message}
+          </p>
+        )}
+      </div>
+    )
+  }
+
   const updateDayHours = (weekday: number, field: "timeStart" | "timeEnd", value: string) => {
     scheduleCustomized.current = true
     setError("")
@@ -294,6 +536,7 @@ export default function AdminTrainingClassesPage() {
 
   const handleSaveClass = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (sessionDraft || cancelSessionDate || savingSession) return
     if (!name.trim() || coachIds.length === 0 || !branchId || courtIds.length === 0 || weekdays.length === 0) {
       setError("Vui lòng điền tên lớp, chọn ít nhất 1 HLV, cơ sở, ít nhất 1 sân tập và ít nhất một ngày học")
       return
@@ -544,7 +787,7 @@ export default function AdminTrainingClassesPage() {
               <h2 className="text-lg font-bold text-zinc-900">
                 {editing ? `Sửa ca học · ${editing.name}` : addingTo ? `Thêm khung giờ · ${categoryName}` : "Tạo lớp học mới"}
               </h2>
-              <button onClick={() => setModalOpen(false)} type="button" aria-label="Đóng" className="grid size-11 shrink-0 place-items-center rounded-lg text-zinc-500 hover:bg-muted">
+              <button onClick={() => setModalOpen(false)} disabled={savingSession} type="button" aria-label="Đóng" className="grid size-11 shrink-0 place-items-center rounded-lg text-zinc-500 hover:bg-muted">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -745,13 +988,19 @@ export default function AdminTrainingClassesPage() {
                 </div>
 
                 <div>
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                     <label className="block text-xs font-semibold text-zinc-700">
-                      Sân tập * <span className="font-normal text-zinc-500">(có thể chọn nhiều sân)</span>
+                      Sân tập hằng tuần * <span className="font-normal text-zinc-500">(có thể chọn nhiều sân)</span>
                     </label>
-                    <span className="text-xs font-semibold text-red-700">
-                      Đã chọn {courtIds.length} sân
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold text-red-700">Đã chọn {courtIds.length} sân</span>
+                      {editing?.isActive && (
+                        <Button type="button" size="sm" variant="outline" aria-expanded={Boolean(courtPickerDate)}
+                          aria-controls="class-court-picker" disabled={saving || savingSession} onClick={toggleCourtPicker}>
+                          <CalendarDays className="size-4" aria-hidden /> Đặt sân theo ngày
+                        </Button>
+                      )}
+                    </div>
                   </div>
                   {!branchId ? (
                     <p className="rounded-xl border border-dashed border-border px-3 py-2 text-xs text-zinc-500">
@@ -798,6 +1047,25 @@ export default function AdminTrainingClassesPage() {
                       })}
                     </div>
                   )}
+                  {courtPickerDate && (
+                    <section id="class-court-picker" aria-label="Đặt sân theo ngày" className="mt-2 space-y-3 rounded-xl border border-blue-200 bg-blue-50/40 p-3 sm:p-4">
+                      <label className="flex flex-wrap items-center gap-2 text-sm font-semibold text-zinc-900">
+                        Ngày cần đặt sân
+                        <input ref={courtPickerRef} type="date" value={courtPickerDate} disabled={savingSession}
+                          onChange={(event) => { if (event.target.value) goToDate(event.target.value, true) }}
+                          className="min-h-10 rounded-lg border border-border bg-white px-2 tabular-nums" />
+                      </label>
+                      {schedule.loading ? <p role="status" className="text-sm text-zinc-600">Đang tải lịch buổi học…</p>
+                        : schedule.error ? (
+                          <div className="flex flex-wrap items-center gap-2 text-sm text-red-800" role="alert">
+                            <p>{schedule.error}</p>
+                            <Button type="button" size="sm" variant="outline" onClick={schedule.refresh}>Tải lại lịch</Button>
+                          </div>
+                        ) : schedule.data ? renderDayActions(courtPickerDate, schedule.data.sessionOverrides?.find((slot) => slot.date === courtPickerDate), true)
+                          : <p className="text-sm text-zinc-600">Chọn cơ sở, sân và giờ học hợp lệ để tải lịch buổi học.</p>}
+                    </section>
+                  )}
+                  {!editing && <p className="mt-2 text-xs text-zinc-600">Để đặt sân theo ngày, lưu ca học rồi mở <strong>Sửa ca</strong>.</p>}
                 </div>
               </div>
 
@@ -824,7 +1092,11 @@ export default function AdminTrainingClassesPage() {
                         <button
                           type="button"
                           aria-pressed={active}
-                          onClick={() => changeWeekdays(active ? weekdays.filter((d) => d !== day) : [...weekdays, day])}
+                          disabled={savingSession}
+                          onClick={() => {
+                            changeWeekdays(active ? weekdays.filter((d) => d !== day) : [...weekdays, day])
+                            if (!active) showWeekday(day)
+                          }}
                           className={`flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm font-bold transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-700 ${
                             active ? "bg-red-50 text-red-900" : "text-zinc-700 hover:bg-muted"
                           }`}
@@ -927,26 +1199,51 @@ export default function AdminTrainingClassesPage() {
                 )}
               </section>
 
-              {courtIds.length > 0 && validHours ? (
+              {courtIds.length === 0 && weekdays.length > 0 && (
+                <p className="text-sm text-zinc-600">Chọn ít nhất 1 sân tập để kiểm tra lịch trống.</p>
+              )}
+              {weekdays.length > 0 || sessionDraft ? (
                 <ClassScheduleTimeline
-                  weekStart={visibleWeek} currentWeekStart={currentWeekStart} today={today}
-                  timeStart={timeStart} timeEnd={timeEnd} weekdays={weekdays} weekdayHours={weekdayHours}
-                  preview={schedule.data} loading={schedule.loading} error={schedule.error}
-                  onWeekChange={setWeekStart} onRetry={schedule.refresh}
-                  enforceConflicts={enforceConflicts}
+                  weekStart={timetableWeek} currentWeekStart={currentWeekStart} today={today}
+                  timeStart={sessionDraft?.timeStart ?? timeStart} timeEnd={sessionDraft?.timeEnd ?? timeEnd}
+                  weekdays={weekdays} weekdayHours={sessionDraft ? undefined : weekdayHours}
+                  date={sessionDraft?.newDate || undefined}
+                  focusProposedDate={Boolean(sessionDraft)}
+                  proposedCourtName={sessionDraft ? courts.find((court) => court.id === Number(sessionDraft.courtId))?.name : undefined}
+                  preview={visibleSchedule.data} loading={visibleSchedule.loading} error={visibleSchedule.error}
+                  sessionOverrides={sessionDraft ? undefined : schedule.data?.sessionOverrides}
+                  onWeekChange={(week) => { setCourtPickerDate(null); setWeekStart(week); setSessionDraft(null); setCancelSessionDate(null) }} onRetry={visibleSchedule.refresh}
+                  onFocusDay={(date) => {
+                    if (courtPickerDate && date !== (sessionDraft?.newDate ?? courtPickerDate)) {
+                      goToDate(date, true)
+                      courtPickerRef.current?.focus()
+                      return
+                    }
+                    if (sessionDraft && sessionDraft.newDate !== date) {
+                      setWeekStart(timetableWeek)
+                      setFocusRequest({ date })
+                      setSessionDraft(null)
+                    }
+                    if (cancelSessionDate !== date) setCancelSessionDate(null)
+                  }}
+                  focusRequest={focusRequest} renderDayActions={courtPickerDate ? undefined : renderDayActions}
+                  enforceConflicts={Boolean(sessionDraft) || enforceConflicts}
+                  navigationDisabled={savingSession}
+                  allowPastWeeks={Boolean(editing)}
+                  onDateJump={editing ? goToDate : undefined}
                 />
-              ) : (courtIds.length === 0 || !weekdays.length) && (
+              ) : (
                 <p className="rounded-xl border border-border bg-zinc-50 p-3 text-sm text-zinc-600">
-                  {weekdays.length ? "Chọn ít nhất 1 sân tập để xem thời khóa biểu." : "Chọn ít nhất một ngày mở lớp."}
+                  Chọn ít nhất một ngày mở lớp.
                 </p>
               )}
 
               {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">{error}</p>}
               <div className="sticky bottom-0 z-20 -mx-4 flex justify-end gap-2 border-t border-border bg-white px-4 py-3 sm:-mx-6 sm:px-6">
-                <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
+                <Button type="button" variant="outline" disabled={savingSession} onClick={() => setModalOpen(false)}>
                   Hủy
                 </Button>
-                <Button type="submit" disabled={saving || scheduleBlocked || !validHours} className="bg-red-600 hover:bg-red-700 text-white">
+                <Button type="submit" disabled={saving || savingSession || Boolean(sessionDraft || cancelSessionDate) || scheduleBlocked || !validHours} className="bg-red-600 hover:bg-red-700 text-white">
                   {saving ? "Đang lưu..." : editing || addingTo ? "Lưu ca học" : "Tạo lớp học"}
                 </Button>
               </div>

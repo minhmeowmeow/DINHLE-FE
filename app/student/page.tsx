@@ -302,6 +302,15 @@ function StudentPortalContent() {
                           📅 Lịch lớp riêng: {formatClassHours(c)}
                         </p>
                       )}
+                      {c.sessionOverrides?.map(({ date, timeStart, timeEnd, courtName, status, movedTo }) => (
+                        <p key={date} className={`rounded-lg px-2 py-1 text-xs font-medium ${status === "cancelled" ? "bg-red-50 text-red-900" : "bg-blue-50 text-blue-900"}`}>
+                          {status === "cancelled"
+                            ? `Đã hủy buổi ngày ${date.split("-").reverse().join("/")}`
+                            : status === "moved" && movedTo
+                              ? `Buổi ngày ${date.split("-").reverse().join("/")} dời sang ${movedTo.split("-").reverse().join("/")}`
+                              : `Lịch đổi ngày ${date.split("-").reverse().join("/")} · ${timeStart}–${timeEnd}${courtName ? ` · ${courtName}` : ""}`}
+                        </p>
+                      ))}
                       <p className="text-xs text-zinc-500">👨‍🏫 HLV: {c.coachName}</p>
                     </div>
                   ))}
@@ -485,6 +494,11 @@ function StudentPortalContent() {
                 </h2>
               </div>
 
+              {(portal.profile.tuitionCredit ?? 0) > 0 && (
+                <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800">
+                  Có {formatCurrencyVND(portal.profile.tuitionCredit ?? 0)} ghi có từ các buổi đã hủy. Số tiền này được trừ khi lập bảng học phí tiếp theo.
+                </p>
+              )}
               {portal.unbilledByMonth?.length > 0 && (
                 <div className="space-y-2.5">
                   {portal.unbilledByMonth.map((u: any) => (
@@ -520,6 +534,7 @@ function StudentPortalContent() {
                           ) : (
                             <>Thanh toán trọn gói {u.scheduledSessions} buổi kèm riêng.</>
                           )}
+                          {u.tuitionCreditApplied > 0 && ` · Trừ ${formatCurrencyVND(u.tuitionCreditApplied)} ghi có`}
                         </p>
                       </div>
                       <div className="flex items-center gap-3">
@@ -580,6 +595,12 @@ function StudentPortalContent() {
                             : ""}{" "}
                           · Đi học thực tế: {st.attendedCount} buổi
                         </p>
+                        {(st.tuitionCreditApplied ?? 0) > 0 && (
+                          <p className="mt-1 text-xs font-medium text-emerald-800">Đã trừ {formatCurrencyVND(st.tuitionCreditApplied ?? 0)} ghi có</p>
+                        )}
+                        {(st.cancelledSessionsAfterPayment ?? 0) > 0 && (
+                          <p className="mt-1 text-xs text-zinc-600">{st.cancelledSessionsAfterPayment} buổi đã hủy sau khi thanh toán</p>
+                        )}
                         {st.status === "paid" && st.paidAt && (
                           <p className="mt-1 text-xs text-zinc-600">Thanh toán lúc {formatTuitionPaidAt(st.paidAt)}</p>
                         )}

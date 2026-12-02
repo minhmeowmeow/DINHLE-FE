@@ -1,12 +1,12 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { trainingApi, type TrainingScheduleEntry, type TrainingSchedulePreview, type TrainingScheduleRequest, type TrainingWeekdayHours } from "@/lib/training-api"
+import { trainingApi, type TrainingScheduleEntry, type TrainingSchedulePreview, type TrainingScheduleRequest, type TrainingSessionSchedule, type TrainingWeekdayHours } from "@/lib/training-api"
 import { calendarDateFromKey, calendarDateKey, cn, getWeekDays } from "@/lib/utils"
 
-type TimelineEntry = Omit<TrainingScheduleEntry, "kind"> & { kind: TrainingScheduleEntry["kind"] | "proposed" }
+type TimelineEntry = Omit<TrainingScheduleEntry, "kind"> & { kind: TrainingScheduleEntry["kind"] | "proposed" | "override" }
 
 const styles = {
   training: { label: "Lịch học", className: "border-teal-500 bg-teal-100 text-teal-950" },
@@ -17,6 +17,7 @@ const styles = {
   proposed: { label: "Giờ đang chọn", className: "border-blue-600 border-dashed bg-blue-100 text-blue-950" },
 }
 const conflictStyle = "border-red-600 bg-red-100 text-red-950"
+const overrideStyle = "border-blue-600 bg-blue-100 text-blue-950"
 const laneHeight = 36
 
 function minutes(time: string) {
@@ -34,7 +35,7 @@ function isLesson(entry: TimelineEntry) {
 }
 
 function entryTitle(entry: TimelineEntry) {
-  return isLesson(entry) ? `${styles[entry.kind].label} · ${entry.label}` : entry.label
+  return entry.kind === "training" || entry.kind === "trial" ? `${styles[entry.kind].label} · ${entry.label}` : entry.label
 }
 
 function conflictReason(entry: Pick<TrainingScheduleEntry, "resource" | "courtName">) {
@@ -44,7 +45,7 @@ function conflictReason(entry: Pick<TrainingScheduleEntry, "resource" | "courtNa
 }
 
 function ScheduleOwnerDetails({ entry }: { entry: TimelineEntry }) {
-  if (entry.kind === "proposed") return null
+  if (entry.kind === "proposed" || entry.kind === "override") return null
 
   const account = entry.owner?.account
   return (
@@ -62,7 +63,7 @@ function ScheduleOwnerDetails({ entry }: { entry: TimelineEntry }) {
 }
 
 function overlapsProposed(entry: TimelineEntry, proposed?: TimelineEntry) {
-  return proposed && entry.kind !== "proposed" &&
+  return proposed && entry.kind !== "proposed" && entry.kind !== "override" &&
     entry.timeStart < proposed.timeEnd && proposed.timeStart < entry.timeEnd
 }
 
@@ -94,7 +95,7 @@ export function useTrainingSchedulePreview(request: TrainingScheduleRequest | nu
     const timeout = window.setTimeout(async () => {
       const response = await trainingApi.previewClassSchedule(request, controller.signal)
       if (controller.signal.aborted) return
-      const message = response.status === 400 && response.message
+      const message = (response.status === 400 || response.status === 409) && response.message
       setResult({ key, data: response.data, error: response.success ? undefined : message || "Không tải được thời khóa biểu. Thử lại để kiểm tra giờ trống." })
     }, 250)
     return () => {
@@ -108,7 +109,7 @@ export function useTrainingSchedulePreview(request: TrainingScheduleRequest | nu
 
 export function ClassScheduleTimeline({
   weekStart, currentWeekStart, today, timeStart, timeEnd, weekdays, weekdayHours, date, preview, loading, error,
-  onWeekChange, onRetry, enforceConflicts,
+  onWeekChange, onRetry, enforceConflicts, focusRequest, onFocusDay, sessionOverrides, renderDayActions, proposedCourtName, navigationDisabled, allowPastWeeks, onDateJump, focusProposedDate,
 }: {
   weekStart: string
   currentWeekStart: string
@@ -124,23 +125,40 @@ export function ClassScheduleTimeline({
   onWeekChange: (weekStart: string) => void
   onRetry: () => void
   enforceConflicts: boolean
+  focusRequest?: { date: string; scroll?: boolean } | null
+  onFocusDay?: (date: string) => void
+  sessionOverrides?: TrainingSessionSchedule[]
+  renderDayActions?: (date: string, override?: TrainingSessionSchedule) => ReactNode
+  proposedCourtName?: string
+  navigationDisabled?: boolean
+  allowPastWeeks?: boolean
+  onDateJump?: (date: string) => void
+  focusProposedDate?: boolean
 }) {
-  const [focus, setFocus] = useState<{ date: string; entry?: TimelineEntry }>({ date: "" })
+  const [focus, setFocus] = useState<{ date: string; entry?: TimelineEntry; request?: typeof focusRequest }>({ date: "" })
   const trackRef = useRef<HTMLDivElement>(null)
   const hoursRef = useRef<HTMLDivElement>(null)
+  const dayHeadingRef = useRef<HTMLHeadingElement>(null)
+  const focusedDate = focus.request === focusRequest ? focus.date : focusRequest?.date
   const days = getWeekDays(calendarDateFromKey(weekStart)).map((day) => {
     const key = calendarDateKey(day.date)
+    const override = sessionOverrides?.find((session) => session.date === key)
+    const inactive = override?.status === "cancelled" || override?.status === "moved" ? override.status : undefined
     const isScheduledDay = date ? key === date : key >= today && weekdays.includes(day.date.getDay())
     const hours = weekdayHours?.find((slot) => slot.weekday === day.date.getDay()) ?? { timeStart, timeEnd }
-    const proposed: TimelineEntry[] = isScheduledDay && hours.timeStart && hours.timeEnd && hours.timeStart < hours.timeEnd
-      ? [{ date: key, timeStart: hours.timeStart, timeEnd: hours.timeEnd, label: "Giờ đang chọn", kind: "proposed", resource: "court" }]
+    const proposed: TimelineEntry[] = isScheduledDay && (!override || key === date) && hours.timeStart && hours.timeEnd && hours.timeStart < hours.timeEnd
+      ? [{ date: key, timeStart: hours.timeStart, timeEnd: hours.timeEnd, label: "Giờ đang chọn", kind: "proposed", resource: "court", courtName: proposedCourtName }]
       : []
-    const entries = [...(preview?.entries.filter((entry) => entry.date === key) ?? []), ...proposed]
+    const saved: TimelineEntry[] = override && !inactive && key !== date
+      ? [{ ...override, label: "Lịch riêng của buổi học", kind: "override", resource: "court" }]
+      : []
+    const entries = [...(preview?.entries.filter((entry) => entry.date === key) ?? []), ...saved, ...proposed]
       .sort((a, b) => a.timeStart.localeCompare(b.timeStart))
-    return { ...day, key, entries, proposed: proposed[0] }
+    return { ...day, key, entries, override, inactive, proposed: proposed[0] }
   })
-  const focusedDay = days.find((day) => day.key === focus.date) ?? days.find((day) => day.proposed) ?? days[0]
-  const visibleEntries = loading || error ? focusedDay.entries.filter((entry) => entry.kind === "proposed") : focusedDay.entries
+  const selectedDate = focusProposedDate ? date : focusedDate
+  const focusedDay = days.find((day) => day.key === selectedDate) ?? days.find((day) => day.proposed || day.override) ?? days[0]
+  const visibleEntries = focusedDay.entries
   const entries = days.flatMap((day) => day.entries)
   const start = Math.floor(Math.min(6 * 60, ...entries.map((entry) => minutes(entry.timeStart))) / 60) * 60
   const end = Math.ceil(Math.max(22 * 60, ...entries.map((entry) => minutes(entry.timeEnd))) / 60) * 60
@@ -148,10 +166,10 @@ export function ClassScheduleTimeline({
   const ticks = Array.from({ length: (end - start) / 60 + 1 }, (_, index) => start + index * 60)
   const conflictCount = preview?.conflictCount ?? 0
   const conflicts = preview?.conflicts ?? []
-  const clickedEntry = focusedDay.key === focus.date && visibleEntries.find((entry) =>
-    entry.timeStart === focus.entry?.timeStart && entry.timeEnd === focus.entry?.timeEnd,
+  const clickedEntry = focus.request === focusRequest && focusedDay.key === focus.date && visibleEntries.find((entry) =>
+    entry.kind === focus.entry?.kind && entry.timeStart === focus.entry.timeStart && entry.timeEnd === focus.entry.timeEnd,
   )
-  const focusEntry = clickedEntry || focusedDay.proposed || visibleEntries[0]
+  const focusEntry = clickedEntry || focusedDay.proposed || focusedDay.override || visibleEntries[0]
   const focusStart = focusEntry?.timeStart ?? timeStart
   const focusEnd = focusEntry?.timeEnd ?? timeEnd
 
@@ -163,12 +181,24 @@ export function ClassScheduleTimeline({
     const hoursBounds = hours.getBoundingClientRect()
     const hoursStart = hoursBounds.left - track.getBoundingClientRect().left + track.scrollLeft
     track.scrollLeft = hoursStart + ratio * hoursBounds.width - track.clientWidth / 2
-  }, [focusStart, focusEnd, start, end, weekStart])
+  }, [focusStart, focusEnd, start, end, weekStart, focusedDay.key])
+
+  useEffect(() => {
+    if (!focusRequest || focusRequest.scroll === false) return
+    dayHeadingRef.current?.focus({ preventScroll: true })
+    dayHeadingRef.current?.scrollIntoView({ block: "start", inline: "nearest" })
+  }, [focusRequest])
+
+  const selectDay = (date: string, entry?: TimelineEntry) => {
+    setFocus({ date, entry, request: focusRequest })
+    onFocusDay?.(date)
+    if (renderDayActions) dayHeadingRef.current?.scrollIntoView({ block: "nearest" })
+  }
 
   const renderConflict = (entry: TrainingScheduleEntry, index: number) => (
     <li key={index} className="space-y-1.5 rounded-lg border border-red-200 bg-white p-3">
-      <button type="button" className="text-left font-bold underline underline-offset-2" onClick={() => {
-        setFocus({ date: entry.date, entry })
+      <button type="button" disabled={navigationDisabled} className="text-left font-bold underline underline-offset-2" onClick={() => {
+        selectDay(entry.date, entry)
         onWeekChange(trainingWeekStart(entry.date))
       }}>
         {entryTitle(entry)} · {dateLabel(entry.date)} · {entry.timeStart}–{entry.timeEnd}
@@ -182,12 +212,20 @@ export function ClassScheduleTimeline({
     <section aria-label="Thời khóa biểu sân tập" className="@container min-w-0 space-y-4 rounded-2xl border border-border bg-zinc-50 p-3 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-lg font-bold text-zinc-900 sm:text-xl">Thời khóa biểu sân tập</h3>
+        {onDateJump && (
+          <label className="flex flex-wrap items-center gap-2 text-sm font-medium text-zinc-700">
+            Chọn ngày
+            <input type="date" value={focusedDay.key} disabled={navigationDisabled || Boolean(date)}
+              onChange={(event) => { if (event.target.value) onDateJump(event.target.value) }}
+              className="min-h-10 rounded-lg border border-border bg-white px-2 tabular-nums" />
+          </label>
+        )}
         <div className="flex items-center gap-2 sm:gap-3">
-          <Button type="button" variant="outline" size="icon" className="size-11" aria-label="Xem tuần trước" disabled={weekStart <= currentWeekStart} onClick={() => onWeekChange(trainingWeekStart(weekStart, -1))}>
+          <Button type="button" variant="outline" size="icon" className="size-11" aria-label="Xem tuần trước" disabled={navigationDisabled || (!allowPastWeeks && weekStart <= currentWeekStart)} onClick={() => onWeekChange(trainingWeekStart(weekStart, -1))}>
             <ChevronLeft aria-hidden />
           </Button>
           <span className="text-sm font-bold tabular-nums text-zinc-900 sm:text-base">Tuần {days[0].label} – {days[6].label}</span>
-          <Button type="button" variant="outline" size="icon" className="size-11" aria-label="Xem tuần sau" onClick={() => onWeekChange(trainingWeekStart(weekStart, 1))}>
+          <Button type="button" variant="outline" size="icon" className="size-11" aria-label="Xem tuần sau" disabled={navigationDisabled} onClick={() => onWeekChange(trainingWeekStart(weekStart, 1))}>
             <ChevronRight aria-hidden />
           </Button>
         </div>
@@ -246,11 +284,12 @@ export function ClassScheduleTimeline({
             const selected = focusedDay === day
             return (
               <div key={day.key} className={cn("grid grid-cols-[5.75rem_1fr] items-stretch border-t border-zinc-200 pr-3", selected ? "bg-blue-50/65" : day.key < today && "bg-zinc-50/70")}>
-                <button type="button" aria-pressed={selected} aria-label={`Xem ${day.dayName}, ngày ${dateLabel(day.key)}`}
-                  onClick={() => setFocus({ date: day.key })}
+                <button type="button" disabled={navigationDisabled} aria-pressed={selected} aria-label={`Xem ${day.dayName}, ngày ${dateLabel(day.key)}`}
+                  onClick={() => selectDay(day.key)}
                   className={cn("sticky left-0 z-20 flex flex-col items-start justify-center border-r border-zinc-200 px-3 text-sm leading-snug hover:bg-blue-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring", selected ? "bg-blue-100 font-bold text-blue-950" : "bg-white text-zinc-700")}>
                   <span className="font-bold">{day.dayName}</span>
                   <span className="text-xs tabular-nums">{day.label}</span>
+                  {day.inactive && <span className="text-xs text-red-700">{day.inactive === "moved" ? "Đã dời" : "Đã hủy"}</span>}
                 </button>
                 <div className="relative mx-6" style={{ height: laneCount * laneHeight + 16 }}>
                   {ticks.map((tick, index) => (
@@ -260,9 +299,9 @@ export function ClassScheduleTimeline({
                     const conflict = overlapsProposed(entry, day.proposed)
                     const label = `${entry.timeStart}–${entry.timeEnd} · ${entryTitle(entry)}${conflict ? " · Trùng giờ" : ""}`
                     return (
-                      <button type="button" key={index} title={label} aria-label={`${dateLabel(day.key)} · ${label}`}
-                        onClick={() => setFocus({ date: day.key, entry })}
-                        className={cn("@container absolute flex h-8 min-w-[3px] items-center justify-center rounded-md border text-sm font-semibold tabular-nums hover:brightness-95 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-ring", styles[entry.kind].className, conflict && conflictStyle)}
+                      <button type="button" disabled={navigationDisabled} key={index} title={label} aria-label={`${dateLabel(day.key)} · ${label}`}
+                        onClick={() => selectDay(day.key, entry)}
+                        className={cn("@container absolute flex h-8 min-w-[3px] items-center justify-center rounded-md border text-sm font-semibold tabular-nums hover:brightness-95 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-ring", entry.kind === "override" ? overrideStyle : styles[entry.kind].className, conflict && conflictStyle)}
                         style={{ left: position(minutes(entry.timeStart)), right: `${100 - ((minutes(entry.timeEnd) - start) / (end - start)) * 100}%`, top: lane * laneHeight + 10 }}>
                         <span aria-hidden className="invisible max-w-full truncate whitespace-nowrap @min-[3rem]:visible">
                           {entry.timeStart}<span className="hidden @min-[5.5rem]:inline">–{entry.timeEnd}</span>
@@ -279,7 +318,15 @@ export function ClassScheduleTimeline({
       <p className="text-xs text-zinc-600 @min-[64rem]:hidden">Kéo ngang để xem các giờ khác.</p>
 
       <div className="space-y-2.5 rounded-xl border border-border bg-white p-3 text-sm sm:p-4">
-        <h4 className="font-bold text-zinc-900">Lịch ngày {dateLabel(focusedDay.key)} · {focusedDay.dayName}</h4>
+        <h4 ref={dayHeadingRef} tabIndex={-1} className="scroll-mt-5 font-bold text-zinc-900">Lịch ngày {dateLabel(focusedDay.key)} · {focusedDay.dayName}</h4>
+        {focusedDay.inactive && !date && (
+          <p className="font-semibold text-red-800">
+            {focusedDay.inactive === "moved" && focusedDay.override?.movedTo
+              ? `Buổi học đã dời sang ngày ${dateLabel(focusedDay.override.movedTo)}.`
+              : "Buổi học đã hủy."}
+          </p>
+        )}
+        {renderDayActions?.(focusedDay.key, focusedDay.override)}
         <div aria-live="polite" className="space-y-2">
           {loading && <p className="text-zinc-600">Đang kiểm tra lịch…</p>}
           {error && (
@@ -291,10 +338,12 @@ export function ClassScheduleTimeline({
           {visibleEntries.length > 0 && (
             <ul className="grid gap-2 @min-[40rem]:grid-cols-2">
               {visibleEntries.map((entry, index) => (
-                <li key={index} className={cn("rounded-lg border px-3 py-2", styles[entry.kind].className, overlapsProposed(entry, focusedDay.proposed) && conflictStyle)}>
+                <li key={index} className={cn("rounded-lg border px-3 py-2", entry.kind === "override" ? overrideStyle : styles[entry.kind].className, overlapsProposed(entry, focusedDay.proposed) && conflictStyle)}>
                   <span className="block text-base font-bold tabular-nums">{entry.timeStart}–{entry.timeEnd}</span>
                   <span>{entryTitle(entry)}</span>
-                  {entry.kind !== "proposed" && (
+                  {entry.kind === "proposed" || entry.kind === "override" ? (
+                    entry.courtName && <p>{entry.courtName}</p>
+                  ) : (
                     <div className="mt-1.5 space-y-1 text-sm">
                       {overlapsProposed(entry, focusedDay.proposed)
                         ? <p className="font-semibold">{conflictReason(entry)}</p>
@@ -306,7 +355,7 @@ export function ClassScheduleTimeline({
               ))}
             </ul>
           )}
-          {!loading && !error && visibleEntries.length === 0 && (
+          {!loading && !error && visibleEntries.length === 0 && !focusedDay.inactive && (
             <p className="text-zinc-600">{focusedDay.key < today ? "Ngày đã qua." : "Chưa có lịch trong ngày."}</p>
           )}
         </div>

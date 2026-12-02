@@ -1365,7 +1365,9 @@ export default function CoachClassAttendancePage({
                         <p className="text-sm font-bold text-zinc-900">{s.sessionDate}</p>
                         <p className="text-xs text-zinc-500">{s.timeStart} – {s.timeEnd}</p>
                       </div>
-                      {finalized ? (
+                      {s.status === "cancelled" ? (
+                        <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-[11px] font-bold text-red-800">Đã hủy</span>
+                      ) : finalized ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[11px] font-bold">
                           <CheckCircle2 className="h-3 w-3" /> Đã chốt
                         </span>
@@ -1456,7 +1458,9 @@ export default function CoachClassAttendancePage({
                         {s.summary.makeupCount} bù / {s.summary.extraCount ?? 0} lẻ
                       </td>
                       <td className="px-4 py-2.5">
-                        {finalized ? (
+                        {s.status === "cancelled" ? (
+                          <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-[11px] font-bold text-red-800">Đã hủy</span>
+                        ) : finalized ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[11px] font-bold">
                             <CheckCircle2 className="h-3 w-3" />
                             Đã chốt cuối buổi

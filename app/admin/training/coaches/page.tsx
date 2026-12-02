@@ -470,6 +470,11 @@ export default function AdminTrainingCoachesPage() {
                               {slot.timeStart} – {slot.timeEnd}
                             </p>
                             <p className="font-semibold text-zinc-900 mt-0.5">{slot.className}</p>
+                            {(slot.sessionStatus === "cancelled" || slot.sessionStatus === "moved") && (
+                              <p className="text-red-700">
+                                {slot.movedTo ? `Dời sang ${slot.movedTo.split("-").reverse().join("/")}` : "Đã hủy"}
+                              </p>
+                            )}
                             <p className="text-[11px] text-zinc-600 mt-1">
                               Sĩ số: <strong>{slot.effectiveHeadcount}</strong>
                               {slot.approvedLeaveCount > 0

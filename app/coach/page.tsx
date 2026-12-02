@@ -212,7 +212,11 @@ export default function CoachDashboardPage() {
                             <Clock className="h-3 w-3" />
                             {slot.timeStart}–{slot.timeEnd}
                           </span>
-                          {slot.sessionStatus === "finalized" ? (
+                          {slot.sessionStatus === "cancelled" || slot.sessionStatus === "moved" ? (
+                            <span className="rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-800">
+                              {slot.sessionStatus === "cancelled" ? "Đã hủy" : "Đã dời"}
+                            </span>
+                          ) : slot.sessionStatus === "finalized" ? (
                             <span className="rounded bg-emerald-100 text-emerald-800 px-1.5 py-0.5 text-[10px] font-bold">
                               Đã chốt
                             </span>
@@ -234,6 +238,9 @@ export default function CoachDashboardPage() {
                         <p className="text-xs font-bold text-zinc-900 leading-snug">
                           {slot.className}
                         </p>
+                        {slot.movedTo && (
+                          <p className="text-[11px] text-red-800">Dời sang {slot.movedTo.split("-").reverse().join("/")}</p>
+                        )}
                         <p className="text-[11px] text-zinc-500 truncate">
                           {displayBranchName(slot.branchName)}
                           {slot.courtName ? ` · ${slot.courtName}` : ""}
