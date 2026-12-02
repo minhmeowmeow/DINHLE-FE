@@ -134,6 +134,7 @@ export default function AdminInventory() {
     if (sku) {
       setActiveTab("overview")
       setSearch(sku)
+      setCategoryFilter("all")
     }
 
     const warehouseId = searchParams.get("warehouseId")
@@ -555,7 +556,7 @@ export default function AdminInventory() {
                 </TableHeader>
                 <TableBody>
                   {paginatedFiltered.map((item, idx) => (
-                    <TableRow key={`${item.sku}-${item.warehouseId ?? idx}`} className={cn(
+                    <TableRow key={`${item.sku}-${item.warehouseId ?? idx}`} id={`notification-stock-${encodeURIComponent(item.sku)}`} className={cn(
                       "hover:bg-muted/50",
                       idx % 2 !== 0 && "bg-muted/20",
                       item.available === 0 && "bg-red-50/50",
@@ -833,12 +834,16 @@ export default function AdminInventory() {
                             <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Chọn sản phẩm" /></SelectTrigger>
                             <SelectContent>
                               {exportAvailableItems.map(item => (
-                                <SelectItem key={item.id + item.warehouse} value={item.sku}>{item.sku} - {item.name} (còn: {item.available})</SelectItem>
+                                <SelectItem key={item.id + item.warehouse} value={item.sku}>
+                                  {item.sku} - {item.name} (còn: {item.available} · {item.warehouse})
+                                </SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
                         </TableCell>
-                        <TableCell className="text-sm text-center font-medium">{item ? item.available : "-"}</TableCell>
+                        <TableCell className="text-xs text-center font-medium whitespace-nowrap">
+                          {item ? `${item.available} (${item.warehouse})` : "-"}
+                        </TableCell>
                         <TableCell>
                           <Input type="number" min={1} max={item?.available || 999} value={row.qty} onChange={e => { const newRows = [...exportRows]; newRows[i].qty = parseInt(e.target.value) || 1; setExportRows(newRows) }} className={cn("h-8 text-xs", item && row.qty > item.available && "border-red-400")} />
                         </TableCell>
@@ -1376,7 +1381,7 @@ export default function AdminInventory() {
                   </TableHeader>
                   <TableBody>
                     {transactions.map(tx => (
-                      <TableRow key={tx.id}>
+                      <TableRow key={tx.id} id={`notification-transaction-${tx.id}`}>
                         <TableCell className="font-mono text-xs">{formatInventoryTransactionReference(tx)}</TableCell>
                         <TableCell>
                           <Badge variant="secondary" className={cn("text-xs",

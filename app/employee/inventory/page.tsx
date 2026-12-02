@@ -159,6 +159,7 @@ export default function EmployeeInventory() {
     if (sku) {
       setActiveTab("overview")
       setSearch(sku)
+      setCategoryFilter("all")
     }
 
     const warehouseId = searchParams.get("warehouseId")
@@ -777,7 +778,7 @@ export default function EmployeeInventory() {
                 </TableHeader>
                 <TableBody>
                   {paginatedFiltered.map((item, idx) => (
-                    <TableRow key={`${item.sku}-${item.warehouse}`} className={cn(
+                    <TableRow key={`${item.sku}-${item.warehouse}`} id={`notification-stock-${encodeURIComponent(item.sku)}`} className={cn(
                       "hover:bg-muted/50",
                       idx % 2 !== 0 && "bg-muted/20",
                       item.available === 0 && "bg-red-50/50",
@@ -1098,7 +1099,10 @@ export default function EmployeeInventory() {
                 </TableHeader>
                 <TableBody>
                   {exportRows.map((row, i) => {
-                    const item = inventory.find(it => it.sku === row.sku)
+                    const scopedExportItems = inventory.filter(
+                      it => it.available > 0 && (user?.role !== "employee" || !myWarehouse || it.warehouse === myWarehouse),
+                    )
+                    const item = scopedExportItems.find(it => it.sku === row.sku)
                     return (
                       <TableRow key={i}>
                         <TableCell>
@@ -1109,14 +1113,16 @@ export default function EmployeeInventory() {
                           }}>
                             <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Chọn sản phẩm" /></SelectTrigger>
                             <SelectContent>
-                              {inventory.filter(it => it.available > 0).map(item => (
-                                <SelectItem key={item.id} value={item.sku}>{item.sku} - {item.name} (còn: {item.available})</SelectItem>
+                              {scopedExportItems.map(item => (
+                                <SelectItem key={item.id} value={item.sku}>
+                                  {item.sku} - {item.name} (còn: {item.available} · {item.warehouse})
+                                </SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
                         </TableCell>
-                        <TableCell className="text-sm text-center font-medium">
-                          {item ? item.available : "-"}
+                        <TableCell className="text-xs text-center font-medium whitespace-nowrap">
+                          {item ? `${item.available} (${item.warehouse})` : "-"}
                         </TableCell>
                         <TableCell>
                           <Input
@@ -2206,7 +2212,7 @@ export default function EmployeeInventory() {
                   </TableHeader>
                   <TableBody>
                     {transactions.map(tx => (
-                      <TableRow key={tx.id}>
+                      <TableRow key={tx.id} id={`notification-transaction-${tx.id}`}>
                         <TableCell className="font-mono text-xs">{formatInventoryTransactionReference(tx)}</TableCell>
                         <TableCell>
                           <Badge variant="secondary" className={cn("text-xs",
