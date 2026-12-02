@@ -23,20 +23,26 @@ function safeLocalPath(value: string | null): string | null {
 }
 
 export function getLoginDestination(
-  user: { role: string; warehouse?: string; branchId?: number | null; warehouseId?: number | null },
+  user: {
+    role: string
+    warehouse?: string
+    branchId?: number | null
+    warehouseId?: number | null
+    permissions?: { staffType?: string } | null
+  },
   portal: LoginPortal,
   redirect: string | null,
 ) {
   const path = safeLocalPath(redirect)
-  if (user.role === "admin") {
+  const isManager = user.role === "employee" && user.permissions?.staffType === "manager"
+  if (user.role === "admin" || isManager) {
     if (path && isTrainingPath(path) === (portal === "training") && !/^\/(?:login|register)(?:[/?#]|$)/.test(path)) return path
     return portal === "training" ? "/admin/training/classes" : "/admin"
   }
   if (user.role === "coach") return "/coach"
   if (user.role === "student") return "/student"
   if (user.role === "employee") {
-    if (user.warehouse === "Kho Hub") return "/hub"
-    return user.branchId && !user.warehouseId ? "/employee/training" : "/employee"
+    return "/employee/bookings"
   }
   if (path && !/^\/(?:admin|employee|hub|coach|student|login|register)(?:\/|\?|#|$)/.test(path)) return path
   return "/"

@@ -60,7 +60,7 @@ export async function apiFetch<T = any>(
 ): Promise<{ success: boolean; data?: T; message?: string; pagination?: any; status?: number; errors?: unknown }> {
   const token = getToken();
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
+    ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
     ...((options.headers as Record<string, string>) || {}),
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -185,6 +185,20 @@ export interface ApiProduct {
   supplierName?: string | null;
 }
 
+export interface StaffPermissions {
+  staffType: "manager" | "branch_staff";
+  bookings: boolean;
+  sales: boolean;
+  inventory: boolean;
+  training: boolean;
+  courts: boolean;
+  reports: boolean;
+  accounts: boolean;
+  canView: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
+}
+
 export interface ApiUser {
   id: string;
   username: string;
@@ -197,7 +211,9 @@ export interface ApiUser {
   dateOfBirth: string | null;
   role: "user" | "admin" | "employee" | "guest" | "coach" | "student";
   warehouseId: number | null;
+  warehouseName?: string | null;
   branchId: number;
+  permissions?: StaffPermissions | null;
   createdAt: string;
 }
 
@@ -374,6 +390,8 @@ function transformUser(raw: any): ApiUser {
     dateOfBirth: raw.dateOfBirth || raw.date_of_birth || null,
     role: raw.role || "user",
     warehouseId: raw.warehouseId ?? raw.warehouse_id ?? null,
+    warehouseName: raw.warehouseName ?? raw.warehouse_name ?? null,
+    permissions: raw.permissions ?? null,
     branchId:
       raw.branchId ?? raw.branch_id ?? 0,
     createdAt: (raw.createdAt || raw.created_at)?.split("T")[0] || "",
@@ -1958,6 +1976,16 @@ export const userApi = {
       body: JSON.stringify({ new_password }),
     });
     return { success: res.success, message: res.message };
+  },
+
+  updatePermissions: async (id: string, permissions: StaffPermissions) => {
+    const res = await apiFetch<any>(`/users/${id}/permissions`, {
+      method: "PUT",
+      body: JSON.stringify({ permissions }),
+    });
+    if (res.success && res.data)
+      return { success: true, user: transformUser(res.data) };
+    return { success: false, error: res.message };
   },
 
   delete: async (id: string) => {

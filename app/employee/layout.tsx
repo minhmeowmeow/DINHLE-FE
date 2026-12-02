@@ -64,15 +64,30 @@ function EmployeeSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { c
   const pathname = usePathname()
   const router = useRouter()
   const { user, logout } = useAuth()
-  const branchOnly = Boolean(user?.branchId && !user.warehouseId)
+  const isAdmin = user?.role === "admin"
+  const perms = user?.permissions
+
+  const isGroupAllowed = (label: string): boolean => {
+    if (isAdmin) return true
+    if (!perms) return ["Đặt sân", "Bán hàng", "Kho hàng"].includes(label)
+    if (label === "Đặt sân") return perms.bookings
+    if (label === "Bán hàng") return perms.sales
+    if (label === "Kho hàng") return perms.inventory
+    if (label === "Đào tạo") return perms.training
+    if (label === "Tổng quan") return perms.reports
+    return false
+  }
+
   const visibleGroups = navGroups
-    .filter((group) => group.label === "Đào tạo" ? branchOnly : !branchOnly || !["Bán hàng", "Kho hàng"].includes(group.label))
+    .filter((group) => isGroupAllowed(group.label))
     .map((group) => ({
       ...group,
-      items: branchOnly
-        ? group.items.filter((item) => !["/employee", "/employee/court-services"].includes(item.href))
-        : group.items,
+      items:
+        !isAdmin && group.label === "Kho hàng"
+          ? group.items.filter((item) => item.href === "/employee/inventory" || perms?.reports)
+          : group.items,
     }))
+    .filter((group) => group.items.length > 0)
   const activeHref = visibleGroups
     .flatMap(group => group.items)
     .map(item => item.href)
@@ -90,9 +105,9 @@ function EmployeeSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { c
       )}
 
       <aside className={cn(
-        "fixed inset-y-0 left-0 z-50 bg-sidebar border-r border-sidebar-border text-sidebar-foreground flex flex-col shadow-2xl shadow-red-950/5 transition-all duration-300",
+        "fixed inset-y-0 left-0 z-50 max-w-[85vw] bg-sidebar pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] border-r border-sidebar-border text-sidebar-foreground flex flex-col shadow-2xl shadow-red-950/5 transition-all duration-300",
         collapsed ? "lg:w-16" : "lg:w-64",
-        mobileOpen ? "translate-x-0 w-64" : "-translate-x-full lg:translate-x-0"
+        mobileOpen ? "translate-x-0 w-64" : "-translate-x-full max-lg:invisible lg:translate-x-0"
       )}>
       {/* Logo */}
       <div className={cn("flex h-24 items-center border-b border-border", collapsed ? "justify-center px-1" : "gap-3 px-3")}>
@@ -192,14 +207,14 @@ function EmployeeTopbar({ collapsed, onMobileMenu }: { collapsed: boolean; onMob
 
   return (
     <header className={cn(
-      "fixed top-0 right-0 left-0 z-30 h-16 bg-card border-b flex items-center justify-between px-4 transition-all duration-300",
+      "fixed top-0 right-0 left-0 z-30 h-[calc(4rem+env(safe-area-inset-top))] bg-card border-b flex items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] sm:px-4 transition-all duration-300",
       collapsed ? "lg:left-16" : "lg:left-64"
     )}>
-      <div className="flex items-center gap-3">
-        <button className="lg:hidden" onClick={onMobileMenu}>
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <button type="button" aria-label="Mở menu" className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-accent lg:hidden" onClick={onMobileMenu}>
           <Menu className="h-5 w-5" />
         </button>
-        <nav className="text-sm text-muted-foreground">
+        <nav className="min-w-0 break-words text-xs text-muted-foreground sm:text-sm">
           <span>Nhân viên</span>
           <span className="mx-2">/</span>
           <span className="text-foreground font-medium">{breadcrumbMap[pathname] || 'Dashboard'}</span>
@@ -222,16 +237,16 @@ export default function EmployeeLayout({ children }: { children: React.ReactNode
   const router = useRouter()
   const pathname = usePathname()
 
-  // Hub employees should not access regular employee pages
+  // Điều hướng nhân viên cơ sở vào trang đặt sân / bán hàng / kho thay vì trang chủ báo cáo
   useEffect(() => {
-    if (user?.role === "employee" && user?.warehouse === "Kho Hub") {
-      router.replace("/hub")
-    } else if (user?.role === "employee" && user.branchId && !user.warehouseId && pathname === "/employee") {
-      router.replace("/employee/training")
+    if (user?.role === "employee" && user.permissions?.staffType === "manager") {
+      router.replace("/admin")
+    } else if (user?.role === "employee" && pathname === "/employee" && !user.permissions?.reports) {
+      if (user.permissions?.bookings !== false) router.replace("/employee/bookings")
+      else if (user.permissions?.sales !== false) router.replace("/employee/sales")
+      else if (user.permissions?.inventory !== false) router.replace("/employee/inventory")
     }
   }, [user, router, pathname])
-
-  if (user?.role === "employee" && user?.warehouse === "Kho Hub") return null
 
   return (
     <RouteGuard requiredRole="employee">
@@ -245,10 +260,10 @@ export default function EmployeeLayout({ children }: { children: React.ReactNode
           />
           <EmployeeTopbar collapsed={collapsed} onMobileMenu={() => setMobileOpen(true)} />
           <main className={cn(
-            "pt-16 min-h-screen transition-all duration-300",
+            "min-h-screen min-w-0 pt-[calc(4rem+env(safe-area-inset-top))] transition-all duration-300",
             collapsed ? "ml-0 lg:ml-16" : "ml-0 lg:ml-64"
           )}>
-            <div className="p-6">
+            <div className="min-w-0 p-3 sm:p-6">
               {children}
             </div>
           </main>

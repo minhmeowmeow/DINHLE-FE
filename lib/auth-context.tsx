@@ -1,7 +1,7 @@
 "use client"
 
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react"
-import { authApi, setToken, getToken } from "@/lib/api"
+import { authApi, setToken, getToken, type StaffPermissions } from "@/lib/api"
 import type { LoginPortal } from "@/lib/login-portals"
 
 export interface User {
@@ -17,6 +17,7 @@ export interface User {
   warehouse?: string
   warehouseId?: number | null
   branchId?: number | null
+  permissions?: StaffPermissions | null
   createdAt: string
 }
 
@@ -56,18 +57,11 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 const SESSION_KEY = "badmintonhub_session"
 
-// Warehouse ID → tên kho mapping
-const WAREHOUSE_NAMES: Record<number, string> = {
-  1: "Kho Cầu Giấy",
-  2: "Kho Thanh Xuân",
-  3: "Kho Long Biên",
-  4: "Kho Hub",
-}
-
 function apiUserToUser(apiUser: any): User {
   // Handle cả camelCase (từ transformUser) lẫn snake_case (trực tiếp từ BE mapUser)
   const warehouseId = apiUser.warehouseId ?? apiUser.warehouse_id ?? undefined
   const branchId = apiUser.branchId ?? apiUser.branch_id ?? undefined
+  const warehouseName = apiUser.warehouseName ?? apiUser.warehouse_name ?? undefined
   return {
     id: apiUser.id,
     username: apiUser.username,
@@ -80,7 +74,8 @@ function apiUserToUser(apiUser: any): User {
     role: apiUser.role || 'user',
     warehouseId: warehouseId ?? undefined,
     branchId: branchId ?? undefined,
-    warehouse: warehouseId ? WAREHOUSE_NAMES[warehouseId] || undefined : undefined,
+    warehouse: warehouseName || undefined,
+    permissions: apiUser.permissions ?? null,
     createdAt: (apiUser.createdAt || apiUser.created_at)?.split("T")[0] || "",
   }
 }

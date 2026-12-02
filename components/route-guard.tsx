@@ -23,7 +23,8 @@ export function RouteGuard({ children, requiredRole }: RouteGuardProps) {
       return
     }
 
-    // Admin có tất cả quyền
+    // Admin hoặc Nhân viên quản lý (manager) được truy cập trang admin
+    const isManager = user.role === "employee" && user.permissions?.staffType === "manager"
     if (user.role === "admin") return
 
     // Guest không được truy cập trang yêu cầu role cụ thể
@@ -32,7 +33,7 @@ export function RouteGuard({ children, requiredRole }: RouteGuardProps) {
       return
     }
 
-    if (requiredRole === "admin" && (user.role as string) !== "admin") {
+    if (requiredRole === "admin" && (user.role as string) !== "admin" && !isManager) {
       router.replace("/")
       return
     }
@@ -66,8 +67,9 @@ export function RouteGuard({ children, requiredRole }: RouteGuardProps) {
   }
 
   if (!user) return null
+  const isManager = user.role === "employee" && user.permissions?.staffType === "manager"
   if ((user.role as string) === "guest" && requiredRole) return null
-  if (requiredRole === "admin" && (user.role as string) !== "admin") return null
+  if (requiredRole === "admin" && (user.role as string) !== "admin" && !isManager) return null
   if (requiredRole === "employee" && (user.role as string) !== "employee" && (user.role as string) !== "admin") return null
   if (requiredRole === "coach" && (user.role as string) !== "coach" && (user.role as string) !== "admin") return null
   if (requiredRole === "student" && (user.role as string) !== "student" && (user.role as string) !== "admin") return null

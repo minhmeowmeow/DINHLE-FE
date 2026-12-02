@@ -74,6 +74,26 @@ function AdminSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { coll
   const pathname = usePathname()
   const router = useRouter()
   const { user, logout } = useAuth()
+  const isAdmin = user?.role === "admin"
+  const perms = user?.permissions
+
+  const canSeeAdminItem = (href: string): boolean => {
+    if (isAdmin || !perms) return true
+    if (href === "/admin") return perms.canView !== false
+    if (href.startsWith("/admin/bookings") || href === "/admin/checkin") return perms.bookings
+    if (href.startsWith("/admin/training")) return perms.training
+    if (href === "/admin/courts") return perms.courts
+    if (href === "/admin/accounts") return perms.accounts
+    if (href === "/admin/inventory" || href === "/admin/purchase-orders") return perms.inventory
+    if (href === "/admin/products/import" || href === "/admin/orders") return perms.sales
+    if (href === "/admin/reports" || href === "/admin/document-audit") return perms.reports
+    if (href === "/admin/api-test") return false
+    return true
+  }
+
+  const visibleNavGroups = navGroups
+    .map((g) => ({ ...g, items: g.items.filter((i) => canSeeAdminItem(i.href)) }))
+    .filter((g) => g.items.length > 0)
 
   return (
     <>
@@ -86,9 +106,9 @@ function AdminSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { coll
       )}
 
       <aside className={cn(
-        "fixed inset-y-0 left-0 z-50 bg-sidebar border-r border-sidebar-border text-sidebar-foreground flex flex-col shadow-2xl shadow-red-950/5 transition-all duration-300",
+        "fixed inset-y-0 left-0 z-50 max-w-[85vw] bg-sidebar pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] border-r border-sidebar-border text-sidebar-foreground flex flex-col shadow-2xl shadow-red-950/5 transition-all duration-300",
         collapsed ? "lg:w-16" : "lg:w-64",
-        mobileOpen ? "translate-x-0 w-64" : "-translate-x-full lg:translate-x-0"
+        mobileOpen ? "translate-x-0 w-64" : "-translate-x-full max-lg:invisible lg:translate-x-0"
       )}>
       {/* Logo */}
       <div className={cn("flex h-24 items-center border-b border-border", collapsed ? "justify-center px-1" : "gap-3 px-3")}>
@@ -105,7 +125,9 @@ function AdminSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { coll
             </div>
             <div>
               <p className="text-sm font-medium text-foreground">{user.fullName}</p>
-              <p className="text-xs text-muted-foreground">{user.email}</p>
+              <p className="text-xs text-muted-foreground">
+                {user.role === "admin" ? "Admin" : "Nhân viên quản lý"} · {user.email}
+              </p>
             </div>
           </div>
         </div>
@@ -113,7 +135,7 @@ function AdminSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { coll
 
       {/* Nav Groups */}
       <nav className="flex-1 overflow-y-auto px-2 py-4">
-        {navGroups.map(group => (
+        {visibleNavGroups.map(group => (
           <div key={group.label} className="mb-4">
             {!collapsed && <p className="px-3 mb-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{group.label}</p>}
             <div className="flex flex-col gap-0.5">
@@ -189,14 +211,14 @@ function AdminTopbar({ collapsed, onMobileMenu }: { collapsed: boolean; onMobile
 
   return (
     <header className={cn(
-      "fixed top-0 right-0 left-0 z-30 h-16 bg-card border-b flex items-center justify-between px-4 transition-all duration-300",
+      "fixed top-0 right-0 left-0 z-30 h-[calc(4rem+env(safe-area-inset-top))] bg-card border-b flex items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] sm:px-4 transition-all duration-300",
       collapsed ? "lg:left-16" : "lg:left-64"
     )}>
-      <div className="flex items-center gap-3">
-        <button className="lg:hidden" onClick={onMobileMenu}>
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <button type="button" aria-label="Mở menu" className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-accent lg:hidden" onClick={onMobileMenu}>
           <Menu className="h-5 w-5" />
         </button>
-        <nav className="text-sm text-muted-foreground">
+        <nav className="min-w-0 break-words text-xs text-muted-foreground sm:text-sm">
           <span>Admin</span>
           <span className="mx-2">/</span>
           <span className="text-foreground font-medium">{breadcrumbMap[pathname] || 'Dashboard'}</span>
@@ -228,10 +250,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           />
           <AdminTopbar collapsed={collapsed} onMobileMenu={() => setMobileOpen(true)} />
           <main className={cn(
-            "pt-16 min-h-screen transition-all duration-300",
+            "min-h-screen min-w-0 pt-[calc(4rem+env(safe-area-inset-top))] transition-all duration-300",
             collapsed ? "ml-0 lg:ml-16" : "ml-0 lg:ml-64"
           )}>
-            <div className="p-6">
+            <div className="min-w-0 p-3 sm:p-6">
               {children}  {/* ← chỉ render 1 lần duy nhất */}
             </div>
           </main>

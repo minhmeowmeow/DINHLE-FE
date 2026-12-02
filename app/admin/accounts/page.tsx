@@ -12,14 +12,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Separator } from "@/components/ui/separator"
+import { Switch } from "@/components/ui/switch"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import {
   Search, Plus, Edit2, Trash2, KeyRound, Users, UserCheck, UserCog, Shield,
   ChevronLeft, ChevronRight, Loader2, Eye, EyeOff, RefreshCw, Download,
-  Mail, Phone, MapPin, Calendar, Building2
+  Mail, Phone, MapPin, Calendar, Building2, SlidersHorizontal
 } from "lucide-react"
-import { branchApi, userApi, inventoryApi, type ApiBranch, type ApiUser } from "@/lib/api"
+import { branchApi, userApi, inventoryApi, type ApiBranch, type ApiUser, type StaffPermissions } from "@/lib/api"
+import { useAuth } from "@/lib/auth-context"
 
 /* ─── Constants ─── */
 
@@ -32,7 +34,14 @@ const ROLES = [
   { value: "guest", label: "Khách vãng lai", icon: <Users className="h-3.5 w-3.5" />, color: "bg-gray-100 text-gray-700 border-gray-200" },
 ]
 
-function RoleBadge({ role }: { role: string }) {
+function RoleBadge({ role, staffType }: { role: string; staffType?: string }) {
+  if (role === "employee" && staffType === "manager") {
+    return (
+      <Badge variant="outline" className="gap-1 font-medium bg-amber-100 text-amber-900 border-amber-300">
+        <Shield className="h-3.5 w-3.5" /> Nhân viên quản lý
+      </Badge>
+    )
+  }
   const r = ROLES.find(x => x.value === role)
   if (!r) return <Badge variant="outline">{role}</Badge>
   return (
@@ -366,9 +375,188 @@ function ResetPasswordDialog({ open, onOpenChange, user, onSaved }: { open: bool
   )
 }
 
+/* ─── Permissions Dialog (Admin On/Off Toggles) ─── */
+
+const DEFAULT_MANAGER_PERMS: StaffPermissions = {
+  staffType: "manager",
+  bookings: true,
+  sales: true,
+  inventory: true,
+  training: true,
+  courts: true,
+  reports: true,
+  accounts: true,
+  canView: true,
+  canEdit: true,
+  canDelete: true,
+}
+
+const DEFAULT_BRANCH_PERMS: StaffPermissions = {
+  staffType: "branch_staff",
+  bookings: true,
+  sales: true,
+  inventory: true,
+  training: false,
+  courts: false,
+  reports: false,
+  accounts: false,
+  canView: true,
+  canEdit: true,
+  canDelete: false,
+}
+
+const MODULE_PERMISSION_ITEMS: Array<{ key: keyof Omit<StaffPermissions, "staffType">; label: string; desc: string }> = [
+  { key: "bookings", label: "Đặt sân & Check-in", desc: "Quản lý đặt sân, lịch cố định, QR check-in" },
+  { key: "sales", label: "Bán hàng & Đơn hàng", desc: "Bán hàng POS, duyệt đơn, đơn online, bảo hành" },
+  { key: "inventory", label: "Tổng kho & Phiếu ship", desc: "Xem tổng kho (Vin 1 & Vin 3), nhập/xuất, điều chuyển" },
+  { key: "training", label: "Đào tạo & Học phí", desc: "Lớp học, học viên, HLV, chốt học phí" },
+  { key: "courts", label: "Quản lý sân & Cơ sở", desc: "Thêm/sửa/xóa sân và cấu hình cơ sở" },
+  { key: "reports", label: "Báo cáo & Chứng từ", desc: "Xem báo cáo doanh thu, rà soát chứng từ" },
+  { key: "accounts", label: "Quản lý tài khoản", desc: "Quản lý tài khoản (không thể sửa quyền Admin)" },
+]
+
+const ACTION_PERMISSION_ITEMS: Array<{ key: keyof Omit<StaffPermissions, "staffType">; label: string; desc: string }> = [
+  { key: "canView", label: "Quyền xem (GET)", desc: "Cho phép xem dữ liệu các phân hệ được bật" },
+  { key: "canEdit", label: "Quyền thêm / sửa (POST/PUT)", desc: "Cho phép tạo mới và chỉnh sửa dữ liệu" },
+  { key: "canDelete", label: "Quyền xóa (DELETE)", desc: "Cho phép xóa bản ghi trong hệ thống" },
+]
+
+function PermissionsDialog({
+  open,
+  onOpenChange,
+  user,
+  onSaved,
+}: {
+  open: boolean
+  onOpenChange: (o: boolean) => void
+  user: ApiUser | null
+  onSaved: () => void
+}) {
+  const [perms, setPerms] = useState<StaffPermissions>(DEFAULT_BRANCH_PERMS)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (open && user) {
+      setPerms(user.permissions ? { ...DEFAULT_BRANCH_PERMS, ...user.permissions } : DEFAULT_BRANCH_PERMS)
+    }
+  }, [open, user])
+
+  const handleSave = async () => {
+    if (!user) return
+    setSaving(true)
+    try {
+      const res = await userApi.updatePermissions(user.id, perms)
+      if (res.success) {
+        toast.success(`Đã cập nhật quyền cho ${user.fullName}`)
+        onOpenChange(false)
+        onSaved()
+      } else {
+        toast.error(res.error || "Không thể cập nhật quyền")
+      }
+    } catch {
+      toast.error("Lỗi kết nối server")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[560px] max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="font-serif flex items-center gap-2">
+            <SlidersHorizontal className="h-5 w-5 text-primary" />
+            Bật / Tắt quyền — {user?.fullName}
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-5 py-2">
+          {/* Staff Type selector */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 bg-muted/30">
+            <div>
+              <p className="text-sm font-semibold">Loại nhân viên</p>
+              <p className="text-xs text-muted-foreground">Chọn mẫu quyền mặc định rồi bật/tắt chi tiết bên dưới</p>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={perms.staffType === "manager" ? "default" : "outline"}
+                onClick={() => setPerms({ ...DEFAULT_MANAGER_PERMS })}
+              >
+                NV Quản lý
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={perms.staffType === "branch_staff" ? "default" : "outline"}
+                onClick={() => setPerms({ ...DEFAULT_BRANCH_PERMS })}
+              >
+                NV Cơ sở
+              </Button>
+            </div>
+          </div>
+
+          {/* Module Toggles */}
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+              Quyền theo phân hệ (On / Off)
+            </p>
+            <div className="divide-y rounded-lg border">
+              {MODULE_PERMISSION_ITEMS.map((item) => (
+                <div key={item.key} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                  <div>
+                    <p className="text-sm font-medium">{item.label}</p>
+                    <p className="text-xs text-muted-foreground">{item.desc}</p>
+                  </div>
+                  <Switch
+                    checked={Boolean(perms[item.key])}
+                    onCheckedChange={(checked) => setPerms((prev) => ({ ...prev, [item.key]: checked }))}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Action Toggles */}
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+              Quyền thao tác (Xem / Sửa / Xóa)
+            </p>
+            <div className="divide-y rounded-lg border">
+              {ACTION_PERMISSION_ITEMS.map((item) => (
+                <div key={item.key} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                  <div>
+                    <p className="text-sm font-medium">{item.label}</p>
+                    <p className="text-xs text-muted-foreground">{item.desc}</p>
+                  </div>
+                  <Switch
+                    checked={Boolean(perms[item.key])}
+                    onCheckedChange={(checked) => setPerms((prev) => ({ ...prev, [item.key]: checked }))}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Huỷ</Button>
+          <Button onClick={handleSave} disabled={saving} className="gap-2">
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            Lưu phân quyền
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 /* ─── Main Page ─── */
 
 export default function AdminAccountsPage() {
+  const { user: currentUser } = useAuth()
+  const isAdminActor = currentUser?.role === "admin"
   const [users, setUsers] = useState<ApiUser[]>([])
   const [loading, setLoading] = useState(true)
   const [total, setTotal] = useState(0)
@@ -385,6 +573,8 @@ export default function AdminAccountsPage() {
   const [editUser, setEditUser] = useState<ApiUser | null>(null)
   const [resetPwOpen, setResetPwOpen] = useState(false)
   const [resetPwUser, setResetPwUser] = useState<ApiUser | null>(null)
+  const [permOpen, setPermOpen] = useState(false)
+  const [permUser, setPermUser] = useState<ApiUser | null>(null)
 
   // Debounce search
   useEffect(() => {
@@ -591,16 +781,30 @@ export default function AdminAccountsPage() {
                       </div>
                     </TableCell>
                     <TableCell className="text-center">
-                      <RoleBadge role={u.role} />
+                      <RoleBadge role={u.role} staffType={u.permissions?.staffType} />
                       {u.role === "employee" && u.branchId > 0 && (
                         <p className="mt-1 text-xs text-muted-foreground">
                           {branches.find((branch) => branch.id === u.branchId)?.name}
                         </p>
                       )}
+                      {u.role === "employee" && u.warehouseName && (
+                        <p className="text-[11px] text-primary/80">{u.warehouseName}</p>
+                      )}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">{formatDate(u.createdAt)}</TableCell>
                     <TableCell>
                       <div className="flex items-center justify-end gap-1">
+                        {isAdminActor && u.role === "employee" && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-primary hover:bg-primary/10"
+                            onClick={() => { setPermUser(u); setPermOpen(true) }}
+                            title="Bật/tắt quyền"
+                          >
+                            <SlidersHorizontal className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEdit(u)} title="Sửa">
                           <Edit2 className="h-3.5 w-3.5" />
                         </Button>
@@ -679,6 +883,12 @@ export default function AdminAccountsPage() {
         open={resetPwOpen}
         onOpenChange={setResetPwOpen}
         user={resetPwUser}
+      />
+      <PermissionsDialog
+        open={permOpen}
+        onOpenChange={setPermOpen}
+        user={permUser}
+        onSaved={loadUsers}
       />
     </div>
   )
