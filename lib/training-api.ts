@@ -1,17 +1,21 @@
 import { apiFetch } from "./api"
+import { BUSINESS_TIME_ZONE } from "./utils"
 
 export type TrainingMode = "monthly" | "private"
 export type PackageAudience = "kid" | "adult"
 export type TrainingGroupType = "family" | "friends"
-export type TrainingCategory = "kid" | "adult" | "private" | "group"
+export type TrainingCategory = "kid" | "gachien" | "adult" | "private" | "group"
+export type TrainingWeekdayHours = { weekday: number; timeStart: string; timeEnd: string }
 
 export interface TrainingScheduleEntry {
   date: string
   timeStart: string
   timeEnd: string
-  kind: "training" | "fixed" | "booking" | "hold"
+  kind: "training" | "trial" | "fixed" | "booking" | "hold"
   resource: "court" | "coach" | "both"
   label: string
+  courtName?: string
+  owner?: { name: string; account: { fullName: string; username: string } | null } | null
 }
 
 export interface TrainingSchedulePreview {
@@ -28,6 +32,7 @@ export interface TrainingScheduleRequest {
   trialLessonId?: number
   date?: string
   weekdays: number[]
+  weekdayHours?: TrainingWeekdayHours[]
   timeStart: string
   timeEnd: string
   weekStart: string
@@ -35,6 +40,7 @@ export interface TrainingScheduleRequest {
 
 export const TRAINING_CATEGORY_LABELS: Record<TrainingCategory, string> = {
   kid: "Lớp Nhí",
+  gachien: "Lớp Gà Chiến",
   adult: "Lớp Lớn",
   private: "Lớp Riêng",
   group: "Lớp Nhóm",
@@ -45,9 +51,15 @@ export const TRAINING_GROUP_LABELS: Record<TrainingGroupType, string> = {
   friends: "Nhóm bạn bè",
 }
 
-export function trainingCategoryLabel(mode: TrainingMode, audience: PackageAudience, groupType?: TrainingGroupType | null) {
+export function trainingCategory(mode: TrainingMode, audience: PackageAudience, groupType?: TrainingGroupType | null, isGaChien = false): TrainingCategory {
+  if (groupType) return "group"
+  if (mode === "private") return "private"
+  return isGaChien ? "gachien" : audience
+}
+
+export function trainingCategoryLabel(mode: TrainingMode, audience: PackageAudience, groupType?: TrainingGroupType | null, isGaChien = false) {
   if (groupType) return TRAINING_GROUP_LABELS[groupType]
-  return TRAINING_CATEGORY_LABELS[mode === "private" ? "private" : audience]
+  return TRAINING_CATEGORY_LABELS[trainingCategory(mode, audience, groupType, isGaChien)]
 }
 export type AttendanceStatus = "present" | "late" | "absent"
 export type TuitionStatus = "draft" | "issued" | "paid" | "cancelled"
@@ -186,12 +198,14 @@ export interface StudentClassEnrollmentInfo {
   classType: TrainingMode
   groupType: TrainingGroupType | null
   audience: PackageAudience
+  isGaChien: boolean
   weekdays: number[]
   registeredWeekdays: number[]
   makeupWeekdays: number[]
   startDate: string
   timeStart: string
   timeEnd: string
+  weekdayHours?: TrainingWeekdayHours[]
   extraSessionFee: number
   coachName: string
 }
@@ -209,6 +223,7 @@ export interface StudentSummaryItem {
   dateOfBirth: string | null
   trainingMode: TrainingMode
   audience: PackageAudience
+  isGaChien: boolean
   programLabel: string
   packageId: number | null
   package: {
@@ -317,6 +332,7 @@ export interface CoachItem {
     classType?: TrainingMode
     audience?: PackageAudience
     weekdays: number[]
+    weekdayHours?: TrainingWeekdayHours[]
     timeStart: string
     timeEnd: string
   }>
@@ -330,6 +346,7 @@ export interface TrainingClassItem {
   name: string
   classType: TrainingMode
   audience: PackageAudience
+  isGaChien: boolean
   pricePerSession: number
   extraSessionFee: number
   packageId: number | null
@@ -348,6 +365,7 @@ export interface TrainingClassItem {
   courtId: number | null
   court: { id: number; name: string } | null
   weekdays: number[]
+  weekdayHours?: TrainingWeekdayHours[]
   timeStart: string
   timeEnd: string
   capacity: number
@@ -401,6 +419,7 @@ export interface SessionRosterRow {
   studentId: string
   studentCode: string
   fullName: string
+  avatarUrl?: string | null
   guardianName: string | null
   guardianPhone: string | null
   trainingMode: TrainingMode
@@ -528,6 +547,8 @@ export interface TuitionStatementItem {
   note: string | null
   issuedAt: string
   paidAt: string | null
+  transferContent: string | null
+  hasReceipt: boolean
   invoice: {
     id: string
     code: string
@@ -556,36 +577,32 @@ export interface BillingPreviewResponse {
     studentId: string
     studentCode: string
     fullName: string
-    guardianName: string | null
-    guardianPhone: string | null
     trainingMode: TrainingMode
+    audience: PackageAudience
+    groupType: TrainingGroupType | null
+    isGaChien: boolean
+    transferContent: string
     packageName: string
     lockedPricePerSession: number
     scheduledSessions: number
-    scheduledDates: string[]
     scheduleBreakdown: Array<{
       classId: number
       className: string
       registeredWeekdays: number[]
-      makeupWeekdays: number[]
-      effectiveStart: string
-      dates: string[]
     }>
     midMonthApplied: boolean
     effectiveStartDate: string | null
-    reservedCreditsAvailable: number
     reservedDeductedCount: number
     attendedCount: number
     makeupCount: number
     absentCount: number
     extraSessionsCount: number
-    extraPaidCount: number
-    extraPaidAmount: number
     extraUnpaidCount: number
-    extraSessionsAmount: number
-    baseTuitionAmount: number
     estimatedTotal: number
-    statement: TuitionStatementItem | null
+    statement: Pick<TuitionStatementItem,
+      "id" | "studentName" | "studentCode" | "periodMonth" | "totalAmount" | "status" |
+      "paymentMethod" | "paidAt" | "transferContent" | "hasReceipt" | "invoice"
+    > | null
   }>
 }
 
@@ -631,6 +648,38 @@ export function formatWeekdays(days: number[] = []): string {
 
 export function formatCurrencyVND(amount: number): string {
   return `${Number(amount || 0).toLocaleString("vi-VN")}đ`
+}
+
+export function groupClassHours(
+  schedule: { weekdays: number[]; timeStart: string; timeEnd: string; weekdayHours?: TrainingWeekdayHours[] },
+  days = schedule.weekdays,
+) {
+  const groups = new Map<string, { weekdays: number[]; timeStart: string; timeEnd: string }>()
+  const order = [1, 2, 3, 4, 5, 6, 0]
+  for (const day of order.filter((day) => days.includes(day))) {
+    const { timeStart, timeEnd } = schedule.weekdayHours?.find((slot) => slot.weekday === day) ?? schedule
+    const time = `${timeStart}–${timeEnd}`
+    const group = groups.get(time)
+    if (group) group.weekdays.push(day)
+    else groups.set(time, { weekdays: [day], timeStart, timeEnd })
+  }
+  return [...groups.values()]
+}
+
+export function formatClassHours(schedule: Parameters<typeof groupClassHours>[0], days = schedule.weekdays) {
+  return groupClassHours(schedule, days)
+    .map(({ weekdays, timeStart, timeEnd }) => `${formatWeekdays(weekdays)} ${timeStart}–${timeEnd}`)
+    .join(" · ")
+}
+
+const tuitionPaymentClock = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: BUSINESS_TIME_ZONE,
+  dateStyle: "short",
+  timeStyle: "short",
+})
+
+export function formatTuitionPaidAt(value: string | null) {
+  return value ? tuitionPaymentClock.format(new Date(value)) : "—"
 }
 
 /**
@@ -717,6 +766,7 @@ export const trainingApi = {
   getStudents: async (filters?: {
     trainingMode?: TrainingMode
     audience?: PackageAudience
+    isGaChien?: boolean
     packageId?: number
     classId?: number
     branchId?: number
@@ -728,6 +778,7 @@ export const trainingApi = {
     const params = new URLSearchParams()
     if (filters?.trainingMode) params.set("trainingMode", filters.trainingMode)
     if (filters?.audience) params.set("audience", filters.audience)
+    if (filters?.isGaChien !== undefined) params.set("isGaChien", String(filters.isGaChien))
     if (filters?.packageId) params.set("packageId", String(filters.packageId))
     if (filters?.classId) params.set("classId", String(filters.classId))
     if (filters?.branchId) params.set("branchId", String(filters.branchId))
@@ -751,6 +802,7 @@ export const trainingApi = {
     groupType?: TrainingGroupType | null
     trainingMode?: TrainingMode
     audience?: PackageAudience
+    isGaChien?: boolean
     packageId?: number
     packageTotalSessions?: number | null
     priorAttendedSessions?: number
@@ -792,11 +844,13 @@ export const trainingApi = {
       groupType?: TrainingGroupType | null
       trainingMode?: TrainingMode
       audience?: PackageAudience
+      isGaChien?: boolean
       priorAttendedSessions?: number
       packageTotalSessions?: number | null
       renewPrivateSessions?: 5 | 10 | 15 | 20
       lockedPricePerSession?: number
       startDate?: string
+      packageStartedAt?: string
       reservedCredits?: number
       fullName?: string
       email?: string
@@ -930,6 +984,7 @@ export const trainingApi = {
     classType: TrainingMode
     groupType?: TrainingGroupType
     audience?: PackageAudience
+    isGaChien?: boolean
     pricePerSession: number
     extraSessionFee?: number
     packageId?: number
@@ -937,6 +992,7 @@ export const trainingApi = {
     branchId: number
     courtId?: number | null
     weekdays: number[]
+    weekdayHours?: TrainingWeekdayHours[]
     timeStart: string
     timeEnd: string
     capacity?: number
@@ -954,12 +1010,14 @@ export const trainingApi = {
       classType?: TrainingMode
       groupType?: TrainingGroupType | null
       audience?: PackageAudience
+      isGaChien?: boolean
       pricePerSession?: number
       extraSessionFee?: number
       coachId?: string
       branchId?: number
       courtId?: number | null
       weekdays?: number[]
+      weekdayHours?: TrainingWeekdayHours[]
       timeStart?: string
       timeEnd?: string
       capacity?: number
@@ -1130,10 +1188,8 @@ export const trainingApi = {
     }),
 
   // Billing
-  previewBilling: async (month: string): Promise<BillingPreviewResponse | null> => {
-    const res = await apiFetch<BillingPreviewResponse>(`/training/billing/preview?month=${month}`)
-    return res.success && res.data ? res.data : null
-  },
+  previewBilling: (month: string, signal?: AbortSignal) =>
+    apiFetch<BillingPreviewResponse>(`/training/billing/preview?month=${month}&view=table`, { signal }),
 
   generateStatements: async (
     month: string,
@@ -1141,7 +1197,7 @@ export const trainingApi = {
     applyReservedCredits = true,
   ) =>
     apiFetch<{ month: string; generatedCount: number; statements: TuitionStatementItem[] }>(
-      "/training/statements/generate",
+      "/training/statements/generate?view=count",
       {
         method: "POST",
         body: JSON.stringify({
@@ -1152,11 +1208,32 @@ export const trainingApi = {
       },
     ),
 
-  markStatementPaid: async (id: string, paymentMethod = "cash", note?: string) =>
+  markStatementPaid: async (id: string, data: {
+    paymentMethod: "cash" | "bank_transfer"
+    paidAt: string
+    transferContent?: string
+  }) =>
     apiFetch<TuitionStatementItem>(`/training/statements/${id}/mark-paid`, {
       method: "PATCH",
-      body: JSON.stringify({ paymentMethod, ...(note ? { note } : {}) }),
+      body: JSON.stringify(data),
     }),
+
+  recordTuitionPaymentDetails: (id: string, data: { paidAt: string; transferContent?: string }) =>
+    apiFetch<{ message: string }>(`/training/statements/${id}/payment-details`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+
+  getTuitionReceipt: (id: string) =>
+    apiFetch<{ mimeType: string; image: string }>(`/training/statements/${id}/receipt`, {
+      cache: "no-store",
+    }),
+
+  saveTuitionReceipt: (id: string, image: File) => {
+    const body = new FormData()
+    body.set("image", image)
+    return apiFetch<{ hasReceipt: boolean }>(`/training/statements/${id}/receipt`, { method: "PUT", body })
+  },
 
   cancelStatement: async (id: string, note?: string) =>
     apiFetch(`/training/statements/${id}/cancel`, {

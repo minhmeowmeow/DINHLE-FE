@@ -4,6 +4,7 @@ import { displayBranchName } from "@/lib/brand"
 import { use, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import {
+  AlertTriangle,
   ArrowLeft,
   Ban,
   Calendar,
@@ -55,6 +56,55 @@ const STATUS_OPTIONS: Array<{
     { value: "absent", label: "Vắng", activeClass: "bg-red-600 text-white border-red-600" },
   ]
 
+const AVATAR_PALETTES = [
+  "bg-red-100 text-red-700 ring-red-200",
+  "bg-sky-100 text-sky-700 ring-sky-200",
+  "bg-emerald-100 text-emerald-700 ring-emerald-200",
+  "bg-amber-100 text-amber-800 ring-amber-200",
+  "bg-violet-100 text-violet-700 ring-violet-200",
+  "bg-rose-100 text-rose-700 ring-rose-200",
+]
+
+function StudentAvatar({
+  fullName,
+  avatarUrl,
+  isWarned,
+}: {
+  fullName: string
+  avatarUrl?: string | null
+  isWarned?: boolean
+}) {
+  const [imgFailed, setImgFailed] = useState(false)
+  const parts = String(fullName || "?").trim().split(/\s+/).filter(Boolean)
+  const initials =
+    parts.length >= 2
+      ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+      : (parts[0]?.slice(0, 2) || "?").toUpperCase()
+  let hash = 0
+  for (let i = 0; i < fullName.length; i++) hash = (hash * 31 + fullName.charCodeAt(i)) >>> 0
+  const palette = AVATAR_PALETTES[hash % AVATAR_PALETTES.length]
+  const showImage = Boolean(avatarUrl && !imgFailed)
+
+  return (
+    <div
+      className={`relative h-11 w-11 shrink-0 overflow-hidden rounded-full ring-2 flex items-center justify-center text-sm font-bold ${
+        isWarned ? "ring-red-500" : palette
+      }`}
+    >
+      {showImage ? (
+        <img
+          src={avatarUrl!}
+          alt={fullName}
+          className="h-full w-full object-cover"
+          onError={() => setImgFailed(true)}
+        />
+      ) : (
+        <span>{initials}</span>
+      )}
+    </div>
+  )
+}
+
 export default function CoachClassAttendancePage({
   params,
 }: {
@@ -77,6 +127,7 @@ export default function CoachClassAttendancePage({
   const [saving, setSaving] = useState(false)
   const [finalizing, setFinalizing] = useState(false)
   const [actingLeaveId, setActingLeaveId] = useState<string | null>(null)
+  const [warnedUnmarkedIds, setWarnedUnmarkedIds] = useState<string[]>([])
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null)
   const requestSeqRef = useRef(0)
 
@@ -182,6 +233,7 @@ export default function CoachClassAttendancePage({
 
   const updateRowStatus = (studentId: string, status: AttendanceStatus) => {
     if (isSheetLockedForViewer) return
+    setWarnedUnmarkedIds((prev) => (prev.includes(studentId) ? prev.filter((id) => id !== studentId) : prev))
     setRoster((prev) =>
       prev.map((r) => {
         if (r.studentId !== studentId || r.isBilled || r.hasApprovedLeave) return r
@@ -190,6 +242,7 @@ export default function CoachClassAttendancePage({
         return {
           ...r,
           status,
+          marked: true,
           isReserved: isAttended ? false : r.isReserved,
           chargeable: r.isExtra ? isAttended : false,
           amount: r.isExtra && isAttended ? extraFee : 0,
@@ -225,6 +278,7 @@ export default function CoachClassAttendancePage({
 
   const markAllPresent = () => {
     if (isSheetLockedForViewer) return
+    setWarnedUnmarkedIds([])
     const extraFee = isAdmin ? session?.class.extraSessionFee || 150000 : 0
     setRoster((prev) =>
       prev.map((r) =>
@@ -233,6 +287,7 @@ export default function CoachClassAttendancePage({
           : {
             ...r,
             status: "present",
+            marked: true,
             isReserved: false,
             chargeable: r.isExtra,
             amount: r.isExtra ? extraFee : 0,
@@ -331,6 +386,29 @@ export default function CoachClassAttendancePage({
 
   const submitAttendance = async (finalize: boolean) => {
     if (!session) return
+
+    // Kiểm tra học viên chưa được điểm danh — cảnh báo rõ nếu HLV quên
+    const unmarkedRows = roster.filter((r) => !r.marked && !r.hasApprovedLeave)
+    if (unmarkedRows.length > 0) {
+      setWarnedUnmarkedIds(unmarkedRows.map((r) => r.studentId))
+      const namesPreview = unmarkedRows
+        .slice(0, 4)
+        .map((r) => r.fullName)
+        .join(", ")
+      const extraText = unmarkedRows.length > 4 ? ` và ${unmarkedRows.length - 4} học viên khác` : ""
+      setFeedback({
+        type: "err",
+        text: `Cảnh báo: Chưa điểm danh ${unmarkedRows.length} học viên (${namesPreview}${extraText}). Vui lòng điểm danh đầy đủ trước khi ${finalize ? "chốt buổi" : "lưu"}!`,
+      })
+      if (typeof document !== "undefined") {
+        document
+          .getElementById(`roster-row-${unmarkedRows[0].studentId}`)
+          ?.scrollIntoView({ behavior: "smooth", block: "center" })
+      }
+      return
+    }
+
+    setWarnedUnmarkedIds([])
     if (finalize) setFinalizing(true)
     else setSaving(true)
     setFeedback(null)
@@ -443,9 +521,10 @@ export default function CoachClassAttendancePage({
   const dayLeaveRequests: LeaveRequestItem[] =
     dayStatus?.leaveRequests || session?.leaveRequests || []
 
-  const presentCount = roster.filter((r) => r.status === "present").length
-  const lateCount = roster.filter((r) => r.status === "late").length
-  const absentCount = roster.filter((r) => r.status === "absent").length
+  const presentCount = roster.filter((r) => (r.marked || r.hasApprovedLeave) && r.status === "present").length
+  const lateCount = roster.filter((r) => (r.marked || r.hasApprovedLeave) && r.status === "late").length
+  const absentCount = roster.filter((r) => (r.marked || r.hasApprovedLeave) && r.status === "absent").length
+  const unmarkedCount = roster.filter((r) => !r.marked && !r.hasApprovedLeave).length
   const makeupCount = roster.filter(
     (r) => r.isMakeup && (r.status === "present" || r.status === "late"),
   ).length
@@ -726,14 +805,21 @@ export default function CoachClassAttendancePage({
           <div className="rounded-2xl border border-border bg-white shadow-sm overflow-hidden">
             <div className="px-5 py-3.5 bg-muted border-b border-border flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-bold text-zinc-800">
-                  Danh sách điểm danh ({roster.length} học viên · Sĩ số sau trừ nghỉ phép:{" "}
-                  {headcount.effectiveHeadcount})
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-bold text-zinc-800">
+                    Danh sách điểm danh ({roster.length} học viên · Sĩ số sau trừ nghỉ phép:{" "}
+                    {headcount.effectiveHeadcount})
+                  </h2>
+                  {unmarkedCount > 0 && !isSheetLockedForViewer && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-xs font-bold text-amber-900">
+                      <AlertTriangle className="h-3.5 w-3.5 text-amber-700" />
+                      Chưa điểm danh: {unmarkedCount}
+                    </span>
+                  )}
+                </div>
                 {session.class.classType === "monthly" && (
                   <p className="text-xs text-zinc-500 mt-0.5">
-                    3 trạng thái chuẩn: <strong>Có mặt · Đi muộn · Vắng</strong>. Học viên có phiếu
-                    xin nghỉ đã duyệt được tự động trừ khỏi sĩ số buổi học.
+                    Mặc định tất cả học viên là <strong>Chưa điểm danh</strong>. Chọn <strong>Có mặt · Đi muộn · Vắng</strong> cho từng học viên trước khi lưu.
                   </p>
                 )}
               </div>
@@ -766,27 +852,48 @@ export default function CoachClassAttendancePage({
             ) : (
               <div className="divide-y divide-border">
                 {roster.map((row) => {
-                  const isAbsent = row.status === "absent"
+                  const isMarked = Boolean(row.marked || row.hasApprovedLeave)
+                  const isWarnedUnmarked = !isMarked && warnedUnmarkedIds.includes(row.studentId)
+                  const isAbsent = isMarked && row.status === "absent"
                   const rowDisabled =
                     row.isBilled || Boolean(row.hasApprovedLeave) || isSheetLockedForViewer
                   return (
                     <div
                       key={row.studentId}
-                      className={`p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 ${row.hasApprovedLeave
-                        ? "bg-zinc-50/80"
-                        : row.isExtra
-                          ? "bg-amber-50/50"
-                          : row.isMakeup
-                            ? "bg-sky-50/50"
-                            : ""
+                      id={`roster-row-${row.studentId}`}
+                      className={`p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 transition-colors ${isWarnedUnmarked
+                        ? "bg-red-50/80 ring-1 ring-inset ring-red-300"
+                        : row.hasApprovedLeave
+                          ? "bg-zinc-50/80"
+                          : row.isExtra
+                            ? "bg-amber-50/50"
+                            : row.isMakeup
+                              ? "bg-sky-50/50"
+                              : ""
                         }`}
                     >
-                      <div className="space-y-1 min-w-[250px]">
+                      <div className="flex items-start gap-3 min-w-[270px]">
+                        <StudentAvatar
+                          fullName={row.fullName}
+                          avatarUrl={row.avatarUrl}
+                          isWarned={isWarnedUnmarked}
+                        />
+                        <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded">
                             {row.studentCode}
                           </span>
                           <span className="font-bold text-zinc-900">{row.fullName}</span>
+                          {isWarnedUnmarked ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-red-600 text-white px-2.5 py-0.5 text-xs font-bold animate-pulse">
+                              <AlertTriangle className="h-3.5 w-3.5" />
+                              Chưa điểm danh học viên này!
+                            </span>
+                          ) : !isMarked ? (
+                            <span className="rounded-full bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-0.5 text-xs font-semibold">
+                              Chưa điểm danh
+                            </span>
+                          ) : null}
                           {row.hasApprovedLeave && (
                             <span className="rounded-full bg-amber-100 text-amber-900 px-2.5 py-0.5 text-xs font-bold">
                               📝 Nghỉ phép đã duyệt (Đã trừ sĩ số)
@@ -853,11 +960,12 @@ export default function CoachClassAttendancePage({
                             </>
                           )}
                         </p>
+                        </div>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
                         {STATUS_OPTIONS.map((opt) => {
-                          const active = row.status === opt.value
+                          const active = isMarked && row.status === opt.value
                           return (
                             <button
                               key={opt.value}
