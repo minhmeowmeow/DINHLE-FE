@@ -199,6 +199,22 @@ export interface StaffPermissions {
   canDelete: boolean;
 }
 
+export interface ApiActivityLog {
+  id: string;
+  userId: string | null;
+  username: string;
+  userFullName: string;
+  userRole: string;
+  method: string;
+  path: string;
+  module: string;
+  action: string;
+  statusCode: number;
+  ipAddress?: string | null;
+  metadata?: Record<string, any> | null;
+  createdAt: string;
+}
+
 export interface ApiUser {
   id: string;
   username: string;
@@ -1986,6 +2002,28 @@ export const userApi = {
     if (res.success && res.data)
       return { success: true, user: transformUser(res.data) };
     return { success: false, error: res.message };
+  },
+
+  getActivityLogs: async (filters?: {
+    userId?: string;
+    module?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }) => {
+    const params = new URLSearchParams();
+    if (filters?.userId) params.set("userId", filters.userId);
+    if (filters?.module && filters.module !== "all") params.set("module", filters.module);
+    if (filters?.search) params.set("search", filters.search);
+    if (filters?.page) params.set("page", String(filters.page));
+    if (filters?.limit) params.set("limit", String(filters.limit));
+    const qs = params.toString();
+    const res = await apiFetch<any>(`/users/activity-logs${qs ? "?" + qs : ""}`);
+    if (res.success) {
+      const logs: ApiActivityLog[] = Array.isArray(res.data) ? res.data : (res.data?.data || []);
+      return { success: true, logs, pagination: res.pagination || res.data?.pagination };
+    }
+    return { success: false, logs: [] as ApiActivityLog[], pagination: undefined, error: res.message };
   },
 
   delete: async (id: string) => {

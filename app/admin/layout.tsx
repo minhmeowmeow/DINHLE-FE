@@ -3,7 +3,7 @@ import { BrandLogo, BrandWordmark } from "@/components/brand"
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { NotificationBell } from "@/components/shared"
 import { Button } from "@/components/ui/button"
 import {
@@ -78,6 +78,8 @@ function AdminSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { coll
   const perms = user?.permissions
 
   const canSeeAdminItem = (href: string): boolean => {
+    // Chỉ duy nhất Admin mới thấy phần Báo cáo & Rà soát chứng từ
+    if (href === "/admin/reports" || href === "/admin/document-audit") return isAdmin
     if (isAdmin || !perms) return true
     if (href === "/admin") return perms.canView !== false
     if (href.startsWith("/admin/bookings") || href === "/admin/checkin") return perms.bookings
@@ -86,7 +88,6 @@ function AdminSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { coll
     if (href === "/admin/accounts") return perms.accounts
     if (href === "/admin/inventory" || href === "/admin/purchase-orders") return perms.inventory
     if (href === "/admin/products/import" || href === "/admin/orders") return perms.sales
-    if (href === "/admin/reports" || href === "/admin/document-audit") return perms.reports
     if (href === "/admin/api-test") return false
     return true
   }
@@ -107,8 +108,8 @@ function AdminSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { coll
 
       <aside className={cn(
         "fixed inset-y-0 left-0 z-50 max-w-[85vw] bg-sidebar pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] border-r border-sidebar-border text-sidebar-foreground flex flex-col shadow-2xl shadow-red-950/5 transition-all duration-300",
-        collapsed ? "lg:w-16" : "lg:w-64",
-        mobileOpen ? "translate-x-0 w-64" : "-translate-x-full max-lg:invisible lg:translate-x-0"
+        collapsed ? "lg:w-16" : "lg:w-72",
+        mobileOpen ? "translate-x-0 w-72" : "-translate-x-full max-lg:invisible lg:translate-x-0"
       )}>
       {/* Logo */}
       <div className={cn("flex h-24 items-center border-b border-border", collapsed ? "justify-center px-1" : "gap-3 px-3")}>
@@ -120,13 +121,13 @@ function AdminSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { coll
       {!collapsed && user && (
         <div className="px-4 py-3 border-b border-border">
           <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-full bg-accent ring-1 ring-primary/15 flex items-center justify-center text-xs font-bold text-foreground">
+            <div className="h-9 w-9 shrink-0 rounded-full bg-accent ring-1 ring-primary/15 flex items-center justify-center text-sm font-bold text-foreground">
               {user.fullName.charAt(0).toUpperCase()}
             </div>
-            <div>
-              <p className="text-sm font-medium text-foreground">{user.fullName}</p>
-              <p className="text-xs text-muted-foreground">
-                {user.role === "admin" ? "Admin" : "Nhân viên quản lý"} · {user.email}
+            <div className="min-w-0">
+              <p className="break-words text-base font-bold text-foreground">{user.fullName}</p>
+              <p className="break-words text-xs text-muted-foreground">
+                @{user.username} · {user.role === "admin" ? "Admin" : "Nhân viên quản lý"}
               </p>
             </div>
           </div>
@@ -137,17 +138,20 @@ function AdminSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { coll
       <nav className="flex-1 overflow-y-auto px-2 py-4">
         {visibleNavGroups.map(group => (
           <div key={group.label} className="mb-4">
-            {!collapsed && <p className="px-3 mb-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{group.label}</p>}
+            {!collapsed && <p className="px-3 mb-2 text-sm font-extrabold text-sidebar-foreground uppercase tracking-wide">{group.label}</p>}
             <div className="flex flex-col gap-0.5">
               {group.items.map(item => {
                 const isActive = pathname === item.href || (item.href !== '/admin' && pathname.startsWith(item.href))
                 return (
                   <Link key={item.href} href={item.href} prefetch={false}
                     onClick={onMobileClose}
+                    aria-current={isActive ? "page" : undefined}
+                    aria-label={collapsed ? item.label : undefined}
+                    title={collapsed ? item.label : undefined}
                     className={cn(
-                      "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-200",
+                      "flex min-h-11 items-center gap-3 px-3 py-2.5 rounded-lg text-base font-bold leading-snug transition-all duration-200 [&>svg]:shrink-0",
                       isActive
-                        ? "bg-primary text-primary-foreground font-semibold shadow-md shadow-red-950/10 ring-1 ring-primary/10"
+                        ? "bg-primary text-primary-foreground shadow-md shadow-red-950/10 ring-1 ring-primary/10"
                         : "text-sidebar-foreground hover:bg-accent hover:text-primary"
                     )}
                   >
@@ -165,13 +169,15 @@ function AdminSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { coll
       <div className="px-2 pb-4 flex flex-col gap-1">
         <button
           onClick={() => { logout(); router.push("/") }}
-          className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-primary hover:bg-red-500/10 hover:text-primary transition-colors w-full"
+          aria-label="Đăng xuất"
+          className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-bold text-primary hover:bg-red-500/10 hover:text-primary transition-colors w-full"
         >
           {collapsed ? <LogOut className="h-5 w-5" /> : <><LogOut className="h-5 w-5" /> <span>Đăng xuất</span></>}
         </button>
         <button
           onClick={onToggle}
-          className="hidden lg:flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-sidebar-foreground hover:bg-accent hover:text-primary transition-colors w-full"
+          aria-label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
+          className="hidden lg:flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-bold text-sidebar-foreground hover:bg-accent hover:text-primary transition-colors w-full"
         >
           {collapsed ? <ChevronRight className="h-5 w-5" /> : <><ChevronLeft className="h-5 w-5" /> <span>Thu gọn</span></>}
         </button>
@@ -212,7 +218,7 @@ function AdminTopbar({ collapsed, onMobileMenu }: { collapsed: boolean; onMobile
   return (
     <header className={cn(
       "fixed top-0 right-0 left-0 z-30 h-[calc(4rem+env(safe-area-inset-top))] bg-card border-b flex items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] sm:px-4 transition-all duration-300",
-      collapsed ? "lg:left-16" : "lg:left-64"
+      collapsed ? "lg:left-16" : "lg:left-72"
     )}>
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <button type="button" aria-label="Mở menu" className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-accent lg:hidden" onClick={onMobileMenu}>
@@ -224,8 +230,14 @@ function AdminTopbar({ collapsed, onMobileMenu }: { collapsed: boolean; onMobile
           <span className="text-foreground font-medium">{breadcrumbMap[pathname] || 'Dashboard'}</span>
         </nav>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2.5">
         <NotificationBell />
+        {user && (
+          <div className="hidden sm:flex flex-col items-end leading-tight">
+            <span className="text-xs font-semibold text-foreground">{user.fullName}</span>
+            <span className="text-[11px] text-muted-foreground">@{user.username}</span>
+          </div>
+        )}
         <div className="h-8 w-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold">
           {user?.fullName?.charAt(0)?.toUpperCase() || "A"}
         </div>
@@ -237,6 +249,16 @@ function AdminTopbar({ collapsed, onMobileMenu }: { collapsed: boolean; onMobile
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const { user } = useAuth()
+  const pathname = usePathname()
+  const router = useRouter()
+
+  // Chặn truy cập trực tiếp trang Báo cáo đối với tài khoản không phải Admin
+  useEffect(() => {
+    if (user && user.role !== "admin" && (pathname.startsWith("/admin/reports") || pathname.startsWith("/admin/document-audit"))) {
+      router.replace("/admin")
+    }
+  }, [user, pathname, router])
 
   return (
     <RouteGuard requiredRole="admin">
@@ -251,7 +273,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <AdminTopbar collapsed={collapsed} onMobileMenu={() => setMobileOpen(true)} />
           <main className={cn(
             "min-h-screen min-w-0 pt-[calc(4rem+env(safe-area-inset-top))] transition-all duration-300",
-            collapsed ? "ml-0 lg:ml-16" : "ml-0 lg:ml-64"
+            collapsed ? "ml-0 lg:ml-16" : "ml-0 lg:ml-72"
           )}>
             <div className="min-w-0 p-3 sm:p-6">
               {children}  {/* ← chỉ render 1 lần duy nhất */}

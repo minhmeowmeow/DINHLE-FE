@@ -68,13 +68,13 @@ function EmployeeSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { c
   const perms = user?.permissions
 
   const isGroupAllowed = (label: string): boolean => {
+    if (label === "Tổng quan") return isAdmin
     if (isAdmin) return true
     if (!perms) return ["Đặt sân", "Bán hàng", "Kho hàng"].includes(label)
     if (label === "Đặt sân") return perms.bookings
     if (label === "Bán hàng") return perms.sales
     if (label === "Kho hàng") return perms.inventory
     if (label === "Đào tạo") return perms.training
-    if (label === "Tổng quan") return perms.reports
     return false
   }
 
@@ -84,7 +84,7 @@ function EmployeeSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { c
       ...group,
       items:
         !isAdmin && group.label === "Kho hàng"
-          ? group.items.filter((item) => item.href === "/employee/inventory" || perms?.reports)
+          ? group.items.filter((item) => item.href === "/employee/inventory")
           : group.items,
     }))
     .filter((group) => group.items.length > 0)
@@ -122,9 +122,9 @@ function EmployeeSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { c
             <div className="h-8 w-8 rounded-full bg-accent ring-1 ring-primary/15 flex items-center justify-center text-xs font-bold text-foreground">
               {user.fullName.charAt(0).toUpperCase()}
             </div>
-            <div>
-              <p className="text-sm font-medium text-foreground">{user.fullName}</p>
-              <p className="text-xs text-muted-foreground">{user.email}</p>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-foreground truncate">{user.fullName}</p>
+              <p className="text-xs text-muted-foreground truncate">@{user.username}</p>
             </div>
           </div>
           {user.warehouse && (
@@ -220,8 +220,14 @@ function EmployeeTopbar({ collapsed, onMobileMenu }: { collapsed: boolean; onMob
           <span className="text-foreground font-medium">{breadcrumbMap[pathname] || 'Dashboard'}</span>
         </nav>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2.5">
         <NotificationBell />
+        {user && (
+          <div className="hidden sm:flex flex-col items-end leading-tight">
+            <span className="text-xs font-semibold text-foreground">{user.fullName}</span>
+            <span className="text-[11px] text-muted-foreground">@{user.username}</span>
+          </div>
+        )}
         <div className="h-8 w-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold">
           {user?.fullName?.charAt(0)?.toUpperCase() || "N"}
         </div>
@@ -237,11 +243,14 @@ export default function EmployeeLayout({ children }: { children: React.ReactNode
   const router = useRouter()
   const pathname = usePathname()
 
-  // Điều hướng nhân viên cơ sở vào trang đặt sân / bán hàng / kho thay vì trang chủ báo cáo
+  // Điều hướng nhân viên cơ sở vào trang đặt sân / bán hàng / kho và chặn báo cáo
   useEffect(() => {
     if (user?.role === "employee" && user.permissions?.staffType === "manager") {
       router.replace("/admin")
-    } else if (user?.role === "employee" && pathname === "/employee" && !user.permissions?.reports) {
+    } else if (
+      user?.role === "employee" &&
+      (pathname === "/employee" || pathname.startsWith("/employee/reports") || pathname.startsWith("/employee/document-audit"))
+    ) {
       if (user.permissions?.bookings !== false) router.replace("/employee/bookings")
       else if (user.permissions?.sales !== false) router.replace("/employee/sales")
       else if (user.permissions?.inventory !== false) router.replace("/employee/inventory")

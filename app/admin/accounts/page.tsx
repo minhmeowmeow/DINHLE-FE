@@ -18,9 +18,9 @@ import { cn } from "@/lib/utils"
 import {
   Search, Plus, Edit2, Trash2, KeyRound, Users, UserCheck, UserCog, Shield,
   ChevronLeft, ChevronRight, Loader2, Eye, EyeOff, RefreshCw, Download,
-  Mail, Phone, MapPin, Calendar, Building2, SlidersHorizontal
+  Mail, Phone, MapPin, Calendar, Building2, SlidersHorizontal, History, PenLine
 } from "lucide-react"
-import { branchApi, userApi, inventoryApi, type ApiBranch, type ApiUser, type StaffPermissions } from "@/lib/api"
+import { branchApi, userApi, inventoryApi, type ApiActivityLog, type ApiBranch, type ApiUser, type StaffPermissions } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 
 /* ─── Constants ─── */
@@ -384,7 +384,7 @@ const DEFAULT_MANAGER_PERMS: StaffPermissions = {
   inventory: true,
   training: true,
   courts: true,
-  reports: true,
+  reports: false,
   accounts: true,
   canView: true,
   canEdit: true,
@@ -411,8 +411,7 @@ const MODULE_PERMISSION_ITEMS: Array<{ key: keyof Omit<StaffPermissions, "staffT
   { key: "inventory", label: "Tổng kho & Phiếu ship", desc: "Xem tổng kho (Vin 1 & Vin 3), nhập/xuất, điều chuyển" },
   { key: "training", label: "Đào tạo & Học phí", desc: "Lớp học, học viên, HLV, chốt học phí" },
   { key: "courts", label: "Quản lý sân & Cơ sở", desc: "Thêm/sửa/xóa sân và cấu hình cơ sở" },
-  { key: "reports", label: "Báo cáo & Chứng từ", desc: "Xem báo cáo doanh thu, rà soát chứng từ" },
-  { key: "accounts", label: "Quản lý tài khoản", desc: "Quản lý tài khoản (không thể sửa quyền Admin)" },
+  { key: "accounts", label: "Quản lý tài khoản & Lịch sử", desc: "Quản lý tài khoản và xem lịch sử thao tác (chỉ Admin mới thấy Báo cáo)" },
 ]
 
 const ACTION_PERMISSION_ITEMS: Array<{ key: keyof Omit<StaffPermissions, "staffType">; label: string; desc: string }> = [
@@ -552,11 +551,185 @@ function PermissionsDialog({
   )
 }
 
+/* ─── Quick Rename Dialog (Admin đổi tên nhân viên) ─── */
+
+function RenameStaffDialog({
+  open,
+  onOpenChange,
+  user,
+  onSaved,
+}: {
+  open: boolean
+  onOpenChange: (o: boolean) => void
+  user: ApiUser | null
+  onSaved: () => void
+}) {
+  const [fullName, setFullName] = useState("")
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (open && user) setFullName(user.fullName || "")
+  }, [open, user])
+
+  const handleRename = async () => {
+    if (!user) return
+    const nextName = fullName.trim()
+    if (!nextName) {
+      toast.error("Vui lòng nhập tên hiển thị mới")
+      return
+    }
+    setSaving(true)
+    try {
+      const res = await userApi.update(user.id, { full_name: nextName })
+      if (res.success) {
+        toast.success(`Đã đổi tên tài khoản @${user.username} thành "${nextName}"`)
+        onOpenChange(false)
+        onSaved()
+      } else {
+        toast.error(res.error || "Không thể đổi tên tài khoản")
+      }
+    } catch {
+      toast.error("Lỗi kết nối server")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[420px]">
+        <DialogHeader>
+          <DialogTitle className="font-serif flex items-center gap-2">
+            <PenLine className="h-4 w-4 text-primary" />
+            Đổi tên hiển thị nhân viên
+          </DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3 py-3">
+          <p className="text-sm text-muted-foreground">
+            Tài khoản: <strong className="text-foreground">@{user?.username}</strong>
+          </p>
+          <div>
+            <Label>Tên hiển thị mới <span className="text-red-500">*</span></Label>
+            <Input
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="VD: Nguyễn Minh Anh — NV Vin 1"
+              className="mt-1"
+              onKeyDown={(e) => { if (e.key === "Enter") void handleRename() }}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Huỷ</Button>
+          <Button onClick={handleRename} disabled={saving} className="gap-2">
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            Lưu tên mới
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/* ─── Activity Logs Dialog (Lịch sử thao tác của từng tài khoản) ─── */
+
+function formatDateTime(d: string) {
+  if (!d) return "—"
+  try {
+    return new Date(d).toLocaleString("vi-VN", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    })
+  } catch {
+    return d
+  }
+}
+
+function MethodBadge({ method }: { method: string }) {
+  const color =
+    method === "DELETE"
+      ? "bg-red-100 text-red-800 border-red-200"
+      : method === "POST"
+        ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+        : "bg-blue-100 text-blue-800 border-blue-200"
+  return <Badge variant="outline" className={cn("font-mono text-[11px]", color)}>{method}</Badge>
+}
+
+function UserActivityDialog({
+  open,
+  onOpenChange,
+  user,
+}: {
+  open: boolean
+  onOpenChange: (o: boolean) => void
+  user: ApiUser | null
+}) {
+  const [logs, setLogs] = useState<ApiActivityLog[]>([])
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (!open || !user) return
+    setLoading(true)
+    userApi.getActivityLogs({ userId: user.id, limit: 50 })
+      .then((res) => setLogs(res.logs || []))
+      .catch(() => setLogs([]))
+      .finally(() => setLoading(false))
+  }, [open, user])
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[760px] max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="font-serif flex items-center gap-2">
+            <History className="h-5 w-5 text-primary" />
+            Lịch sử thao tác — {user?.fullName} (@{user?.username})
+          </DialogTitle>
+        </DialogHeader>
+        <div className="py-2">
+          {loading ? (
+            <div className="py-12 text-center">
+              <Loader2 className="h-6 w-6 animate-spin mx-auto text-muted-foreground" />
+            </div>
+          ) : logs.length === 0 ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">
+              Chưa có lịch sử thao tác nào được ghi nhận cho tài khoản này.
+            </p>
+          ) : (
+            <div className="divide-y rounded-lg border">
+              {logs.map((log) => (
+                <div key={log.id} className="p-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <MethodBadge method={log.method} />
+                      <Badge variant="secondary" className="text-[11px]">{log.module}</Badge>
+                      <span className="text-sm font-medium text-foreground break-words">{log.action}</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground font-mono truncate">{log.path}</p>
+                  </div>
+                  <div className="text-xs text-muted-foreground shrink-0 sm:text-right">
+                    <p>{formatDateTime(log.createdAt)}</p>
+                    <p className="font-mono text-[11px]">HTTP {log.statusCode}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 /* ─── Main Page ─── */
 
 export default function AdminAccountsPage() {
   const { user: currentUser } = useAuth()
   const isAdminActor = currentUser?.role === "admin"
+  const [activeSection, setActiveSection] = useState<"accounts" | "activity">("accounts")
   const [users, setUsers] = useState<ApiUser[]>([])
   const [loading, setLoading] = useState(true)
   const [total, setTotal] = useState(0)
@@ -575,6 +748,36 @@ export default function AdminAccountsPage() {
   const [resetPwUser, setResetPwUser] = useState<ApiUser | null>(null)
   const [permOpen, setPermOpen] = useState(false)
   const [permUser, setPermUser] = useState<ApiUser | null>(null)
+  const [renameOpen, setRenameOpen] = useState(false)
+  const [renameUser, setRenameUser] = useState<ApiUser | null>(null)
+  const [activityOpen, setActivityOpen] = useState(false)
+  const [activityUser, setActivityUser] = useState<ApiUser | null>(null)
+
+  // System-wide Activity Logs tab state
+  const [allLogs, setAllLogs] = useState<ApiActivityLog[]>([])
+  const [logsLoading, setLogsLoading] = useState(false)
+  const [logSearch, setLogSearch] = useState("")
+  const [logModule, setLogModule] = useState("all")
+
+  const loadAllLogs = useCallback(async () => {
+    setLogsLoading(true)
+    try {
+      const res = await userApi.getActivityLogs({
+        module: logModule !== "all" ? logModule : undefined,
+        search: logSearch.trim() || undefined,
+        limit: 60,
+      })
+      if (res.success) setAllLogs(res.logs)
+    } catch {
+      toast.error("Lỗi tải lịch sử thao tác")
+    } finally {
+      setLogsLoading(false)
+    }
+  }, [logModule, logSearch])
+
+  useEffect(() => {
+    if (activeSection === "activity") void loadAllLogs()
+  }, [activeSection, loadAllLogs])
 
   // Debounce search
   useEffect(() => {
@@ -662,15 +865,125 @@ export default function AdminAccountsPage() {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-serif text-2xl font-extrabold">Quản lý tài khoản</h1>
-          <p className="text-muted-foreground text-sm mt-1">Quản lý tất cả tài khoản admin, nhân viên và khách hàng</p>
+          <h1 className="font-serif text-2xl font-extrabold">Quản lý tài khoản & Lịch sử thao tác</h1>
+          <p className="text-muted-foreground text-sm mt-1">
+            Chỉ Admin và Nhân viên quản lý được quản lý tài khoản & xem lịch sử thao tác · Chỉ Admin mới bật/tắt quyền và đổi tên nhân viên
+          </p>
         </div>
-        <Button className="gap-2" onClick={handleCreate}>
-          <Plus className="h-4 w-4" /> Tạo tài khoản
-        </Button>
+        <div className="flex items-center gap-2">
+          <Tabs value={activeSection} onValueChange={(v) => setActiveSection(v as "accounts" | "activity")}>
+            <TabsList>
+              <TabsTrigger value="accounts" className="gap-1.5">
+                <Users className="h-4 w-4" /> Tài khoản
+              </TabsTrigger>
+              <TabsTrigger value="activity" className="gap-1.5">
+                <History className="h-4 w-4" /> Lịch sử thao tác
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+          {activeSection === "accounts" && (
+            <Button className="gap-2" onClick={handleCreate}>
+              <Plus className="h-4 w-4" /> Tạo tài khoản
+            </Button>
+          )}
+        </div>
       </div>
+
+      {activeSection === "activity" ? (
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <CardTitle className="font-serif text-lg flex items-center gap-2">
+                <History className="h-5 w-5 text-primary" />
+                Lịch sử thao tác toàn hệ thống
+              </CardTitle>
+              <div className="flex flex-wrap items-center gap-2">
+                <Select value={logModule} onValueChange={setLogModule}>
+                  <SelectTrigger className="w-[160px]"><SelectValue placeholder="Phân hệ" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tất cả phân hệ</SelectItem>
+                    <SelectItem value="Tài khoản">Tài khoản</SelectItem>
+                    <SelectItem value="Đặt sân">Đặt sân</SelectItem>
+                    <SelectItem value="Bán hàng">Bán hàng</SelectItem>
+                    <SelectItem value="Kho hàng">Kho hàng</SelectItem>
+                    <SelectItem value="Đào tạo">Đào tạo</SelectItem>
+                    <SelectItem value="Quản lý sân">Quản lý sân</SelectItem>
+                    <SelectItem value="Hệ thống">Hệ thống</SelectItem>
+                  </SelectContent>
+                </Select>
+                <div className="relative w-64">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Tìm theo tên, tài khoản, thao tác..."
+                    value={logSearch}
+                    onChange={(e) => setLogSearch(e.target.value)}
+                    className="pl-9"
+                  />
+                </div>
+                <Button variant="outline" size="icon" onClick={() => void loadAllLogs()} disabled={logsLoading}>
+                  <RefreshCw className={cn("h-4 w-4", logsLoading && "animate-spin")} />
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50">
+                    <TableHead>Thời gian</TableHead>
+                    <TableHead>Tài khoản thực hiện</TableHead>
+                    <TableHead>Phân hệ</TableHead>
+                    <TableHead>Thao tác</TableHead>
+                    <TableHead className="text-right">Trạng thái</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {logsLoading ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="h-32 text-center">
+                        <Loader2 className="h-6 w-6 animate-spin mx-auto text-muted-foreground" />
+                      </TableCell>
+                    </TableRow>
+                  ) : allLogs.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="h-32 text-center text-muted-foreground">
+                        Chưa có lịch sử thao tác nào.
+                      </TableCell>
+                    </TableRow>
+                  ) : allLogs.map((log) => (
+                    <TableRow key={log.id}>
+                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                        {formatDateTime(log.createdAt)}
+                      </TableCell>
+                      <TableCell>
+                        <p className="text-sm font-semibold">{log.userFullName}</p>
+                        <p className="text-xs text-muted-foreground">@{log.username}</p>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="secondary">{log.module}</Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <MethodBadge method={log.method} />
+                          <span className="text-sm">{log.action}</span>
+                        </div>
+                        <p className="text-xs text-muted-foreground font-mono mt-0.5">{log.path}</p>
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-xs">
+                        HTTP {log.statusCode}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+      <>
 
       {/* Stats Row */}
       <div className="grid grid-cols-4 gap-4">
@@ -767,7 +1080,10 @@ export default function AdminAccountsPage() {
                         <div className="h-8 w-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0">
                           {u.fullName?.charAt(0)?.toUpperCase() || "?"}
                         </div>
-                        <span className="text-sm font-medium">{u.username}</span>
+                        <div>
+                          <p className="text-sm font-semibold text-foreground">{u.fullName}</p>
+                          <p className="text-xs text-muted-foreground font-mono">@{u.username}</p>
+                        </div>
                       </div>
                     </TableCell>
                     <TableCell>
@@ -794,16 +1110,36 @@ export default function AdminAccountsPage() {
                     <TableCell className="text-sm text-muted-foreground">{formatDate(u.createdAt)}</TableCell>
                     <TableCell>
                       <div className="flex items-center justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          onClick={() => { setActivityUser(u); setActivityOpen(true) }}
+                          title="Lịch sử thao tác"
+                        >
+                          <History className="h-3.5 w-3.5" />
+                        </Button>
                         {isAdminActor && u.role === "employee" && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-primary hover:bg-primary/10"
-                            onClick={() => { setPermUser(u); setPermOpen(true) }}
-                            title="Bật/tắt quyền"
-                          >
-                            <SlidersHorizontal className="h-3.5 w-3.5" />
-                          </Button>
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => { setRenameUser(u); setRenameOpen(true) }}
+                              title="Đổi tên nhân viên"
+                            >
+                              <PenLine className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-primary hover:bg-primary/10"
+                              onClick={() => { setPermUser(u); setPermOpen(true) }}
+                              title="Bật/tắt quyền"
+                            >
+                              <SlidersHorizontal className="h-3.5 w-3.5" />
+                            </Button>
+                          </>
                         )}
                         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEdit(u)} title="Sửa">
                           <Edit2 className="h-3.5 w-3.5" />
@@ -871,6 +1207,8 @@ export default function AdminAccountsPage() {
       </Card>
 
       {/* Dialogs */}
+      </>
+      )}
       <UserFormDialog
         open={formOpen}
         onOpenChange={setFormOpen}
@@ -889,6 +1227,17 @@ export default function AdminAccountsPage() {
         onOpenChange={setPermOpen}
         user={permUser}
         onSaved={loadUsers}
+      />
+      <RenameStaffDialog
+        open={renameOpen}
+        onOpenChange={setRenameOpen}
+        user={renameUser}
+        onSaved={loadUsers}
+      />
+      <UserActivityDialog
+        open={activityOpen}
+        onOpenChange={setActivityOpen}
+        user={activityUser}
       />
     </div>
   )
