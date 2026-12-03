@@ -54,7 +54,6 @@ interface ProfileUpdateData {
   address?: string
   gender?: "nam" | "nữ"
   dateOfBirth?: string
-  captchaToken?: string
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -200,7 +199,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       address: data.address,
       gender: data.gender,
       dateOfBirth: data.dateOfBirth,
-      captchaToken: data.captchaToken,
     })
     if (res.success && res.user) {
       setUser(apiUserToUser(res.user))
