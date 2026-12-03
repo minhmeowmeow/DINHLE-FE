@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { authApi } from "@/lib/api"
+import { SecurityCaptcha } from "@/components/security-captcha"
 
 // ─── Steps ───────────────────────────────────────────────────────────────────
 const STEPS = [
@@ -41,6 +42,8 @@ function ForgotPasswordContent() {
   const [loading, setLoading]   = useState(false)
   const [success, setSuccess]   = useState(false)
   const [countdown, setCountdown] = useState(0)
+  const [captchaToken, setCaptchaToken] = useState("")
+  const [captchaReset, setCaptchaReset] = useState(0)
 
   // Data from BE
   const [username, setUsername]     = useState("")
@@ -61,12 +64,17 @@ function ForgotPasswordContent() {
     setError("")
     if (!phone.trim()) { setError("Vui lòng nhập số điện thoại"); return }
     if (!/^0\d{9}$/.test(phone.trim())) { setError("Số điện thoại không hợp lệ (10 chữ số, bắt đầu bằng 0)"); return }
+    if (!captchaToken) { setError("Vui lòng nhập đủ 5 ký tự mã xác minh bảo mật (CAPTCHA)"); return }
 
     setLoading(true)
-    const res = await authApi.forgotPassword(phone.trim())
+    const res = await authApi.forgotPassword(phone.trim(), captchaToken)
     setLoading(false)
 
-    if (!res.success) { setError((res as any).error || "Không tìm thấy tài khoản"); return }
+    if (!res.success) {
+      setError((res as any).error || "Không tìm thấy tài khoản")
+      setCaptchaReset(n => n + 1)
+      return
+    }
 
     setUsername((res as any).username)
     setMaskedEmail((res as any).maskedEmail)
@@ -103,14 +111,9 @@ function ForgotPasswordContent() {
 
   const handleResendOtp = async () => {
     if (countdown > 0) return
-    setLoading(true)
-    const res = await authApi.forgotPassword(phone.trim())
-    setLoading(false)
-    if (res.success) {
-      setOtp(["","","","","",""])
-      setCountdown(120)
-      setError("")
-    } else { setError("Không thể gửi lại OTP, thử lại sau") }
+    setStep(0)
+    setCaptchaReset(n => n + 1)
+    setError("Vui lòng nhập lại mã CAPTCHA để gửi lại OTP mới")
   }
 
   // ─── Step 2: Đặt mật khẩu mới → BE verify OTP + reset ───────────────────
@@ -208,6 +211,15 @@ function ForgotPasswordContent() {
                     onKeyDown={e => e.key === "Enter" && handlePhoneSubmit()}
                   />
                 </div>
+                <SecurityCaptcha
+                  action="forgot_password"
+                  disabled={loading}
+                  resetSignal={captchaReset}
+                  onTokenChange={(tok) => {
+                    setCaptchaToken(tok)
+                    if (tok) setError("")
+                  }}
+                />
                 {error && <div className="text-sm text-red-500 bg-red-50 px-3 py-2 rounded-lg flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" />{error}</div>}
                 <Button onClick={handlePhoneSubmit} disabled={loading} className="w-full bg-primary text-white hover:bg-primary-hover font-semibold h-11 text-base">
                   {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Đang gửi OTP...</> : <><SendHorizonal className="h-4 w-4 mr-2" />Gửi mã OTP qua email</>}

@@ -171,9 +171,10 @@ export const consultationApi = {
     trialLessonId?: number
     message?: string
     consent: boolean
-  }) =>
+  }, captchaToken?: string) =>
     apiFetch<{ receiptId: string; message: string }>("/training/consultations", {
       method: "POST",
+      headers: captchaToken ? { "X-Captcha-Token": captchaToken } : undefined,
       body: JSON.stringify(data),
     }),
   list: (page: number, status: string, type = "", id?: string) =>

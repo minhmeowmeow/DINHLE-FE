@@ -18,6 +18,7 @@ import {
   Users,
 } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
+import { SecurityCaptcha } from "@/components/security-captcha"
 import { getLoginDestination, isTrainingPath, type LoginPortal } from "@/lib/login-portals"
 import "./login.css"
 
@@ -181,11 +182,11 @@ function LoginContent() {
     }
   }
 
-  const submit = async (portal: LoginPortal, username: string, password: string) => {
+  const submit = async (portal: LoginPortal, username: string, password: string, captchaToken: string) => {
     if (pendingPortal) return { success: false, error: "Đang xử lý yêu cầu đăng nhập." }
     setPendingPortal(portal)
     try {
-      return await login(username, password, portal)
+      return await login(username, password, portal, captchaToken)
     } catch {
       return { success: false, error: "Không thể đăng nhập lúc này. Vui lòng thử lại." }
     } finally {
@@ -360,12 +361,15 @@ function PortalForm({
     portal: LoginPortal,
     username: string,
     password: string,
+    captchaToken: string,
   ) => Promise<{ success: boolean; error?: string }>
   onGuest: () => void
 }) {
   const content = portals[portal]
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState("")
+  const [captchaToken, setCaptchaToken] = useState("")
+  const [captchaReset, setCaptchaReset] = useState(0)
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -375,8 +379,15 @@ function PortalForm({
       setError("Vui lòng nhập tên tài khoản và mật khẩu.")
       return
     }
-    const result = await onSubmit(portal, values.username.trim(), values.password)
-    if (!result.success) setError(result.error || "Đăng nhập thất bại.")
+    if (!captchaToken) {
+      setError("Vui lòng nhập đủ 5 ký tự mã xác minh bảo mật (CAPTCHA).")
+      return
+    }
+    const result = await onSubmit(portal, values.username.trim(), values.password, captchaToken)
+    if (!result.success) {
+      setError(result.error || "Đăng nhập thất bại.")
+      setCaptchaReset((n) => n + 1)
+    }
   }
 
   return (
@@ -448,6 +459,16 @@ function PortalForm({
             </button>
           </div>
         </div>
+        <SecurityCaptcha
+          action="login"
+          compact
+          disabled={busy}
+          resetSignal={captchaReset}
+          onTokenChange={(tok) => {
+            setCaptchaToken(tok)
+            if (tok) setError("")
+          }}
+        />
         {error && (
           <p className="login-form-error" role="alert">
             {error}

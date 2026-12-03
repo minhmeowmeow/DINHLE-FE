@@ -25,7 +25,7 @@ export interface User {
 interface AuthContextType {
   user: User | null
   isLoading: boolean
-  login: (username: string, password: string, portal: LoginPortal) => Promise<{ success: boolean; error?: string }>
+  login: (username: string, password: string, portal: LoginPortal, captchaToken?: string) => Promise<{ success: boolean; error?: string }>
   register: (data: RegisterData) => Promise<{ success: boolean; error?: string }>
   loginAsGuest: () => void
   logout: () => void
@@ -44,6 +44,7 @@ interface RegisterData {
   address?: string
   gender?: "nam" | "nữ"
   dateOfBirth?: string
+  captchaToken?: string
 }
 
 interface ProfileUpdateData {
@@ -53,6 +54,7 @@ interface ProfileUpdateData {
   address?: string
   gender?: "nam" | "nữ"
   dateOfBirth?: string
+  captchaToken?: string
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -134,8 +136,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     restore()
   }, [])
 
-  const login = useCallback(async (username: string, password: string, portal: LoginPortal) => {
-    const res = await authApi.login(username, password, portal)
+  const login = useCallback(async (username: string, password: string, portal: LoginPortal, captchaToken?: string) => {
+    const res = await authApi.login(username, password, portal, captchaToken)
     if (res.success && res.user) {
       const u = apiUserToUser(res.user)
       setUser(u)
@@ -156,6 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       address: data.address,
       gender: data.gender,
       dateOfBirth: data.dateOfBirth,
+      captchaToken: data.captchaToken,
     })
     if (res.success && res.user) {
       const u = apiUserToUser(res.user)
@@ -197,6 +200,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       address: data.address,
       gender: data.gender,
       dateOfBirth: data.dateOfBirth,
+      captchaToken: data.captchaToken,
     })
     if (res.success && res.user) {
       setUser(apiUserToUser(res.user))

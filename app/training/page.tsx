@@ -28,8 +28,11 @@ import { formatClassHours, formatCurrencyVND, PRIVATE_QUOTA_OPTIONS, trainingApi
 import { useAuth } from "@/lib/auth-context"
 import { TrainingCatalogManager } from "@/components/training/catalog-manager"
 import { OpenClassCatalog } from "@/components/training/open-class-catalog"
+import { SecurityCaptcha } from "@/components/security-captcha"
 import { useCurrentTime, useLiveRefresh } from "@/hooks/use-live-refresh"
 import trainingHero from "@/assets/training/training-hero.webp"
+import trainingHeroSmall from "@/assets/training/training-hero-640.webp"
+import trainingHeroMedium from "@/assets/training/training-hero-960.webp"
 import kidsPhoto from "@/assets/training/kids-class.webp"
 import adultsPhoto from "@/assets/training/adults-class.webp"
 
@@ -60,6 +63,8 @@ export default function TrainingRegistrationPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const [receiptId, setReceiptId] = useState("")
+  const [captchaToken, setCaptchaToken] = useState("")
+  const [captchaReset, setCaptchaReset] = useState(0)
   const request = useRef<{ id: string; signature: string } | null>(null)
   const receiptHeading = useRef<HTMLHeadingElement>(null)
   const catalogRequest = useRef(0)
@@ -169,10 +174,19 @@ export default function TrainingRegistrationPage() {
     if (request.current?.signature !== signature) {
       request.current = { id: createConsultationRequestId(), signature }
     }
+    if (!captchaToken) {
+      setError("Vui lòng nhập đủ 5 ký tự mã xác minh bảo mật (CAPTCHA).")
+      return
+    }
     setSaving(true)
-    const result = await consultationApi.submit({ ...data, requestId: request.current.id })
-    if (result.success && result.data) setReceiptId(result.data.receiptId)
-    else setError(result.message || "Chưa gửi được yêu cầu. Vui lòng thử lại.")
+    const result = await consultationApi.submit({ ...data, requestId: request.current.id }, captchaToken)
+    if (result.success && result.data) {
+      setReceiptId(result.data.receiptId)
+      setCaptchaReset((n) => n + 1)
+    } else {
+      setError(result.message || "Chưa gửi được yêu cầu. Vui lòng thử lại.")
+      setCaptchaReset((n) => n + 1)
+    }
     setSaving(false)
   }
 
@@ -365,6 +379,15 @@ export default function TrainingRegistrationPage() {
                         Tôi đồng ý để Trung tâm Cầu lông Đĩnh Lê liên hệ tư vấn lịch học phù hợp.
                       </span>
                     </label>
+                    <SecurityCaptcha
+                      action="consultation"
+                      disabled={saving}
+                      resetSignal={captchaReset}
+                      onTokenChange={(tok) => {
+                        setCaptchaToken(tok)
+                        if (tok) setError("")
+                      }}
+                    />
                   </fieldset>
                   {error && (
                     <p role="alert" className="rounded-xl bg-accent p-3 text-sm text-primary">
@@ -459,7 +482,15 @@ export default function TrainingRegistrationPage() {
               </a>
             </div>
             <figure className="relative isolate aspect-[16/10] overflow-hidden bg-brand-surface-dark">
-              <Image src={trainingHero} alt="Huấn luyện viên Đĩnh Lê mặc polo đen hướng dẫn học viên mặc áo trắng phối đỏ tập di chuyển trên sân" fill sizes="(max-width: 1023px) 100vw, (max-width: 1439px) 47vw, 640px" placeholder="blur" className="object-cover" />
+              <img
+                src={trainingHero.src}
+                srcSet={`${trainingHeroSmall.src} 640w, ${trainingHeroMedium.src} 960w, ${trainingHero.src} 1440w`}
+                sizes="(max-width: 1023px) 100vw, (max-width: 1439px) 47vw, 640px"
+                alt="Huấn luyện viên Đĩnh Lê mặc polo đen hướng dẫn học viên mặc áo trắng phối đỏ tập di chuyển trên sân"
+                decoding="async"
+                loading="lazy"
+                className="absolute inset-0 h-full w-full object-cover"
+              />
               <figcaption className="absolute bottom-2.5 left-2.5 rounded bg-black/70 px-2.5 py-1 text-xs font-medium text-white sm:bottom-4 sm:left-4">
                 Ảnh minh họa AI
               </figcaption>

@@ -545,13 +545,14 @@ function transformOrder(raw: any): ApiOrder {
 export const authApi = {
   // NestJS: POST /auth/login — body { username, password, portal }
   // Response (sau khi unwrap TransformInterceptor): { token, user (snake_case) }
-  login: async (username: string, password: string, portal: LoginPortal) => {
+  login: async (username: string, password: string, portal: LoginPortal, captchaToken?: string) => {
     const res = await apiFetch<{
       token: string;
       accessToken?: string;
       user: any;
     }>("/auth/login", {
       method: "POST",
+      headers: captchaToken ? { "X-Captcha-Token": captchaToken } : undefined,
       body: JSON.stringify({ username, password, portal }),
     });
     if (res.success && res.data) {
@@ -576,6 +577,7 @@ export const authApi = {
     address?: string;
     gender?: string;
     dateOfBirth?: string;
+    captchaToken?: string;
   }) => {
     const res = await apiFetch<{
       token: string;
@@ -583,6 +585,7 @@ export const authApi = {
       user: any;
     }>("/auth/register", {
       method: "POST",
+      headers: data.captchaToken ? { "X-Captcha-Token": data.captchaToken } : undefined,
       body: JSON.stringify({
         username: data.username,
         password: data.password,
@@ -662,7 +665,7 @@ export const authApi = {
   },
 
   // POST /auth/forgot-password — gửi OTP qua email
-  forgotPassword: async (phone: string) => {
+  forgotPassword: async (phone: string, captchaToken?: string) => {
     const res = await apiFetch<{
       username: string;
       maskedEmail: string;
@@ -670,6 +673,7 @@ export const authApi = {
       message: string;
     }>("/auth/forgot-password", {
       method: "POST",
+      headers: captchaToken ? { "X-Captcha-Token": captchaToken } : undefined,
       body: JSON.stringify({ phone }),
     });
     if (res.success && res.data) {

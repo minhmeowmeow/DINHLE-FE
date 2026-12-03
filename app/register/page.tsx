@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { Eye, EyeOff, ArrowRight, Check, Zap, ShieldCheck, CalendarDays, PackageCheck } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
+import { SecurityCaptcha } from "@/components/security-captcha"
 import { cn } from "@/lib/utils"
 import { AddressInput } from "@/components/address-input"
 
@@ -155,6 +156,8 @@ export default function RegisterPage() {
   const [loading, setLoading]     = useState(false)
   const [mounted, setMounted]     = useState(false)
   const [focused, setFocused]     = useState<string | null>(null)
+  const [captchaToken, setCaptchaToken] = useState("")
+  const [captchaReset, setCaptchaReset] = useState(0)
 
   useEffect(() => { setTimeout(() => setMounted(true), 60) }, [])
   useEffect(() => { if (user) router.push("/") }, [user, router])
@@ -180,15 +183,17 @@ export default function RegisterPage() {
     if (form.password.length < 6)           { setError("Mật khẩu phải có ít nhất 6 ký tự"); setLoading(false); return }
     if (form.password !== form.confirmPassword) { setError("Mật khẩu xác nhận không khớp"); setLoading(false); return }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) { setError("Email không hợp lệ"); setLoading(false); return }
+    if (!captchaToken) { setError("Vui lòng nhập đủ 5 ký tự mã xác minh bảo mật (CAPTCHA)"); setLoading(false); return }
 
     const result = await register({
       username: form.username.trim(), password: form.password,
       fullName: form.fullName.trim(), email: form.email.trim(),
       phone: form.phone.trim(), address: form.address.trim(),
       gender: form.gender || undefined, dateOfBirth: form.dateOfBirth || undefined,
+      captchaToken,
     })
 
-    if (!result.success) { setError(result.error || "Đăng ký thất bại"); setLoading(false); return }
+    if (!result.success) { setError(result.error || "Đăng ký thất bại"); setCaptchaReset(n => n + 1); setLoading(false); return }
     router.push("/")
   }
 
@@ -479,6 +484,16 @@ export default function RegisterPage() {
                   )}
                 </div>
               </FieldWrap>
+
+              <SecurityCaptcha
+                action="register"
+                disabled={loading}
+                resetSignal={captchaReset}
+                onTokenChange={(tok) => {
+                  setCaptchaToken(tok)
+                  if (tok) setError("")
+                }}
+              />
 
               {/* Error */}
               <div
