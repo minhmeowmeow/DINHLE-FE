@@ -44,16 +44,25 @@ import { groupTrainingClasses, TrainingClassCard } from "./class-list"
 import { ClassMakeupQueue } from "./class-makeup-queue"
 
 const ORDERED_DAYS = [1, 2, 3, 4, 5, 6, 0]
-const TIME_24H_OPTIONS: string[] = (() => {
-  const out: string[] = []
-  for (let h = 5; h <= 23; h++) {
-    for (const m of [0, 15, 30, 45]) {
-      if (h === 23 && m > 30) continue
-      out.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`)
-    }
+function normalize24hTime(raw: string): string {
+  const digits = raw.replace(/\D/g, "")
+  if (digits.length === 0) return ""
+  if (raw.includes(":")) {
+    const [hRaw = "", mRaw = ""] = raw.split(":")
+    const h = Math.min(23, Math.max(0, parseInt(hRaw || "0", 10) || 0))
+    const m = Math.min(59, Math.max(0, parseInt(mRaw || "0", 10) || 0))
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`
   }
-  return out
-})()
+  if (digits.length <= 2) {
+    const h = Math.min(23, Math.max(0, parseInt(digits, 10) || 0))
+    return `${String(h).padStart(2, "0")}:00`
+  }
+  const hPart = digits.length === 3 ? digits.slice(0, 1) : digits.slice(0, 2)
+  const mPart = digits.length === 3 ? digits.slice(1, 3) : digits.slice(2, 4)
+  const h = Math.min(23, Math.max(0, parseInt(hPart, 10) || 0))
+  const m = Math.min(59, Math.max(0, parseInt(mPart, 10) || 0))
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`
+}
 
 function Time24Select({
   value,
@@ -62,7 +71,7 @@ function Time24Select({
   ariaDescribedBy,
   ariaInvalid,
   required,
-  className = "block min-h-10 w-full min-w-0 rounded-lg border border-border bg-white px-2 text-base tabular-nums",
+  className = "block min-h-10 w-full min-w-0 rounded-lg border border-border bg-white px-2.5 text-base tabular-nums",
 }: {
   value: string
   onChange: (val: string) => void
@@ -72,27 +81,41 @@ function Time24Select({
   required?: boolean
   className?: string
 }) {
-  const options =
-    value && !TIME_24H_OPTIONS.includes(value)
-      ? [...TIME_24H_OPTIONS, value].sort()
-      : TIME_24H_OPTIONS
+  const [text, setText] = useState(value)
+
+  useEffect(() => {
+    setText(value)
+  }, [value])
+
   return (
-    <select
+    <input
+      type="text"
+      inputMode="numeric"
+      maxLength={5}
+      placeholder="HH:mm"
       required={required}
       aria-label={ariaLabel}
       aria-describedby={ariaDescribedBy}
       aria-invalid={ariaInvalid}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
+      value={text}
+      onChange={(e) => {
+        const cleaned = e.target.value.replace(/[^0-9:]/g, "").slice(0, 5)
+        let next = cleaned
+        if (/^\d{4}$/.test(cleaned)) {
+          next = `${cleaned.slice(0, 2)}:${cleaned.slice(2, 4)}`
+        }
+        setText(next)
+        if (next === "" || /^([01]\d|2[0-3]):[0-5]\d$/.test(next)) {
+          onChange(next)
+        }
+      }}
+      onBlur={() => {
+        const normalized = normalize24hTime(text)
+        setText(normalized)
+        onChange(normalized)
+      }}
       className={className}
-    >
-      <option value="">--:--</option>
-      {options.map((t) => (
-        <option key={t} value={t}>
-          {t}
-        </option>
-      ))}
-    </select>
+    />
   )
 }
 
@@ -161,7 +184,7 @@ export default function AdminTrainingClassesPage() {
   )
   const hoursGroups = validHours ? groupClassHours({ weekdays, weekdayHours, timeStart, timeEnd }) : []
   const scheduleRequest = useMemo<TrainingScheduleRequest | null>(() => {
-    if (!modalOpen || !branchId || !hasCourtsForWeek || !validHours) return null
+    if (!modalOpen || !branchId || !hasCourtsForWeek || !validHours || !coachIds.length) return null
     return {
       branchId,
       courtId: courtIds[0],
@@ -214,7 +237,8 @@ export default function AdminTrainingClassesPage() {
       return !editing.weekdays.includes(day) ||
         (before?.timeStart ?? editing.timeStart) !== (after?.timeStart ?? timeStart) ||
         (before?.timeEnd ?? editing.timeEnd) !== (after?.timeEnd ?? timeEnd) ||
-        before?.courtId !== after?.courtId
+        before?.courtId !== after?.courtId ||
+        [...(before?.coachIds ?? [])].sort().join(",") !== [...(after?.coachIds ?? [])].sort().join(",")
     })
   ))
   const scheduleBlocked = enforceConflicts && (schedule.loading || Boolean(schedule.error || schedule.data?.conflictCount))
@@ -373,12 +397,6 @@ export default function AdminTrainingClassesPage() {
     date.setDate(date.getDate() + (offset === 7 ? 0 : offset))
     goToDate(calendarDateKey(date), true)
     requestAnimationFrame(() => courtPickerRef.current?.focus())
-  }
-
-  const showWeekday = (weekday: number) => {
-    const day = calendarDateFromKey(today)
-    day.setDate(day.getDate() + (weekday - day.getDay() + 7) % 7)
-    goToDate(calendarDateKey(day))
   }
 
   const saveSessionSchedule = async () => {
@@ -590,6 +608,25 @@ export default function AdminTrainingClassesPage() {
     })
   }
 
+  const toggleClassCoach = (id: string) => {
+    if (coachIds.includes(id)) {
+      setCoachIds(coachIds.filter((coachId) => coachId !== id))
+      setDayHours((previous) => previous.map((slot) => {
+        const remaining = slot.coachIds?.filter((coachId) => coachId !== id)
+        return { ...slot, coachIds: remaining?.length ? remaining : undefined }
+      }))
+    } else {
+      setCoachIds([...coachIds, id])
+    }
+    setError("")
+  }
+
+  const toggleDayCoach = (day: number, id: string, selected: string[]) => {
+    const next = selected.includes(id) ? selected.filter((coachId) => coachId !== id) : [...selected, id]
+    if (!coachIds.includes(id)) setCoachIds((previous) => [...previous, id])
+    updateDaySlot(day, { coachIds: next.length ? next : undefined })
+  }
+
   const applyHoursToDays = () => {
     if (!hoursDraft?.weekdays.length || !hasValidHours(hoursDraft)) return
 
@@ -599,7 +636,7 @@ export default function AdminTrainingClassesPage() {
     setDayHours((previous) => [
       ...previous.filter((slot) => !selectedDays.includes(slot.weekday)),
       ...selectedDays.map((weekday) => ({
-        weekday, timeStart, timeEnd, courtId: previous.find((slot) => slot.weekday === weekday)?.courtId,
+        ...previous.find((slot) => slot.weekday === weekday), weekday, timeStart, timeEnd,
       })),
     ])
     setHoursDraft(null)
@@ -1020,7 +1057,7 @@ export default function AdminTrainingClassesPage() {
                 <div>
                   <div className="mb-1.5 flex items-center justify-between gap-2">
                     <label className="block text-xs font-semibold text-zinc-700">
-                      Huấn luyện viên * <span className="font-normal text-zinc-500">(có thể chọn nhiều HLV)</span>
+                      Huấn luyện viên của lớp <span className="font-normal text-zinc-500">(dùng cho ngày chưa phân công riêng)</span>
                     </label>
                     <span className="text-xs font-semibold text-red-700">
                       Đã chọn {coachIds.length} HLV
@@ -1038,14 +1075,8 @@ export default function AdminTrainingClassesPage() {
                           <button
                             key={c.id}
                             type="button"
-                            onClick={() => {
-                              setCoachIds((prev) =>
-                                prev.includes(c.id)
-                                  ? prev.filter((id) => id !== c.id)
-                                  : [...prev, c.id],
-                              )
-                              setError("")
-                            }}
+                            aria-pressed={selected}
+                            onClick={() => toggleClassCoach(c.id)}
                             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
                               selected
                                 ? "border-red-600 bg-red-50 text-red-800 shadow-xs"
@@ -1155,7 +1186,7 @@ export default function AdminTrainingClassesPage() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h3 id="class-weekdays-heading" className="text-base font-bold text-zinc-900">Lịch học trong tuần</h3>
-                    <p className="mt-1 text-sm text-zinc-600">Chọn ngày mở lớp, giờ học và sân tập cho từng ngày.</p>
+                    <p className="mt-1 text-sm text-zinc-600">Chọn giờ học, sân tập và huấn luyện viên cho từng ngày mở lớp.</p>
                   </div>
                   <Button type="button" size="sm" variant="outline" disabled={weekdays.length === ORDERED_DAYS.length}
                     onClick={() => changeWeekdays(ORDERED_DAYS)}>
@@ -1168,6 +1199,7 @@ export default function AdminTrainingClassesPage() {
                     const label = WEEKDAY_LABELS[day]
                     const slot = weekdayHours.find((item) => item.weekday === day)
                     const hours = slot ?? { timeStart, timeEnd }
+                    const dayCoachIds = slot?.coachIds ?? []
                     const invalid = invalidWeekdays.has(day)
                     const errorId = `class-hours-error-${day}`
                     return (
@@ -1176,10 +1208,7 @@ export default function AdminTrainingClassesPage() {
                           type="button"
                           aria-pressed={active}
                           disabled={savingSession}
-                          onClick={() => {
-                            changeWeekdays(active ? weekdays.filter((d) => d !== day) : [...weekdays, day])
-                            if (!active) showWeekday(day)
-                          }}
+                          onClick={() => changeWeekdays(active ? weekdays.filter((d) => d !== day) : [...weekdays, day])}
                           className={`flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm font-bold transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-700 ${
                             active ? "bg-red-50 text-red-900" : "text-zinc-700 hover:bg-muted"
                           }`}
@@ -1224,6 +1253,32 @@ export default function AdminTrainingClassesPage() {
                                 {branchCourts.map((court) => <option key={court.id} value={court.id}>{court.name}</option>)}
                               </select>
                             </label>
+                            <fieldset className="col-span-2 min-w-0 space-y-1.5" aria-label={`Huấn luyện viên ${label}`} disabled={saving || savingSession}>
+                              <legend className="text-xs font-medium text-zinc-600">Huấn luyện viên</legend>
+                              {coaches.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {coaches.map((coach) => {
+                                    const selected = dayCoachIds.includes(coach.id)
+                                    return (
+                                      <button key={coach.id} type="button" aria-pressed={selected}
+                                        onClick={() => toggleDayCoach(day, coach.id, dayCoachIds)}
+                                        className={`inline-flex min-h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold ${selected
+                                          ? "border-red-600 bg-red-50 text-red-800" : "border-border bg-white text-zinc-700 hover:bg-muted"}`}>
+                                        {selected && <Check className="size-3" aria-hidden />}
+                                        {coach.fullName}
+                                      </button>
+                                    )
+                                  })}
+                                </div>
+                              )}
+                              {dayCoachIds.length > 0 ? (
+                                <button type="button" className="text-xs text-zinc-600 underline" onClick={() => updateDaySlot(day, { coachIds: undefined })}>
+                                  Dùng HLV của lớp
+                                </button>
+                              ) : (
+                                <p className="text-xs text-zinc-600">{coachIds.length ? "Đang dùng HLV của lớp" : "Chọn ít nhất một HLV"}</p>
+                              )}
+                            </fieldset>
                             {invalid && (
                               <p id={errorId} className="col-span-2 text-xs text-red-700">
                                 {hours.timeStart && hours.timeEnd ? "Giờ kết thúc phải sau giờ bắt đầu." : "Nhập giờ bắt đầu và giờ kết thúc."}
