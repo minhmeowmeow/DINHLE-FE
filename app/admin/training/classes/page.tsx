@@ -44,10 +44,58 @@ import { groupTrainingClasses, TrainingClassCard } from "./class-list"
 import { ClassMakeupQueue } from "./class-makeup-queue"
 
 const ORDERED_DAYS = [1, 2, 3, 4, 5, 6, 0]
-const KID_DAYS = [2, 4, 6, 0]
-const WEEKEND_DAYS = [6, 0]
-const KID_WEEKEND_HOURS = WEEKEND_DAYS.map((weekday) => ({ weekday, timeStart: "16:00", timeEnd: "18:00" }))
-const GA_CHIEN_HOURS = WEEKEND_DAYS.map((weekday) => ({ weekday, timeStart: "14:00", timeEnd: "16:00" }))
+const TIME_24H_OPTIONS: string[] = (() => {
+  const out: string[] = []
+  for (let h = 5; h <= 23; h++) {
+    for (const m of [0, 15, 30, 45]) {
+      if (h === 23 && m > 30) continue
+      out.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`)
+    }
+  }
+  return out
+})()
+
+function Time24Select({
+  value,
+  onChange,
+  ariaLabel,
+  ariaDescribedBy,
+  ariaInvalid,
+  required,
+  className = "block min-h-10 w-full min-w-0 rounded-lg border border-border bg-white px-2 text-base tabular-nums",
+}: {
+  value: string
+  onChange: (val: string) => void
+  ariaLabel?: string
+  ariaDescribedBy?: string
+  ariaInvalid?: boolean
+  required?: boolean
+  className?: string
+}) {
+  const options =
+    value && !TIME_24H_OPTIONS.includes(value)
+      ? [...TIME_24H_OPTIONS, value].sort()
+      : TIME_24H_OPTIONS
+  return (
+    <select
+      required={required}
+      aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
+      aria-invalid={ariaInvalid}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={className}
+    >
+      <option value="">--:--</option>
+      {options.map((t) => (
+        <option key={t} value={t}>
+          {t}
+        </option>
+      ))}
+    </select>
+  )
+}
+
 type WeekdayHoursGroup = ReturnType<typeof groupClassHours>[number]
 type SessionDraft = Pick<TrainingSessionSchedule, "date" | "timeStart" | "timeEnd"> & { newDate: string; courtId: string }
 
@@ -83,7 +131,7 @@ export default function AdminTrainingClassesPage() {
   const [coachIds, setCoachIds] = useState<string[]>([])
   const [branchId, setBranchId] = useState<number>(0)
   const [courtIds, setCourtIds] = useState<number[]>([])
-  const [weekdays, setWeekdays] = useState<number[]>(KID_DAYS)
+  const [weekdays, setWeekdays] = useState<number[]>([])
   const [timeStart, setTimeStart] = useState("17:00")
   const [timeEnd, setTimeEnd] = useState("19:00")
   const [dayHours, setDayHours] = useState<TrainingWeekdayHours[]>([])
@@ -108,9 +156,12 @@ export default function AdminTrainingClassesPage() {
     !hasValidHours(weekdayHours.find((slot) => slot.weekday === day) ?? { timeStart, timeEnd }),
   ))
   const validHours = weekdays.length > 0 && invalidWeekdays.size === 0
+  const hasCourtsForWeek = courtIds.length > 0 || weekdays.every((day) =>
+    weekdayHours.some((slot) => slot.weekday === day && slot.courtId != null),
+  )
   const hoursGroups = validHours ? groupClassHours({ weekdays, weekdayHours, timeStart, timeEnd }) : []
   const scheduleRequest = useMemo<TrainingScheduleRequest | null>(() => {
-    if (!modalOpen || !branchId || courtIds.length === 0 || !validHours) return null
+    if (!modalOpen || !branchId || !hasCourtsForWeek || !validHours) return null
     return {
       branchId,
       courtId: courtIds[0],
@@ -124,7 +175,7 @@ export default function AdminTrainingClassesPage() {
       timeEnd,
       weekStart: visibleWeek,
     }
-  }, [modalOpen, branchId, courtIds, coachIds, editing?.id, weekdays, weekdayHours, timeStart, timeEnd, validHours, visibleWeek])
+  }, [modalOpen, branchId, courtIds, coachIds, editing?.id, weekdays, weekdayHours, timeStart, timeEnd, hasCourtsForWeek, validHours, visibleWeek])
   const schedule = useTrainingSchedulePreview(scheduleRequest)
   const dailyRequest = useMemo<TrainingScheduleRequest | null>(() => {
     if (!modalOpen || !editing || !sessionDraft?.courtId || sessionDraft.newDate < today || !hasValidHours(sessionDraft)) return null
@@ -158,9 +209,12 @@ export default function AdminTrainingClassesPage() {
     currentCourtIdsKey !== editingCourtIdsKey || currentCoachIdsKey !== editingCoachIdsKey ||
     weekdays.length !== editing.weekdays.length ||
     weekdays.some((day) => {
-      const before = editing.weekdayHours?.find((slot) => slot.weekday === day) ?? editing
-      const after = weekdayHours.find((slot) => slot.weekday === day) ?? { timeStart, timeEnd }
-      return !editing.weekdays.includes(day) || before.timeStart !== after.timeStart || before.timeEnd !== after.timeEnd
+      const before = editing.weekdayHours?.find((slot) => slot.weekday === day)
+      const after = weekdayHours.find((slot) => slot.weekday === day)
+      return !editing.weekdays.includes(day) ||
+        (before?.timeStart ?? editing.timeStart) !== (after?.timeStart ?? timeStart) ||
+        (before?.timeEnd ?? editing.timeEnd) !== (after?.timeEnd ?? timeEnd) ||
+        before?.courtId !== after?.courtId
     })
   ))
   const scheduleBlocked = enforceConflicts && (schedule.loading || Boolean(schedule.error || schedule.data?.conflictCount))
@@ -244,8 +298,8 @@ export default function AdminTrainingClassesPage() {
     setCoachIds(initialCoaches)
     setBranchId(existingClass?.branchId ?? (Number(filterBranch) || branches[0]?.id || 0))
     setCourtIds([])
-    setWeekdays(existingClass ? [] : KID_DAYS)
-    setDayHours(existingClass ? [] : KID_WEEKEND_HOURS)
+    setWeekdays([])
+    setDayHours([])
     setTimeStart(existingClass?.timeStart ?? "17:00")
     setTimeEnd(existingClass?.timeEnd ?? "19:00")
     setError("")
@@ -284,7 +338,7 @@ export default function AdminTrainingClassesPage() {
     setWeekdays(cls.weekdays || [])
     setTimeStart(cls.timeStart)
     setTimeEnd(cls.timeEnd)
-    setDayHours(cls.weekdayHours ?? [])
+    setDayHours((cls.weekdayHours ?? []).map((slot) => ({ ...slot, courtId: managedBranch ? slot.courtId : undefined })))
     setError("")
     setWeekStart(currentWeekStart)
     schedule.refresh()
@@ -383,8 +437,10 @@ export default function AdminTrainingClassesPage() {
     }
     const inactive = override?.status === "cancelled" || override?.status === "moved"
     const confirmCancel = cancelSessionDate === date && !inactive
-    const hours = override ?? editing.weekdayHours?.find((slot) => slot.weekday === weekday) ?? editing
-    const courtName = override?.courtName ?? (editing.courts?.map((court) => court.name).join(", ") || editing.court?.name)
+    const weeklySlot = editing.weekdayHours?.find((slot) => slot.weekday === weekday)
+    const hours = override ?? weeklySlot ?? editing
+    const courtName = override?.courtName ?? courts.find((court) => court.id === weeklySlot?.courtId)?.name ??
+      (editing.courts?.map((court) => court.name).join(", ") || editing.court?.name)
     const feedback = sessionFeedback?.date === date ? sessionFeedback : null
     const leaveCounts = schedule.data?.leaveCounts?.filter((item) => item.date === date)
     const approved = leaveCounts?.find((item) => item.status === "approved")?.count ?? 0
@@ -419,13 +475,19 @@ export default function AdminTrainingClassesPage() {
               </label>
               <label className="min-w-0 space-y-1 text-xs font-medium text-zinc-700">
                 <span>Bắt đầu</span>
-                <input type="time" value={draft.timeStart} onChange={(e) => updateDraft("timeStart", e.target.value)}
-                  className="block min-h-10 w-full rounded-lg border border-border bg-white px-2 text-base" />
+                <Time24Select
+                  value={draft.timeStart}
+                  onChange={(val) => updateDraft("timeStart", val)}
+                  className="block min-h-10 w-full rounded-lg border border-border bg-white px-2 text-base tabular-nums"
+                />
               </label>
               <label className="min-w-0 space-y-1 text-xs font-medium text-zinc-700">
                 <span>Kết thúc</span>
-                <input type="time" value={draft.timeEnd} onChange={(e) => updateDraft("timeEnd", e.target.value)}
-                  className="block min-h-10 w-full rounded-lg border border-border bg-white px-2 text-base" />
+                <Time24Select
+                  value={draft.timeEnd}
+                  onChange={(val) => updateDraft("timeEnd", val)}
+                  className="block min-h-10 w-full rounded-lg border border-border bg-white px-2 text-base tabular-nums"
+                />
               </label>
               <label className="min-w-0 space-y-1 text-xs font-medium text-zinc-700">
                 <span>Sân của buổi học</span>
@@ -485,7 +547,7 @@ export default function AdminTrainingClassesPage() {
           <div className="flex flex-wrap gap-2">
             {date >= today && (
               <Button type="button" size="sm" variant="outline" disabled={editingBlocked} onClick={() => {
-                const court = override?.courtId ?? editing.courtId
+                const court = override?.courtId ?? weeklySlot?.courtId ?? editing.courtId
                 setSessionFeedback(null)
                 setSessionDraft({ date, newDate: date, timeStart: hours.timeStart, timeEnd: hours.timeEnd, courtId: court ? String(court) : "" })
               }}>
@@ -519,12 +581,12 @@ export default function AdminTrainingClassesPage() {
     )
   }
 
-  const updateDayHours = (weekday: number, field: "timeStart" | "timeEnd", value: string) => {
+  const updateDaySlot = (weekday: number, update: Partial<Omit<TrainingWeekdayHours, "weekday">>) => {
     scheduleCustomized.current = true
     setError("")
     setDayHours((previous) => {
       const slot = previous.find((item) => item.weekday === weekday) ?? { weekday, timeStart, timeEnd }
-      return [...previous.filter((item) => item.weekday !== weekday), { ...slot, [field]: value }]
+      return [...previous.filter((item) => item.weekday !== weekday), { ...slot, ...update }]
     })
   }
 
@@ -536,7 +598,9 @@ export default function AdminTrainingClassesPage() {
     setError("")
     setDayHours((previous) => [
       ...previous.filter((slot) => !selectedDays.includes(slot.weekday)),
-      ...selectedDays.map((weekday) => ({ weekday, timeStart, timeEnd })),
+      ...selectedDays.map((weekday) => ({
+        weekday, timeStart, timeEnd, courtId: previous.find((slot) => slot.weekday === weekday)?.courtId,
+      })),
     ])
     setHoursDraft(null)
   }
@@ -544,16 +608,17 @@ export default function AdminTrainingClassesPage() {
   const applySchedulePreset = (program: typeof audienceChoice | "private") => {
     if (editing || scheduleCustomized.current) return
     setHoursDraft(null)
-    if (program === "gachien") setWeekdays(WEEKEND_DAYS)
-    if (program === "kid") setWeekdays(KID_DAYS)
-    setDayHours(program === "gachien" ? GA_CHIEN_HOURS : program === "kid" ? KID_WEEKEND_HOURS : [])
   }
 
   const handleSaveClass = async (e: React.FormEvent) => {
     e.preventDefault()
     if (sessionDraft || cancelSessionDate || savingSession) return
-    if (!name.trim() || coachIds.length === 0 || !branchId || courtIds.length === 0 || weekdays.length === 0) {
-      setError("Vui lòng điền tên lớp, chọn ít nhất 1 HLV, cơ sở, ít nhất 1 sân tập và ít nhất một ngày học")
+    if (!name.trim() || coachIds.length === 0 || !branchId || weekdays.length === 0) {
+      setError("Vui lòng điền tên lớp, chọn ít nhất một HLV, cơ sở và ngày học.")
+      return
+    }
+    if (!hasCourtsForWeek) {
+      setError("Chọn sân cho mỗi ngày học hoặc chọn sân mặc định.")
       return
     }
     if (!validHours) {
@@ -831,8 +896,8 @@ export default function AdminTrainingClassesPage() {
                     }}
                     className="w-full rounded-xl border border-border bg-white px-3 py-2 text-base sm:text-sm font-medium"
                   >
-                    <option value="monthly">Học theo tháng (Theo lịch thứ)</option>
-                    <option value="private">Lớp kèm riêng (Gói 5/10/15/20 buổi)</option>
+                    <option value="monthly">Lớp chung</option>
+                    <option value="private">Lớp riêng</option>
                   </select>
                 </div>
                 <div>
@@ -938,6 +1003,7 @@ export default function AdminTrainingClassesPage() {
                     onChange={(e) => {
                       setBranchId(Number(e.target.value))
                       setCourtIds([])
+                      setDayHours((previous) => previous.map((slot) => ({ ...slot, courtId: undefined })))
                       setError("")
                     }}
                     className="w-full rounded-xl border border-border bg-white px-3 py-2 text-base sm:text-sm"
@@ -1007,7 +1073,7 @@ export default function AdminTrainingClassesPage() {
                 <div>
                   <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                     <label className="block text-xs font-semibold text-zinc-700">
-                      Sân tập hằng tuần * <span className="font-normal text-zinc-500">(có thể chọn nhiều sân)</span>
+                      Sân mặc định <span className="font-normal text-zinc-500">(cho các ngày chưa chọn sân riêng)</span>
                     </label>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-semibold text-red-700">Đã chọn {courtIds.length} sân</span>
@@ -1082,7 +1148,6 @@ export default function AdminTrainingClassesPage() {
                           : <p className="text-sm text-zinc-600">Chọn cơ sở, sân và giờ học hợp lệ để tải lịch buổi học.</p>}
                     </section>
                   )}
-                  {!editing && <p className="mt-2 text-xs text-zinc-600">Để đặt sân theo ngày, lưu ca học rồi mở <strong>Sửa ca</strong>.</p>}
                 </div>
               </div>
 
@@ -1090,7 +1155,7 @@ export default function AdminTrainingClassesPage() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h3 id="class-weekdays-heading" className="text-base font-bold text-zinc-900">Lịch học trong tuần</h3>
-                    <p className="mt-1 text-sm text-zinc-600">Chọn ngày mở lớp và chỉnh giờ bắt đầu, kết thúc ngay ở từng ngày.</p>
+                    <p className="mt-1 text-sm text-zinc-600">Chọn ngày mở lớp, giờ học và sân tập cho từng ngày.</p>
                   </div>
                   <Button type="button" size="sm" variant="outline" disabled={weekdays.length === ORDERED_DAYS.length}
                     onClick={() => changeWeekdays(ORDERED_DAYS)}>
@@ -1101,7 +1166,8 @@ export default function AdminTrainingClassesPage() {
                   {ORDERED_DAYS.map((day) => {
                     const active = weekdays.includes(day)
                     const label = WEEKDAY_LABELS[day]
-                    const hours = weekdayHours.find((slot) => slot.weekday === day) ?? { timeStart, timeEnd }
+                    const slot = weekdayHours.find((item) => item.weekday === day)
+                    const hours = slot ?? { timeStart, timeEnd }
                     const invalid = invalidWeekdays.has(day)
                     const errorId = `class-hours-error-${day}`
                     return (
@@ -1127,16 +1193,36 @@ export default function AdminTrainingClassesPage() {
                           <div className="grid grid-cols-2 gap-2 p-2.5">
                             <label className="min-w-0 space-y-1 text-xs font-medium text-zinc-600">
                               <span>Bắt đầu</span>
-                              <input type="time" required aria-label={`Giờ bắt đầu ${label}`} aria-describedby={invalid ? errorId : undefined} aria-invalid={!hours.timeStart || undefined}
-                                value={hours.timeStart} onChange={(e) => updateDayHours(day, "timeStart", e.target.value)}
-                                className="block min-h-10 w-full min-w-0 rounded-lg border border-border bg-white px-2 text-base tabular-nums" />
+                              <Time24Select
+                                required
+                                ariaLabel={`Giờ bắt đầu ${label}`}
+                                ariaDescribedBy={invalid ? errorId : undefined}
+                                ariaInvalid={!hours.timeStart || undefined}
+                                value={hours.timeStart}
+                                onChange={(val) => updateDaySlot(day, { timeStart: val })}
+                              />
                             </label>
                             <label className="min-w-0 space-y-1 text-xs font-medium text-zinc-600">
                               <span>Kết thúc</span>
-                              <input type="time" required aria-label={`Giờ kết thúc ${label}`} aria-describedby={invalid ? errorId : undefined}
-                                aria-invalid={(!hours.timeEnd || (hours.timeStart && invalid)) ? true : undefined}
-                                value={hours.timeEnd} onChange={(e) => updateDayHours(day, "timeEnd", e.target.value)}
-                                className="block min-h-10 w-full min-w-0 rounded-lg border border-border bg-white px-2 text-base tabular-nums" />
+                              <Time24Select
+                                required
+                                ariaLabel={`Giờ kết thúc ${label}`}
+                                ariaDescribedBy={invalid ? errorId : undefined}
+                                ariaInvalid={(!hours.timeEnd || (hours.timeStart && invalid)) ? true : undefined}
+                                value={hours.timeEnd}
+                                onChange={(val) => updateDaySlot(day, { timeEnd: val })}
+                              />
+                            </label>
+                            <label className="col-span-2 min-w-0 space-y-1 text-xs font-medium text-zinc-600">
+                              <span>Sân tập</span>
+                              <select aria-label={`Sân tập ${label}`} value={slot?.courtId ?? ""}
+                                disabled={branchCourts.length === 0 || saving || savingSession}
+                                required={courtIds.length === 0}
+                                onChange={(e) => updateDaySlot(day, { courtId: Number(e.target.value) || undefined })}
+                                className="block min-h-10 w-full rounded-lg border border-border bg-white px-2 text-base">
+                                <option value="">{!branchId ? "Chọn cơ sở trước" : courtIds.length ? "Dùng sân mặc định" : "Chọn sân"}</option>
+                                {branchCourts.map((court) => <option key={court.id} value={court.id}>{court.name}</option>)}
+                              </select>
                             </label>
                             {invalid && (
                               <p id={errorId} className="col-span-2 text-xs text-red-700">
@@ -1191,15 +1277,17 @@ export default function AdminTrainingClassesPage() {
                     <div className="grid gap-2 sm:max-w-sm sm:grid-cols-2">
                       <label className="min-w-0 space-y-1 text-sm font-medium text-zinc-700">
                         <span>Giờ bắt đầu chung</span>
-                        <input type="time" value={hoursDraft.timeStart}
-                          onChange={(e) => setHoursDraft({ ...hoursDraft, timeStart: e.target.value })}
-                          className="block min-h-10 w-full min-w-0 rounded-lg border border-border px-2 text-base tabular-nums" />
+                        <Time24Select
+                          value={hoursDraft.timeStart}
+                          onChange={(val) => setHoursDraft({ ...hoursDraft, timeStart: val })}
+                        />
                       </label>
                       <label className="min-w-0 space-y-1 text-sm font-medium text-zinc-700">
                         <span>Giờ kết thúc chung</span>
-                        <input type="time" value={hoursDraft.timeEnd}
-                          onChange={(e) => setHoursDraft({ ...hoursDraft, timeEnd: e.target.value })}
-                          className="block min-h-10 w-full min-w-0 rounded-lg border border-border px-2 text-base tabular-nums" />
+                        <Time24Select
+                          value={hoursDraft.timeEnd}
+                          onChange={(val) => setHoursDraft({ ...hoursDraft, timeEnd: val })}
+                        />
                       </label>
                     </div>
                     {hoursDraft.timeStart && hoursDraft.timeEnd && hoursDraft.timeStart >= hoursDraft.timeEnd && (
@@ -1216,8 +1304,8 @@ export default function AdminTrainingClassesPage() {
                 )}
               </section>
 
-              {courtIds.length === 0 && weekdays.length > 0 && (
-                <p className="text-sm text-zinc-600">Chọn ít nhất 1 sân tập để kiểm tra lịch trống.</p>
+              {!hasCourtsForWeek && (
+                <p className="text-sm text-zinc-600">Chọn sân cho mỗi ngày học hoặc chọn sân mặc định để kiểm tra lịch trống.</p>
               )}
               {weekdays.length > 0 || sessionDraft ? (
                 <ClassScheduleTimeline
@@ -1227,6 +1315,11 @@ export default function AdminTrainingClassesPage() {
                   date={sessionDraft?.newDate || undefined}
                   focusProposedDate={Boolean(sessionDraft)}
                   proposedCourtName={sessionDraft ? courts.find((court) => court.id === Number(sessionDraft.courtId))?.name : undefined}
+                  weekdayCourtNames={Object.fromEntries(weekdays.map((day) => {
+                    const court = weekdayHours.find((slot) => slot.weekday === day)?.courtId
+                    const ids = court == null ? courtIds : [court]
+                    return [day, branchCourts.filter((item) => ids.includes(item.id)).map((item) => item.name).join(", ")]
+                  }))}
                   preview={visibleSchedule.data} loading={visibleSchedule.loading} error={visibleSchedule.error}
                   sessionOverrides={sessionDraft ? undefined : schedule.data?.sessionOverrides}
                   onWeekChange={(week) => { setCourtPickerDate(null); setWeekStart(week); setSessionDraft(null); setCancelSessionDate(null) }} onRetry={visibleSchedule.refresh}
@@ -1260,7 +1353,7 @@ export default function AdminTrainingClassesPage() {
                 <Button type="button" variant="outline" disabled={savingSession} onClick={() => setModalOpen(false)}>
                   Hủy
                 </Button>
-                <Button type="submit" disabled={saving || savingSession || Boolean(sessionDraft || cancelSessionDate) || scheduleBlocked || !validHours} className="bg-red-600 hover:bg-red-700 text-white">
+                <Button type="submit" disabled={saving || savingSession || Boolean(sessionDraft || cancelSessionDate) || scheduleBlocked || !validHours || !hasCourtsForWeek} className="bg-red-600 hover:bg-red-700 text-white">
                   {saving ? "Đang lưu..." : editing || addingTo ? "Lưu ca học" : "Tạo lớp học"}
                 </Button>
               </div>
