@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { CalendarCheck, ChevronDown, Edit3, Plus, Trash2, UserPlus, Users } from "lucide-react"
+import { CalendarCheck, Edit3, Plus, Trash2, UserPlus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { displayBranchName } from "@/lib/brand"
 import {
@@ -17,6 +17,7 @@ type ClassHours = ReturnType<typeof groupClassHours>[number]
 type ClassGroup = {
   id: string
   name: string
+  categoryLabel: string
   classes: TrainingClassItem[]
 }
 
@@ -47,6 +48,7 @@ export function groupTrainingClasses(classes: TrainingClassItem[]) {
       groups.set(id, {
         id,
         name: isIndividualGroup ? formatClassDisplayTitle(categoryLabel, cls.name) : categoryLabel,
+        categoryLabel,
         classes: [cls],
       })
     }
@@ -55,7 +57,7 @@ export function groupTrainingClasses(classes: TrainingClassItem[]) {
   for (const group of groups.values()) {
     const uniqueNames = [...new Set(group.classes.map((c) => c.name.trim()).filter(Boolean))]
     if (uniqueNames.length === 1) {
-      group.name = formatClassDisplayTitle(group.name, uniqueNames[0])
+      group.name = formatClassDisplayTitle(group.categoryLabel, uniqueNames[0])
     }
   }
 
@@ -78,52 +80,97 @@ export function TrainingClassCard({ group, onAdd, onEdit, onEnroll, onDelete }: 
   const branchName = displayBranchName(representative.branch?.name ?? "")
 
   return (
-    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-white p-4 shadow-sm sm:p-5" aria-labelledby={`training-class-${group.id}`}>
-      <div>
-        <h2 id={`training-class-${group.id}`} className="text-lg font-bold leading-snug text-zinc-900">
-          {group.name}
-        </h2>
-        <p className="mt-1 text-xs text-zinc-500">{branchName}</p>
+    <section
+      className="flex min-w-0 flex-col rounded-2xl border border-border bg-white p-4 shadow-sm sm:p-5"
+      aria-labelledby={`training-class-${group.id}`}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-border/70">
+        <div className="min-w-0">
+          <h2 id={`training-class-${group.id}`} className="text-lg font-bold leading-snug text-zinc-900">
+            {group.name}
+          </h2>
+          <p className="mt-1 text-xs text-zinc-600">
+            Loại lớp học: <strong className="text-zinc-900">{group.categoryLabel}</strong>
+          </p>
+        </div>
+        {slots.length === 1 && (
+          <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 font-mono text-xs text-zinc-600">
+            {representative.code}
+          </span>
+        )}
       </div>
 
-      <div className="mt-4 space-y-2">
-        {slots.map(({ cls, hours }) => (
-          <details key={cls.id} className="group rounded-xl border border-border bg-zinc-50">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-3 [&::-webkit-details-marker]:hidden">
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold text-zinc-900">
-                  {hours.map(formatShortHours).join(" · ") || cls.name}
-                  {!cls.isActive && <span className="ml-2 text-xs font-medium text-zinc-500">Ngừng mở</span>}
-                </span>
-                <span className="mt-0.5 block text-xs text-zinc-600">
-                  {[
-                    cls.coaches && cls.coaches.length > 0
-                      ? cls.coaches.map((c) => c.fullName).join(", ")
-                      : cls.coach?.fullName,
-                    cls.courts && cls.courts.length > 0
-                      ? cls.courts.map((c) => c.name).join(", ")
-                      : cls.court?.name,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              </span>
-              <span className="flex shrink-0 items-center gap-1.5 text-xs text-zinc-600">
-                <Users className="h-4 w-4" aria-hidden="true" />
-                <span aria-label={`${cls.enrolledCount} học viên`}>{cls.enrolledCount} HV</span>
-                <ChevronDown className="ml-1 h-4 w-4 group-open:rotate-180" aria-hidden="true" />
-              </span>
-            </summary>
+      <div className="mt-3 space-y-3">
+        {slots.map(({ cls, hours }) => {
+          const categoryLabel = trainingCategoryLabel(cls.classType, cls.audience, cls.groupType, cls.isGaChien)
+          const courtNames =
+            cls.courts && cls.courts.length > 0
+              ? cls.courts.map((c) => c.name).join(", ")
+              : cls.court?.name || ""
+          const venueDisplay = [branchName, courtNames].filter(Boolean).join(" · ") || "Chưa gán sân"
+          const scheduleDisplay = hours.map(formatShortHours).join(" · ") || "Chưa xếp lịch"
+          const coachNames =
+            cls.coaches && cls.coaches.length > 0
+              ? cls.coaches.map((c) => c.fullName).join(", ")
+              : cls.coach?.fullName || "Chưa phân công"
+          const studentNames = (cls.students || []).map((s) => s.fullName).filter(Boolean)
 
-            <div className="space-y-3 border-t border-border bg-white p-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-1.5">
-                <p className="text-sm font-medium text-zinc-800">{cls.name}</p>
-                <span className="text-xs font-mono text-zinc-500">{cls.code}</span>
-              </div>
-              <p className="text-xs text-zinc-600">
+          return (
+            <div key={cls.id} className="rounded-xl border border-border bg-zinc-50/60 p-3.5 space-y-3">
+              <dl className="grid grid-cols-[105px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
+                <dt className="text-xs font-semibold text-zinc-500 self-center">Tên lớp</dt>
+                <dd className="flex flex-wrap items-center justify-between gap-1.5 font-semibold text-zinc-900">
+                  <span>{cls.name}</span>
+                  {slots.length > 1 && (
+                    <span className="font-mono text-[11px] font-normal text-zinc-500">{cls.code}</span>
+                  )}
+                  {!cls.isActive && (
+                    <span className="rounded-full bg-zinc-200 px-2 py-0.5 text-[10px] font-bold text-zinc-600">
+                      Ngừng mở
+                    </span>
+                  )}
+                </dd>
+
+                <dt className="text-xs font-semibold text-zinc-500 self-center">Loại lớp học</dt>
+                <dd className="text-zinc-800 font-medium">{categoryLabel}</dd>
+
+                <dt className="text-xs font-semibold text-zinc-500 self-center">Sân</dt>
+                <dd className="text-zinc-800">{venueDisplay}</dd>
+
+                <dt className="text-xs font-semibold text-zinc-500 self-center">Khung giờ</dt>
+                <dd className="font-semibold text-red-700 tabular-nums">{scheduleDisplay}</dd>
+
+                <dt className="text-xs font-semibold text-zinc-500 self-center">HLV</dt>
+                <dd className="text-zinc-800">{coachNames}</dd>
+
+                <dt className="text-xs font-semibold text-zinc-500 self-start pt-0.5">Tên học viên</dt>
+                <dd className="text-zinc-800">
+                  {studentNames.length > 0 ? (
+                    <div className="flex flex-wrap gap-1">
+                      {studentNames.map((name, idx) => (
+                        <span
+                          key={`${cls.id}-st-${idx}`}
+                          className="inline-flex rounded-md border border-border bg-white px-2 py-0.5 text-xs font-medium text-zinc-800"
+                        >
+                          {name}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="text-xs italic text-zinc-400">Chưa có học viên</span>
+                  )}
+                </dd>
+              </dl>
+
+              <p className="text-xs text-zinc-600 pt-1 border-t border-border/60">
                 Đơn giá <strong className="text-red-700">{formatCurrencyVND(cls.pricePerSession)}/buổi</strong>
-                {cls.classType === "monthly" && <> · Buổi lẻ phát sinh <strong>{formatCurrencyVND(cls.extraSessionFee)}</strong></>}
+                {cls.classType === "monthly" && (
+                  <>
+                    {" "}· Buổi lẻ phát sinh <strong>{formatCurrencyVND(cls.extraSessionFee)}</strong>
+                  </>
+                )}
               </p>
+
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" size="sm" onClick={() => onEnroll(cls)}>
                   <UserPlus className="h-4 w-4" /> Xếp học viên
@@ -132,16 +179,25 @@ export function TrainingClassCard({ group, onAdd, onEdit, onEnroll, onDelete }: 
                   <Edit3 className="h-4 w-4" /> Sửa ca
                 </Button>
                 <Button variant="outline" size="sm" asChild>
-                  <Link href={`/coach/classes/${cls.id}`}><CalendarCheck className="h-4 w-4" /> Điểm danh</Link>
+                  <Link href={`/coach/classes/${cls.id}`}>
+                    <CalendarCheck className="h-4 w-4" /> Điểm danh
+                  </Link>
                 </Button>
-                <Button type="button" variant="outline" size="sm" className="text-red-700 hover:text-red-800" onClick={() => onDelete(cls)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="text-red-700 hover:text-red-800"
+                  onClick={() => onDelete(cls)}
+                >
                   <Trash2 className="h-4 w-4" /> Xóa ca
                 </Button>
               </div>
             </div>
-          </details>
-        ))}
+          )
+        })}
       </div>
+
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
         <ClassRosterDialog className={group.name} branchName={branchName} classes={group.classes} />
         <Button type="button" variant="outline" size="sm" onClick={() => onAdd(representative)}>
