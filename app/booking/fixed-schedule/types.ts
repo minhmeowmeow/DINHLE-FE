@@ -15,6 +15,8 @@ export interface Court {
   type: string;
   price: number;
   branchId: number;
+  branchName?: string;
+  address?: string;
   available?: boolean;
 }
 

@@ -44,6 +44,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { displayBranchName } from "@/lib/brand";
 import { cn, formatSlotRange, generateTimeSlots } from "@/lib/utils";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
@@ -515,6 +516,7 @@ export default function FixedSchedulePage() {
   // ── Step 1 state ──
   const [courts, setCourts] = useState<Court[]>([]);
   const [loadingCourts, setLoadingCourts] = useState(true);
+  const [selectedBranchId, setSelectedBranchId] = useState("");
   const [courtId, setCourtId] = useState("");
   const [cycle, setCycle] = useState<FixedScheduleCycle>("weekly");
   const [fixedRepeatMode, setFixedRepeatMode] = useState<FixedRepeatMode>("shared");
@@ -649,16 +651,20 @@ export default function FixedSchedulePage() {
       try {
         setLoadingCourts(true);
         const data = await courtApi.getAll();
-        setCourts(
-          data.map((court) => ({
-            id: court.id,
-            name: court.name,
-            type: court.type,
-            price: court.price,
-            branchId: court.branchId,
-            available: court.available,
-          })),
-        );
+        const mapped: Court[] = data.map((court) => ({
+          id: court.id,
+          name: court.name,
+          type: court.type,
+          price: court.price,
+          branchId: court.branchId,
+          branchName: displayBranchName(court.branch || "") || `Cơ sở #${court.branchId}`,
+          address: court.address || "",
+          available: court.available,
+        }));
+        setCourts(mapped);
+        if (mapped.length > 0) {
+          setSelectedBranchId((prev) => prev || String(mapped[0].branchId));
+        }
       } catch {
         setCourts([]);
       } finally {
@@ -1730,38 +1736,125 @@ export default function FixedSchedulePage() {
               transition={{ duration: 0.25 }}
               className="mx-auto w-full space-y-4"
             >
-              {/* Chọn sân */}
+              {/* Chọn cơ sở & sân */}
               <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-                <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-center">
-                <div>
-                  <div className="inline-flex h-7 items-center gap-2 rounded-full bg-red-50 px-3 text-xs font-bold uppercase tracking-wide text-red-700">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[11px] text-white">
-                      1
-                    </span>
-                    Sân chơi
+                <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
+                  <div>
+                    <div className="inline-flex h-7 items-center gap-2 rounded-full bg-red-50 px-3 text-xs font-bold uppercase tracking-wide text-red-700">
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[11px] text-white">
+                        1
+                      </span>
+                      Sân chơi
+                    </div>
+                    <h2 className="mt-2 flex items-center gap-2 font-semibold text-gray-900">
+                      <MapPin className="h-4 w-4 text-red-600" /> Chọn cơ sở &amp; sân
+                    </h2>
                   </div>
-                  <h2 className="mt-2 flex items-center gap-2 font-semibold text-gray-900">
-                    <MapPin className="h-4 w-4 text-red-600" /> Chọn sân
-                  </h2>
-                </div>
-                {loadingCourts ? (
-                  <div className="h-11 bg-gray-100 animate-pulse rounded-xl" />
-                ) : (
-                  <select
-                    data-tutorial="fixed-court-select"
-                    value={courtId}
-                    onChange={(e) => setCourtId(e.target.value)}
-                    className="h-11 min-w-0 w-full rounded-xl border border-gray-200 bg-white px-3.5 text-base transition-all focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/30 sm:text-sm"
-                  >
-                    <option value="">-- Chọn sân cầu lông --</option>
-                    {courts.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} · {c.type} · {c.price.toLocaleString("vi-VN")}
-                        đ/giờ
-                      </option>
-                    ))}
-                  </select>
-                )}
+                  {loadingCourts ? (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="h-11 bg-gray-100 animate-pulse rounded-xl" />
+                      <div className="h-11 bg-gray-100 animate-pulse rounded-xl" />
+                    </div>
+                  ) : (() => {
+                    const branchList = Array.from(
+                      courts.reduce((acc, c) => {
+                        if (!acc.has(c.branchId)) {
+                          acc.set(c.branchId, {
+                            id: c.branchId,
+                            name: c.branchName || `Cơ sở #${c.branchId}`,
+                            address: c.address || "",
+                            count: 0,
+                          });
+                        }
+                        acc.get(c.branchId)!.count += 1;
+                        return acc;
+                      }, new Map<number, { id: number; name: string; address: string; count: number }>()),
+                    ).map(([, value]) => value);
+
+                    const activeBranch = branchList.find(
+                      (b) => String(b.id) === selectedBranchId,
+                    );
+                    const filteredCourts = selectedBranchId
+                      ? courts.filter((c) => String(c.branchId) === selectedBranchId)
+                      : courts;
+                    const formatCourtType = (type: string) =>
+                      type === "vip"
+                        ? "VIP"
+                        : type === "premium"
+                          ? "Premium"
+                          : "Tiêu chuẩn";
+
+                    return (
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-gray-600">
+                              Cơ sở cầu lông *
+                            </label>
+                            <select
+                              value={selectedBranchId}
+                              onChange={(e) => {
+                                setSelectedBranchId(e.target.value);
+                                setCourtId("");
+                              }}
+                              className="h-11 min-w-0 w-full rounded-xl border border-gray-200 bg-white px-3.5 text-base transition-all focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/30 sm:text-sm"
+                            >
+                              <option value="">-- Tất cả cơ sở --</option>
+                              {branchList.map((b) => (
+                                <option key={b.id} value={String(b.id)}>
+                                  {b.name} ({b.count} sân)
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-gray-600">
+                              Sân chơi *
+                            </label>
+                            <select
+                              data-tutorial="fixed-court-select"
+                              value={courtId}
+                              onChange={(e) => {
+                                const nextId = e.target.value;
+                                setCourtId(nextId);
+                                const picked = courts.find((c) => String(c.id) === nextId);
+                                if (picked) setSelectedBranchId(String(picked.branchId));
+                              }}
+                              className="h-11 min-w-0 w-full rounded-xl border border-gray-200 bg-white px-3.5 text-base transition-all focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/30 sm:text-sm"
+                            >
+                              <option value="">-- Chọn sân cầu lông --</option>
+                              {selectedBranchId
+                                ? filteredCourts.map((c) => (
+                                    <option key={c.id} value={c.id}>
+                                      {c.name} · {formatCourtType(c.type)} ·{" "}
+                                      {c.price.toLocaleString("vi-VN")}đ/giờ
+                                    </option>
+                                  ))
+                                : branchList.map((b) => (
+                                    <optgroup key={b.id} label={b.name}>
+                                      {courts
+                                        .filter((c) => c.branchId === b.id)
+                                        .map((c) => (
+                                          <option key={c.id} value={c.id}>
+                                            {c.name} · {formatCourtType(c.type)} ·{" "}
+                                            {c.price.toLocaleString("vi-VN")}đ/giờ
+                                          </option>
+                                        ))}
+                                    </optgroup>
+                                  ))}
+                            </select>
+                          </div>
+                        </div>
+                        {activeBranch && (
+                          <p className="flex items-center gap-1.5 text-xs text-gray-500">
+                            <MapPin className="h-3.5 w-3.5 shrink-0 text-red-500" />
+                            <span className="font-semibold text-gray-700">{activeBranch.name}</span>
+                            {activeBranch.address ? <span>· {activeBranch.address}</span> : null}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
