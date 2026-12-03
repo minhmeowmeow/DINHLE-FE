@@ -77,6 +77,11 @@ function StudentPortalContent() {
     : null
   const [payTarget, setPayTarget] = useState<TuitionStatementItem | null>(null)
   const [checkingOutMonth, setCheckingOutMonth] = useState<string | null>(null)
+  const [renewMonth, setRenewMonth] = useState("")
+  const [renewQuota, setRenewQuota] = useState<5 | 10 | 15 | 20>(10)
+  const [renewNote, setRenewNote] = useState("")
+  const [renewing, setRenewing] = useState(false)
+  const [renewFeedback, setRenewFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null)
 
   const [leaveClassId, setLeaveClassId] = useState<number>(0)
   const today = useBusinessDate()
@@ -96,6 +101,12 @@ function StudentPortalContent() {
       setPortal(res.data)
       const firstClass = res.data.classes[0]?.id
       if (firstClass) setLeaveClassId((previous) => previous || firstClass)
+      const suggestedMonth = res.data.renewalStatus?.nextSuggestedMonth || today.slice(0, 7)
+      setRenewMonth((prev) => prev || suggestedMonth)
+      const curQuota = res.data.profile?.packageTotalSessions
+      if (curQuota === 5 || curQuota === 10 || curQuota === 15 || curQuota === 20) {
+        setRenewQuota((prev) => prev || curQuota)
+      }
     }
     setLoading(false)
   }
@@ -132,6 +143,35 @@ function StudentPortalContent() {
       setPayTarget(res.data)
       load()
     }
+  }
+
+  const handleRenewSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!portal || renewing) return
+    setRenewing(true)
+    setRenewFeedback(null)
+    const isPrivate = portal.profile.trainingMode === "private"
+    const res = await trainingApi.renewMyTraining(
+      isPrivate
+        ? { packageTotalSessions: renewQuota, note: renewNote.trim() || undefined }
+        : { month: renewMonth || today.slice(0, 7), note: renewNote.trim() || undefined },
+    )
+    setRenewing(false)
+    if (!res.success || !res.data) {
+      setRenewFeedback({ type: "err", text: res.message || "Không thể gia hạn lúc này" })
+      return
+    }
+    setRenewNote("")
+    setRenewFeedback({
+      type: "ok",
+      text: isPrivate
+        ? `Đã gia hạn gói mới ${res.data.quota ?? renewQuota} buổi! Vui lòng thanh toán học phí bên dưới.`
+        : `Đã gia hạn học phí tháng ${res.data.periodMonth}! Vui lòng thanh toán học phí bên dưới.`,
+    })
+    if (res.data.statement?.invoice) {
+      setPayTarget(res.data.statement)
+    }
+    load()
   }
 
   useEffect(() => {
@@ -493,6 +533,129 @@ function StudentPortalContent() {
                 </div>
               </div>
             )}
+
+            {/* Form Gia hạn gói / Gia hạn tháng (Không tự động gia hạn) */}
+            <div className="rounded-2xl border border-border bg-white p-5 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-bold text-zinc-900">
+                    {portal.profile.trainingMode === "private"
+                      ? "Gia hạn gói Lớp kèm riêng"
+                      : "Gia hạn học phí theo tháng"}
+                  </h2>
+                  <p className="text-xs text-zinc-500 mt-0.5">
+                    Hệ thống <strong>không tự động gia hạn</strong> khi hết gói hoặc sang tháng mới. Bạn chủ động gửi gia hạn tại đây khi có nhu cầu tiếp tục học.
+                  </p>
+                </div>
+                {portal.renewalStatus?.isExpired ? (
+                  <span className="rounded-full bg-amber-100 border border-amber-300 px-3 py-1 text-xs font-bold text-amber-900">
+                    {portal.profile.trainingMode === "private"
+                      ? "Đã hết buổi trong gói · Cần gia hạn"
+                      : `Tháng ${portal.renewalStatus.currentMonth} chưa gia hạn`}
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                    Đang hiệu lực
+                  </span>
+                )}
+              </div>
+
+              <form onSubmit={handleRenewSubmit} className="space-y-3">
+                {portal.profile.trainingMode === "private" ? (
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-zinc-700">Chọn số buổi muốn gia hạn:</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {([5, 10, 15, 20] as const).map((q) => (
+                        <button
+                          key={q}
+                          type="button"
+                          onClick={() => setRenewQuota(q)}
+                          className={`rounded-xl border px-3 py-2.5 text-left transition ${
+                            renewQuota === q
+                              ? "border-red-600 bg-red-50 text-red-900 ring-1 ring-red-600"
+                              : "border-border bg-white hover:bg-muted/60 text-zinc-800"
+                          }`}
+                        >
+                          <p className="text-sm font-bold">Gói {q} buổi</p>
+                          <p className="text-xs text-zinc-500 mt-0.5">
+                            {formatCurrencyVND(q * (portal.profile.lockedPricePerSession || 0))}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label className="block text-xs font-semibold text-zinc-700">
+                      Chọn tháng muốn gia hạn *
+                      <input
+                        type="month"
+                        required
+                        value={renewMonth}
+                        onChange={(e) => setRenewMonth(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-border bg-white px-3 py-2 text-sm"
+                      />
+                    </label>
+                    <label className="block text-xs font-semibold text-zinc-700">
+                      Ghi chú (tùy chọn)
+                      <input
+                        type="text"
+                        value={renewNote}
+                        onChange={(e) => setRenewNote(e.target.value)}
+                        placeholder="VD: Gia hạn tiếp tháng mới..."
+                        className="mt-1 w-full rounded-xl border border-border bg-white px-3 py-2 text-sm"
+                      />
+                    </label>
+                  </div>
+                )}
+
+                {portal.profile.trainingMode === "private" && (
+                  <label className="block text-xs font-semibold text-zinc-700">
+                    Ghi chú (tùy chọn)
+                    <input
+                      type="text"
+                      value={renewNote}
+                      onChange={(e) => setRenewNote(e.target.value)}
+                      placeholder="VD: Gia hạn tiếp gói kèm riêng..."
+                      className="mt-1 w-full rounded-xl border border-border bg-white px-3 py-2 text-sm"
+                    />
+                  </label>
+                )}
+
+                {renewFeedback && (
+                  <div
+                    className={`rounded-xl px-3 py-2 text-xs font-semibold ${
+                      renewFeedback.type === "ok"
+                        ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                        : "bg-red-50 text-red-700 border border-red-200"
+                    }`}
+                  >
+                    {renewFeedback.text}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <p className="text-xs text-zinc-500">
+                    Đơn giá đang áp dụng:{" "}
+                    <strong className="text-zinc-900">
+                      {formatCurrencyVND(portal.profile.lockedPricePerSession)}/buổi
+                    </strong>
+                  </p>
+                  <Button
+                    type="submit"
+                    disabled={renewing}
+                    className="bg-primary hover:bg-primary-hover text-white font-bold"
+                  >
+                    <QrCode className="h-4 w-4 mr-1.5" />
+                    {renewing
+                      ? "Đang lập bảng gia hạn..."
+                      : portal.profile.trainingMode === "private"
+                        ? `Gia hạn gói ${renewQuota} buổi`
+                        : `Gia hạn tháng ${renewMonth || today.slice(0, 7)}`}
+                  </Button>
+                </div>
+              </form>
+            </div>
 
             {/* Tuition Statements + SePay */}
             <div className="rounded-2xl border border-border bg-white p-5 space-y-4">

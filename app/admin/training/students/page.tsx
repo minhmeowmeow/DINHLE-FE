@@ -351,19 +351,47 @@ export default function AdminTrainingStudentsPage() {
     loadAll()
   }
 
+  const [adminRenewMonth, setAdminRenewMonth] = useState(() => getBusinessDate().slice(0, 7))
+  const [adminRenewQuota, setAdminRenewQuota] = useState<5 | 10 | 15 | 20>(10)
+  const [adminRenewNote, setAdminRenewNote] = useState("")
+
   const handleRenewPrivate = async (quota: 5 | 10 | 15 | 20) => {
     if (!detail) return
     setSavingEdit(true)
-    const res = await trainingApi.updateStudent(detail.userId, {
-      renewPrivateSessions: quota,
+    setEditMsg("")
+    const res = await trainingApi.renewStudent(detail.userId, {
+      packageTotalSessions: quota,
+      note: adminRenewNote.trim() || undefined,
     })
     setSavingEdit(false)
     if (res.success && res.data) {
-      setDetail(res.data)
-      setEditStartDate(getBusinessDate(new Date(res.data.packageStartedAt)))
-      setEditPrivateQuota(quota)
-      setEditMsg(`Đã gia hạn gói lớp riêng mới (${quota} buổi)!`)
+      setAdminRenewNote("")
+      setEditMsg(`Đã gia hạn gói lớp riêng mới (${quota} buổi) & lập bảng kê học phí kỳ ${res.data.periodMonth}!`)
+      const refreshed = await trainingApi.getStudentDetail(detail.userId)
+      if (refreshed) setDetail(refreshed)
       loadAll()
+    } else {
+      setEditMsg(res.message || "Không thể gia hạn gói lớp riêng")
+    }
+  }
+
+  const handleRenewMonthly = async () => {
+    if (!detail || !adminRenewMonth) return
+    setSavingEdit(true)
+    setEditMsg("")
+    const res = await trainingApi.renewStudent(detail.userId, {
+      month: adminRenewMonth,
+      note: adminRenewNote.trim() || undefined,
+    })
+    setSavingEdit(false)
+    if (res.success && res.data) {
+      setAdminRenewNote("")
+      setEditMsg(`Đã gia hạn học phí tháng ${res.data.periodMonth} thành công!`)
+      const refreshed = await trainingApi.getStudentDetail(detail.userId)
+      if (refreshed) setDetail(refreshed)
+      loadAll()
+    } else {
+      setEditMsg(res.message || "Không thể gia hạn tháng cho học viên")
     }
   }
 
@@ -1170,7 +1198,7 @@ export default function AdminTrainingStudentsPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-xs font-bold uppercase text-amber-900">
-                      Tiến độ gói Lớp kèm riêng
+                      Tiến độ gói Lớp kèm riêng · Gia hạn thủ công
                     </p>
                     <p className="text-lg font-extrabold text-amber-950 mt-0.5">
                       Đã học {detail.progress.attendedSessions} / {detail.progress.totalSessions ?? 10} buổi · Còn lại{" "}
@@ -1178,42 +1206,97 @@ export default function AdminTrainingStudentsPage() {
                     </p>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <span className="text-xs font-semibold text-amber-900">
-                    Gia hạn gói mới (reset chu kỳ):
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {PRIVATE_QUOTA_OPTIONS.map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => setAdminRenewQuota(q)}
+                        className={`rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${
+                          adminRenewQuota === q
+                            ? "border-amber-700 bg-amber-700 text-white"
+                            : "border-amber-300 bg-white text-amber-950 hover:bg-amber-100"
+                        }`}
+                      >
+                        {q} buổi
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    value={adminRenewNote}
+                    onChange={(e) => setAdminRenewNote(e.target.value)}
+                    placeholder="Ghi chú gia hạn (tùy chọn)..."
+                    className="rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <span className="text-xs text-amber-900">
+                    Dự kiến gói {adminRenewQuota} buổi:{" "}
+                    <strong>{formatCurrencyVND(adminRenewQuota * detail.lockedPricePerSession)}</strong>
                   </span>
-                  {PRIVATE_QUOTA_OPTIONS.map((q) => (
-                    <Button
-                      key={q}
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={savingEdit}
-                      onClick={() => handleRenewPrivate(q)}
-                      className="border-amber-400 bg-white text-amber-950 hover:bg-amber-100"
-                    >
-                      <RotateCcw className="h-3 w-3 mr-1" /> Gói {q} buổi
-                    </Button>
-                  ))}
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={savingEdit}
+                    onClick={() => handleRenewPrivate(adminRenewQuota)}
+                    className="bg-amber-700 hover:bg-amber-800 text-white font-semibold"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+                    Gia hạn gói {adminRenewQuota} buổi &amp; Lập bảng kê
+                  </Button>
                 </div>
               </div>
             ) : (
-              detail.currentMonthSchedule && (
-                <div className="rounded-xl border border-red-200 bg-red-50/60 p-4 text-xs space-y-1">
-                  <p className="font-bold text-red-900 text-sm">
-                    Lịch học tháng {detail.currentMonthSchedule.month}:{" "}
-                    {detail.currentMonthSchedule.scheduledSessions} buổi thực tế trên lịch dương
+              <div className="rounded-xl border border-red-200 bg-red-50/60 p-4 text-xs space-y-3">
+                {detail.currentMonthSchedule && (
+                  <div className="space-y-1">
+                    <p className="font-bold text-red-900 text-sm">
+                      Lịch học tháng {detail.currentMonthSchedule.month}:{" "}
+                      {detail.currentMonthSchedule.scheduledSessions} buổi thực tế trên lịch dương
+                    </p>
+                    <p className="text-zinc-700">
+                      Học phí dự kiến kỳ này:{" "}
+                      <strong className="text-red-700">
+                        {formatCurrencyVND(detail.currentMonthSchedule.estimatedMonthlyTuition)}
+                      </strong>{" "}
+                      · Đang chờ học bù: <strong>{detail.progress.pendingMakeupsCount} buổi</strong> ·
+                      Bảo lưu tích lũy: <strong>{detail.reservedCredits} buổi</strong>
+                    </p>
+                  </div>
+                )}
+                <div className="border-t border-red-200/80 pt-3 space-y-2">
+                  <p className="font-bold text-red-900">
+                    Gia hạn tháng thủ công (Hệ thống không tự động gia hạn)
                   </p>
-                  <p className="text-zinc-700">
-                    Học phí dự kiến kỳ này:{" "}
-                    <strong className="text-red-700">
-                      {formatCurrencyVND(detail.currentMonthSchedule.estimatedMonthlyTuition)}
-                    </strong>{" "}
-                    · Đang chờ học bù: <strong>{detail.progress.pendingMakeupsCount} buổi</strong> ·
-                    Bảo lưu tích lũy: <strong>{detail.reservedCredits} buổi</strong>
-                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input
+                      type="month"
+                      value={adminRenewMonth}
+                      onChange={(e) => setAdminRenewMonth(e.target.value)}
+                      className="rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-medium"
+                    />
+                    <input
+                      type="text"
+                      value={adminRenewNote}
+                      onChange={(e) => setAdminRenewNote(e.target.value)}
+                      placeholder="Ghi chú gia hạn (tùy chọn)..."
+                      className="rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={savingEdit || !adminRenewMonth}
+                      onClick={handleRenewMonthly}
+                      className="bg-red-600 hover:bg-red-700 text-white font-semibold"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+                      Gia hạn tháng {adminRenewMonth}
+                    </Button>
+                  </div>
                 </div>
-              )
+              </div>
             )}
 
             {/* Đăng ký thêm lớp */}

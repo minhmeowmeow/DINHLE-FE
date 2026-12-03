@@ -1422,6 +1422,41 @@ export const trainingApi = {
       body: JSON.stringify(month ? { month } : {}),
     }),
 
+  renewMyTraining: async (payload: {
+    month?: string
+    packageTotalSessions?: 5 | 10 | 15 | 20
+    note?: string
+  }) =>
+    apiFetch<{
+      renewed: boolean
+      mode: TrainingMode
+      quota?: number
+      periodMonth: string
+      statement: TuitionStatementItem | null
+    }>("/training/me/renew", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  renewStudent: async (
+    studentId: string,
+    payload: {
+      month?: string
+      packageTotalSessions?: 5 | 10 | 15 | 20
+      note?: string
+    },
+  ) =>
+    apiFetch<{
+      renewed: boolean
+      mode: TrainingMode
+      quota?: number
+      periodMonth: string
+      statement: TuitionStatementItem | null
+    }>(`/training/students/${studentId}/renew`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
   getNotifications: async (): Promise<TrainingNotificationItem[]> => {
     const res = await apiFetch<TrainingNotificationItem[]>("/training/notifications")
     return res.success && res.data ? res.data : []
