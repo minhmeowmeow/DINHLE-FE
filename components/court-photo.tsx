@@ -1,15 +1,27 @@
 "use client"
 
 import { useState } from "react"
-import Image from "next/image"
 import { BrandLogo } from "@/components/brand"
 import type { ApiCourt } from "@/lib/api"
 import blueCourt from "@/assets/courts/blue.webp"
+import blueCourtSmall from "@/assets/courts/blue-480.webp"
+import blueCourtMedium from "@/assets/courts/blue-800.webp"
 import greenCourt from "@/assets/courts/green.webp"
+import greenCourtSmall from "@/assets/courts/green-480.webp"
+import greenCourtMedium from "@/assets/courts/green-800.webp"
 import outdoorCourt from "@/assets/courts/outdoor.webp"
+import outdoorCourtSmall from "@/assets/courts/outdoor-480.webp"
+import outdoorCourtMedium from "@/assets/courts/outdoor-800.webp"
 import woodCourt from "@/assets/courts/wood.webp"
+import woodCourtSmall from "@/assets/courts/wood-480.webp"
+import woodCourtMedium from "@/assets/courts/wood-800.webp"
 
-const indoorIllustrations = [greenCourt, blueCourt, woodCourt]
+const indoorIllustrations = [
+  [greenCourtSmall, greenCourtMedium, greenCourt],
+  [blueCourtSmall, blueCourtMedium, blueCourt],
+  [woodCourtSmall, woodCourtMedium, woodCourt],
+] as const
+const outdoorIllustration = [outdoorCourtSmall, outdoorCourtMedium, outdoorCourt] as const
 
 // Stock photos assigned by the original development seed.
 const seedPhotos = new Set([
@@ -35,24 +47,24 @@ export function CourtPhoto({
   const source = court.image.trim()
   const validSource = /^https?:\/\/[^/]/i.test(source) || /^\/(?!\/)/.test(source)
   const isIllustration = !validSource || source === failedSource || seedPhotos.has(source.split(/[?#]/, 1)[0])
-  const illustration = court.indoor
-    ? (indoorIllustrations[(court.id - 1) % indoorIllustrations.length] ?? greenCourt)
-    : outdoorCourt
+  const illustrations = court.indoor
+    ? (indoorIllustrations[(court.id - 1) % indoorIllustrations.length] ?? indoorIllustrations[0])
+    : outdoorIllustration
   const alt = isIllustration
     ? (court.indoor ? "Sân cầu lông trong nhà" : "Sân cầu lông ngoài trời")
     : court.name
 
   return (
     <>
-      <Image
-        src={isIllustration ? illustration : source}
+      <img
+        src={isIllustration ? illustrations[2].src : source}
+        srcSet={isIllustration ? illustrations.map(image => `${image.src} ${image.width}w`).join(", ") : undefined}
+        sizes={isIllustration ? sizes : undefined}
         alt={alt}
-        fill
-        sizes={sizes}
-        unoptimized={!isIllustration}
+        decoding="async"
         loading={eager ? "eager" : "lazy"}
         fetchPriority={eager ? "high" : undefined}
-        className="object-cover"
+        className="absolute inset-0 h-full w-full object-cover"
         onError={isIllustration ? undefined : () => setFailedSource(source)}
       />
       {isIllustration && (
