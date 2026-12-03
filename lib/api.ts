@@ -1120,9 +1120,9 @@ export const bookingApi = {
       payment_method: data.payment_method ?? data.paymentMethod,
       customer_name: data.customer_name ?? data.customerName ?? "Khách",
       customer_phone: data.customer_phone ?? data.customerPhone ?? "",
-      customer_email: data.customerEmail,
+      customer_email: (data.customer_email ?? data.customerEmail)?.trim() || undefined,
       user_id: data.user_id ?? data.userId,
-      note: data.note,
+      note: data.note?.trim() || undefined,
       amount: data.amount,
     };
     // Remove undefined fields (avoid forbidNonWhitelisted rejecting undefined-valued keys)
@@ -1549,12 +1549,12 @@ export const inventoryApi = {
       ...(payload.quantity ? { qty: payload.quantity } : {}),
       ...(payload.items?.length
         ? {
-            items: payload.items.map((it) => ({
-              sku: it.sku,
-              qty: it.quantity,
-              note: it.note,
-            })),
-          }
+          items: payload.items.map((it) => ({
+            sku: it.sku,
+            qty: it.quantity,
+            note: it.note,
+          })),
+        }
         : {}),
       ...(payload.destination_branch_id
         ? { destinationBranchId: payload.destination_branch_id }

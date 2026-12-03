@@ -369,10 +369,19 @@ function BookingDetailSheet({
 
 /* ─── Create / Edit Booking Dialog ─── */
 
+interface BookingPrefill {
+  branchId: number
+  courtId: number
+  date: Date
+  startTime: string
+  endTime: string
+}
+
 function BookingFormDialog({
   open,
   onOpenChange,
   editBooking,
+  prefill,
   courts: allCourts,
   branches,
   onSave,
@@ -380,9 +389,10 @@ function BookingFormDialog({
   open: boolean
   onOpenChange: (v: boolean) => void
   editBooking: BookingHistoryEntry | null
+  prefill?: BookingPrefill | null
   courts: CourtItem[]
   branches: BranchItem[]
-  onSave: (booking: BookingHistoryEntry, isEdit: boolean) => void
+  onSave: (booking: BookingHistoryEntry, isEdit: boolean) => Promise<string | null>
 }) {
   const isEdit = !!editBooking
 
@@ -396,16 +406,23 @@ function BookingFormDialog({
   const [customerName, setCustomerName] = useState("")
   const [customerPhone, setCustomerPhone] = useState("")
   const [customerEmail, setCustomerEmail] = useState("")
-  const [paymentMethod, setPaymentMethod] = useState("MoMo")
+  const [paymentMethod, setPaymentMethod] = useState("Cash")
   const [status, setStatus] = useState("confirmed")
   const [note, setNote] = useState("")
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [saving, setSaving] = useState(false)
+  const [submitError, setSubmitError] = useState("")
 
   // Reset form when dialog opens
   useEffect(() => {
     if (open) {
+      setSubmitError("")
+      setSaving(false)
       if (editBooking) {
-        const court = allCourts.find(c => c.name === editBooking.court)
+        const court = editBooking.courtId
+          ? allCourts.find(c => c.id === editBooking.courtId)
+          : allCourts.find(c => c.name === editBooking.court && c.branch === editBooking.branch) ||
+            allCourts.find(c => c.name === editBooking.court)
         const branch = court ? branches.find(b => b.id === court.branchId) : branches.find(b => b.name === editBooking.branch)
         setBranchId(branch ? String(branch.id) : "")
         setCourtId(court ? String(court.id) : "")
@@ -424,23 +441,39 @@ function BookingFormDialog({
         setCustomerEmail(editBooking.customer.email)
         setPaymentMethod(editBooking.paymentMethod)
         setStatus(editBooking.status)
+        setNote(editBooking.note || "")
+        setErrors({})
+      } else if (prefill) {
+        setBranchId(String(prefill.branchId))
+        setCourtId(String(prefill.courtId))
+        setBookingDate(prefill.date)
+        setStartTime(prefill.startTime)
+        setEndTime(prefill.endTime)
+        setPeople(2)
+        setCustomerName("")
+        setCustomerPhone("")
+        setCustomerEmail("")
+        setPaymentMethod("Cash")
+        setStatus("confirmed")
+        setNote("")
+        setErrors({})
       } else {
-        setBranchId("")
+        setBranchId(branches[0] ? String(branches[0].id) : "")
         setCourtId("")
-        setBookingDate(undefined)
+        setBookingDate(calendarDateFromKey(getBusinessDate()))
         setStartTime("")
         setEndTime("")
         setPeople(2)
         setCustomerName("")
         setCustomerPhone("")
         setCustomerEmail("")
-        setPaymentMethod("MoMo")
+        setPaymentMethod("Cash")
         setStatus("confirmed")
         setNote("")
         setErrors({})
       }
     }
-  }, [open, editBooking, allCourts])
+  }, [open, editBooking, prefill, allCourts, branches])
 
   const filteredCourts = useMemo(() => {
     if (!branchId) return allCourts
@@ -487,14 +520,15 @@ function BookingFormDialog({
     return Object.keys(newErrors).length === 0
   }
 
-  const handleSubmit = () => {
-    if (!validate()) return
+  const handleSubmit = async () => {
+    if (!validate() || saving) return
     if (!selectedCourt || !bookingDate) return
 
     const dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']
 
     const entry: BookingHistoryEntry = {
       id: editBooking?.id || generateBookingId(),
+      courtId: selectedCourt.id,
       court: selectedCourt.name,
       branch: selectedCourt.branch,
       date: `${bookingDate.getFullYear()}-${(bookingDate.getMonth() + 1).toString().padStart(2, '0')}-${bookingDate.getDate().toString().padStart(2, '0')}`,
@@ -504,11 +538,19 @@ function BookingFormDialog({
       amount: totalPrice,
       status: status === "pending" ? "confirmed" : status,
       paymentMethod,
-      customer: { name: customerName, phone: customerPhone, email: customerEmail },
+      customer: { name: customerName.trim(), phone: customerPhone.trim(), email: customerEmail.trim() },
+      note: note.trim(),
       createdAt: editBooking?.createdAt || new Date().toISOString(),
     }
 
-    onSave(entry, isEdit)
+    setSaving(true)
+    setSubmitError("")
+    const err = await onSave(entry, isEdit)
+    setSaving(false)
+    if (err) {
+      setSubmitError(err)
+      return
+    }
     onOpenChange(false)
   }
 
@@ -680,11 +722,18 @@ function BookingFormDialog({
             <Label className="text-sm font-medium">Ghi chú</Label>
             <Textarea value={note} onChange={e => setNote(e.target.value)} className="mt-1.5" placeholder="Ghi chú nội bộ..." rows={2} />
           </div>
+
+          {submitError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              {submitError}
+            </div>
+          )}
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Huỷ</Button>
-          <Button onClick={handleSubmit} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+          <Button variant="outline" disabled={saving} onClick={() => onOpenChange(false)}>Huỷ</Button>
+          <Button onClick={handleSubmit} disabled={saving} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+            {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             {isEdit ? "Lưu thay đổi" : "Tạo booking"}
           </Button>
         </DialogFooter>
@@ -699,12 +748,14 @@ function ScheduleView({
   allCourts,
   courtBookings,
   branches,
+  onQuickBook,
 }: {
   allCourts: CourtItem[]
   courtBookings: CourtBookingEntry[]
   bookingHistory: BookingHistoryEntry[]
   branches: BranchItem[]
   onRefresh: () => void
+  onQuickBook: (prefill: BookingPrefill) => void
 }) {
   const [selectedBranch, setSelectedBranch] = useState(branches.length > 0 ? String(branches[0].id) : "")
   const [scheduleDate, setScheduleDate] = useState(() => calendarDateFromKey(getBusinessDate()))
@@ -846,18 +897,35 @@ function ScheduleView({
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <div className={cn(
-                                  "rounded-md px-2 py-1.5 text-center transition-colors min-h-[32px] flex flex-wrap gap-x-1 items-center justify-center",
-                                  isEmpty && "bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/20 dark:border-red-800",
-                                  isBooked && "bg-primary/10 text-primary border border-primary/30 font-medium",
-                                  isHold && "bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/20 dark:border-red-800",
-                                  lessons && "bg-teal-50 text-teal-900 border border-teal-300 dark:bg-teal-950 dark:text-teal-200",
-                                )}>
-                                  {lessons && <span className="font-semibold">Lịch học</span>}
-                                  {isBooked && <span className="truncate max-w-[110px]">{cell.bookedBy || "Đã đặt"}</span>}
-                                  {isHold && "Giữ chỗ"}
-                                  {isEmpty && "—"}
-                                </div>
+                                {isEmpty ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onQuickBook({
+                                        branchId: c.branchId,
+                                        courtId: c.id,
+                                        date: scheduleDate,
+                                        startTime: time,
+                                        endTime: endTimeStr,
+                                      })
+                                    }
+                                    className="group w-full rounded-md px-2 py-1.5 text-center transition-colors min-h-[32px] flex items-center justify-center gap-1 bg-white hover:bg-emerald-50 text-zinc-400 hover:text-emerald-700 border border-zinc-200 hover:border-emerald-400 cursor-pointer"
+                                  >
+                                    <Plus className="h-3.5 w-3.5 opacity-60 group-hover:opacity-100" />
+                                    <span className="hidden group-hover:inline font-semibold">Đặt</span>
+                                  </button>
+                                ) : (
+                                  <div className={cn(
+                                    "rounded-md px-2 py-1.5 text-center transition-colors min-h-[32px] flex flex-wrap gap-x-1 items-center justify-center",
+                                    isBooked && "bg-primary/10 text-primary border border-primary/30 font-medium",
+                                    isHold && "bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/20 dark:border-red-800",
+                                    lessons && "bg-teal-50 text-teal-900 border border-teal-300 dark:bg-teal-950 dark:text-teal-200",
+                                  )}>
+                                    {lessons && <span className="font-semibold">Lịch học</span>}
+                                    {isBooked && <span className="truncate max-w-[110px]">{cell.bookedBy || "Đã đặt"}</span>}
+                                    {isHold && "Giữ chỗ"}
+                                  </div>
+                                )}
                               </TooltipTrigger>
                               <TooltipContent>
                                 {lessons?.map((lesson) => <p key={lesson}>{lesson}</p>)}
@@ -870,7 +938,7 @@ function ScheduleView({
                                 ) : isHold ? (
                                   <p>Đang giữ chỗ</p>
                                 ) : !lessons ? (
-                                  <p>{training.ready ? "Trống — có thể đặt" : "Đang kiểm tra lịch học"}</p>
+                                  <p>{training.ready ? "Trống — Bấm để đặt sân" : "Bấm để đặt sân (đang kiểm tra lịch học)"}</p>
                                 ) : null}
                               </TooltipContent>
                             </Tooltip>
@@ -998,14 +1066,18 @@ export default function AdminBookings() {
   }, [selectedIds, refreshData])
 
   // Save booking (create or edit)
-  const handleSaveBooking = useCallback(async (booking: BookingHistoryEntry, isEdit: boolean) => {
+  const handleSaveBooking = useCallback(async (booking: BookingHistoryEntry, isEdit: boolean): Promise<string | null> => {
     try {
       if (isEdit) {
         // Update status via API (limited edit capability)
-        await bookingApi.updateStatus(booking.id, booking.status)
+        const res = await bookingApi.updateStatus(booking.id, booking.status)
+        if (!res.success) return res.error || "Không thể cập nhật booking"
       } else {
-        const court = allCourts.find(c => c.name === booking.court)
-        if (!court) return
+        const court =
+          (booking.courtId ? allCourts.find(c => c.id === booking.courtId) : undefined) ||
+          allCourts.find(c => c.name === booking.court && c.branch === booking.branch) ||
+          allCourts.find(c => c.name === booking.court)
+        if (!court) return "Không tìm thấy sân đã chọn"
         const timeParts = booking.time.split(" - ")
         const result = await bookingApi.create({
           courtId:       court.id,
@@ -1015,25 +1087,39 @@ export default function AdminBookings() {
           people:        booking.people,
           customerName:  booking.customer.name,
           customerPhone: booking.customer.phone,
+          customerEmail: booking.customer.email?.trim() || undefined,
           paymentMethod: booking.paymentMethod,
+          note:          booking.note?.trim() || undefined,
         })
-        if (!result.success) throw new Error(result.error)
+        if (!result.success) return result.error || "Không thể tạo booking"
       }
       await refreshData()
+      return null
     } catch (error) {
-      alert(error instanceof Error && error.message ? error.message : "Lỗi lưu booking")
+      return error instanceof Error && error.message ? error.message : "Lỗi lưu booking"
     }
   }, [allCourts, refreshData])
 
+  const [prefill, setPrefill] = useState<BookingPrefill | null>(null)
+
   // Open edit dialog
   const handleOpenEdit = useCallback((booking: BookingHistoryEntry) => {
+    setPrefill(null)
     setEditBooking(booking)
     setFormOpen(true)
   }, [])
 
   // Open create dialog
   const handleOpenCreate = useCallback(() => {
+    setPrefill(null)
     setEditBooking(null)
+    setFormOpen(true)
+  }, [])
+
+  // Open create dialog pre-filled from ScheduleView slot click
+  const handleQuickBook = useCallback((slot: BookingPrefill) => {
+    setEditBooking(null)
+    setPrefill(slot)
     setFormOpen(true)
   }, [])
 
@@ -1215,6 +1301,7 @@ export default function AdminBookings() {
           bookingHistory={bookings}
           branches={branches}
           onRefresh={refreshData}
+          onQuickBook={handleQuickBook}
         />
       )}
 
@@ -1529,6 +1616,7 @@ export default function AdminBookings() {
         open={formOpen}
         onOpenChange={setFormOpen}
         editBooking={editBooking}
+        prefill={prefill}
         courts={allCourts}
         branches={branches}
         onSave={handleSaveBooking}
