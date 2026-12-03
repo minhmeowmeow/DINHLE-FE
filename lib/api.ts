@@ -9,7 +9,7 @@ import { canLoginToPortal, type LoginPortal } from "@/lib/login-portals";
 const CONFIGURED_API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
 
-function getApiBase() {
+export function getApiBase() {
   if (typeof window === "undefined") return CONFIGURED_API_BASE;
 
   try {
@@ -624,6 +624,17 @@ export const authApi = {
     };
   },
 
+  uploadUserAvatar: async (userId: string, image: File) => {
+    const body = new FormData();
+    body.append("image", image);
+    const res = await apiFetch<{ avatar_url: string }>(`/auth/users/${userId}/avatar`, { method: "PUT", body });
+    return {
+      success: Boolean(res.success && res.data?.avatar_url),
+      avatarUrl: res.success && res.data?.avatar_url ? `${getApiBase()}${res.data.avatar_url}` : undefined,
+      error: res.message,
+    };
+  },
+
   // NestJS: PUT /auth/me — BE DTO dùng snake_case
   updateProfile: async (data: {
     fullName?: string;
@@ -717,12 +728,12 @@ function transformBranch(raw: any): ApiBranch {
 }
 
 export const branchApi = {
-  getAll: async (pickup = false): Promise<ApiBranch[]> => {
-    const res = await apiFetch<any[]>(pickup ? "/branches/pickup" : "/branches", { authenticated: false });
+  getAll: async (pickup = false, signal?: AbortSignal): Promise<ApiBranch[]> => {
+    const res = await apiFetch<any[]>(pickup ? "/branches/pickup" : "/branches", { authenticated: false, signal });
     return res.success && res.data ? res.data.map(transformBranch) : [];
   },
-  getWithCourts: async (id: number) => {
-    const res = await apiFetch<any>(`/branches/${id}`, { authenticated: false });
+  getWithCourts: async (id: number, signal?: AbortSignal) => {
+    const res = await apiFetch<any>(`/branches/${id}`, { authenticated: false, signal });
     if (!res.success || !res.data) {
       return { branch: null, courts: [], status: res.status };
     }
@@ -745,7 +756,7 @@ export const courtApi = {
     type?: string;
     indoor?: boolean;
     includeUnavailable?: boolean;
-  }): Promise<ApiCourt[]> => {
+  }, signal?: AbortSignal): Promise<ApiCourt[]> => {
     const params = new URLSearchParams();
     if (filters?.branchId) params.set("branchId", String(filters.branchId));
     if (filters?.type) params.set("type", filters.type);
@@ -754,15 +765,18 @@ export const courtApi = {
     if (filters?.includeUnavailable)
       params.set("includeUnavailable", "true");
     const qs = params.toString();
-    const res = await apiFetch<any[]>(`/courts${qs ? "?" + qs : ""}`, { authenticated: false });
+    const res = await apiFetch<any[]>(`/courts${qs ? "?" + qs : ""}`, { authenticated: false, signal });
     if (res.success && res.data) return res.data.map(transformCourt);
     return [];
   },
 
   getById: async (id: number, signal?: AbortSignal): Promise<ApiCourt | null> => {
+    return (await courtApi.getByIdResult(id, signal)).court;
+  },
+
+  getByIdResult: async (id: number, signal?: AbortSignal): Promise<{ court: ApiCourt | null; status?: number }> => {
     const res = await apiFetch<any>(`/courts/${id}`, { authenticated: false, signal });
-    if (res.success && res.data) return transformCourt(res.data);
-    return null;
+    return { court: res.success && res.data ? transformCourt(res.data) : null, status: res.status };
   },
 
   getSlots: async (courtId: number, date: string, signal?: AbortSignal) => {
@@ -874,9 +888,12 @@ export const productApi = {
   },
 
   getById: async (id: number, signal?: AbortSignal): Promise<ApiProduct | null> => {
+    return (await productApi.getByIdResult(id, signal)).product;
+  },
+
+  getByIdResult: async (id: number, signal?: AbortSignal): Promise<{ product: ApiProduct | null; status?: number }> => {
     const res = await apiFetch<any>(`/products/${id}`, { authenticated: false, signal });
-    if (res.success && res.data) return transformProduct(res.data);
-    return null;
+    return { product: res.success && res.data ? transformProduct(res.data) : null, status: res.status };
   },
 
   getCategories: async (): Promise<string[]> => {

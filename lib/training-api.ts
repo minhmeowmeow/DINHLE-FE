@@ -236,6 +236,7 @@ export interface StudentSummaryItem {
   studentCode: string
   username: string
   fullName: string
+  avatarUrl?: string | null
   email: string
   phone: string
   gender: "nam" | "nu" | null
@@ -340,6 +341,7 @@ export interface CoachItem {
   id: string
   username: string
   fullName: string
+  avatarUrl?: string | null
   email: string
   phone: string
   gender: "nam" | "nu" | null

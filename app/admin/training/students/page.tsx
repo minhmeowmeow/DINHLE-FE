@@ -14,11 +14,13 @@ import {
   UserPlus,
   X,
 } from "lucide-react"
+import { toast } from "sonner"
+import { AvatarUploadField, resolveAvatarUrl } from "@/components/account-avatar"
 import { Button } from "@/components/ui/button"
 import { TrainingPagination, useTrainingPagination } from "@/components/training/training-pagination"
 import { useBusinessDate } from "@/hooks/use-live-refresh"
 import { getBusinessDate } from "@/lib/utils"
-import { branchApi, type ApiBranch } from "@/lib/api"
+import { authApi, branchApi, type ApiBranch } from "@/lib/api"
 import {
   countCalendarSessionsInMonth,
   formatClassHours,
@@ -71,6 +73,7 @@ export default function AdminTrainingStudentsPage() {
   const [guardianPhone, setGuardianPhone] = useState("")
   const [password, setPassword] = useState("")
   const [note, setNote] = useState("")
+  const [createAvatarFile, setCreateAvatarFile] = useState<File | null>(null)
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState("")
 
@@ -243,11 +246,18 @@ export default function AdminTrainingStudentsPage() {
       guardianPhone: guardianPhone.trim() || undefined,
       note: note.trim() || undefined,
     })
-    setCreating(false)
     if (!res.success || !res.data) {
+      setCreating(false)
       setCreateError(res.message || "Không thể tạo tài khoản học viên")
       return
     }
+    if (createAvatarFile && res.data.student?.userId) {
+      const up = await authApi.uploadUserAvatar(res.data.student.userId, createAvatarFile)
+      if (!up.success) {
+        toast.error(up.error || "Đã tạo học viên nhưng chưa tải được ảnh đại diện")
+      }
+    }
+    setCreating(false)
 
     setOpenCreate(false)
     setIssued({
@@ -262,6 +272,7 @@ export default function AdminTrainingStudentsPage() {
     setGuardianPhone("")
     setPassword("")
     setNote("")
+    setCreateAvatarFile(null)
     loadAll()
   }
 
@@ -571,34 +582,52 @@ export default function AdminTrainingStudentsPage() {
                   </td>
                 </tr>
               ) : (
-                studentPager.paginatedItems.map((s) => (
+                studentPager.paginatedItems.map((s) => {
+                  const studentAvatarSrc = resolveAvatarUrl(s.avatarUrl)
+                  return (
                   <tr key={s.userId} className="hover:bg-muted/60">
                     <td className="px-4 py-3">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="font-mono text-xs font-bold text-red-600">{s.studentCode}</p>
-                        {s.status === "left" ? (
-                          <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700 border border-red-200">
-                            Nghỉ hẳn
-                          </span>
-                        ) : s.status === "paused" ? (
-                          <span className="rounded-full bg-fuchsia-100 px-2 py-0.5 text-[11px] font-bold text-fuchsia-800 border border-fuchsia-200">
-                            Học xong nghỉ ngang
-                          </span>
-                        ) : (
-                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
-                            Đang học
-                          </span>
-                        )}
+                      <div className="flex items-start gap-3">
+                        <div className="size-11 shrink-0 overflow-hidden rounded-xl border border-zinc-200 bg-red-50/70 flex items-center justify-center font-bold text-red-700">
+                          {studentAvatarSrc ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={studentAvatarSrc}
+                              alt={`Ảnh đại diện ${s.fullName}`}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <span>{(s.fullName.trim() || s.studentCode).charAt(0).toUpperCase()}</span>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="font-mono text-xs font-bold text-red-600">{s.studentCode}</p>
+                            {s.status === "left" ? (
+                              <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700 border border-red-200">
+                                Nghỉ hẳn
+                              </span>
+                            ) : s.status === "paused" ? (
+                              <span className="rounded-full bg-fuchsia-100 px-2 py-0.5 text-[11px] font-bold text-fuchsia-800 border border-fuchsia-200">
+                                Học xong nghỉ ngang
+                              </span>
+                            ) : (
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                                Đang học
+                              </span>
+                            )}
+                          </div>
+                          <p className="font-semibold text-zinc-900">{s.fullName}</p>
+                          <p className="text-xs text-zinc-500">
+                            {branches.find((branch) => branch.id === s.branchId)?.name ?? "Chưa gán cơ sở"}
+                          </p>
+                          {s.guardianName && (
+                            <p className="text-xs text-zinc-500">
+                              PH: {s.guardianName} {s.guardianPhone ? `(${s.guardianPhone})` : ""}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                      <p className="font-semibold text-zinc-900">{s.fullName}</p>
-                      <p className="text-xs text-zinc-500">
-                        {branches.find((branch) => branch.id === s.branchId)?.name ?? "Chưa gán cơ sở"}
-                      </p>
-                      {s.guardianName && (
-                        <p className="text-xs text-zinc-500">
-                          PH: {s.guardianName} {s.guardianPhone ? `(${s.guardianPhone})` : ""}
-                        </p>
-                      )}
                     </td>
                     <td className="px-4 py-3">
                       <span
@@ -717,7 +746,8 @@ export default function AdminTrainingStudentsPage() {
                       </div>
                     </td>
                   </tr>
-                ))
+                  )
+                })
               )}
             </tbody>
           </table>
@@ -751,6 +781,14 @@ export default function AdminTrainingStudentsPage() {
             )}
 
             <form onSubmit={handleCreate} className="space-y-4">
+              <AvatarUploadField
+                label="Ảnh đại diện học viên (AVT)"
+                hint="Ảnh hiển thị to, rõ trên Sổ Học viên & danh sách quản lý · Tối đa 5 MB"
+                fallbackName={fullName || "H"}
+                file={createAvatarFile}
+                onFileSelect={setCreateAvatarFile}
+                disabled={creating}
+              />
               <label className="block text-xs font-semibold text-zinc-700">
                 Cơ sở học *
                 <select
@@ -1111,6 +1149,21 @@ export default function AdminTrainingStudentsPage() {
                 <X className="h-5 w-5" />
               </button>
             </div>
+
+            <AvatarUploadField
+              label="Ảnh đại diện học viên (AVT)"
+              hint="Hiển thị to, rõ trên hồ sơ học viên · JPG, PNG, WebP tối đa 5 MB"
+              fallbackName={detail.fullName}
+              currentUrl={detail.avatarUrl}
+              onUploadImmediate={async (file) => {
+                const up = await authApi.uploadUserAvatar(detail.userId, file)
+                if (up.success && up.avatarUrl) {
+                  setDetail((prev) => (prev ? { ...prev, avatarUrl: up.avatarUrl } : prev))
+                  loadAll()
+                }
+                return up
+              }}
+            />
 
             {detail.trainingMode === "private" ? (
               <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-3">

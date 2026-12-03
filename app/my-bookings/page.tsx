@@ -1185,7 +1185,13 @@ function ProfileSettingsForm() {
       <Card>
         <CardHeader><CardTitle className="font-serif text-lg flex items-center gap-2">Tài khoản</CardTitle></CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center gap-3"><AccountAvatar /><span className="text-sm">Ảnh đại diện</span></div>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-2xl border border-border bg-muted/40 p-4">
+            <AccountAvatar size="lg" />
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-foreground">Ảnh đại diện (AVT)</p>
+              <p className="text-xs text-muted-foreground">Bấm trực tiếp vào ảnh để tải lên hoặc thay đổi ảnh đại diện (JPG, PNG, WebP · Tối đa 5 MB).</p>
+            </div>
+          </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label className="text-sm text-muted-foreground">Tên đăng nhập</Label>

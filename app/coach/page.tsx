@@ -6,6 +6,7 @@ import { useBusinessDate, useLiveRefresh } from "@/hooks/use-live-refresh"
 import { calendarDateFromKey } from "@/lib/utils"
 import Link from "next/link"
 import {
+  Award,
   Calendar,
   CalendarCheck,
   Check,
@@ -20,7 +21,9 @@ import {
   Users,
   X,
 } from "lucide-react"
+import { AccountAvatar } from "@/components/account-avatar"
 import { Button } from "@/components/ui/button"
+import { useAuth } from "@/lib/auth-context"
 import {
   CoachTimetableResponse,
   formatClassHours,
@@ -38,6 +41,7 @@ function shiftDays(dateStr: string, days: number): string {
 }
 
 export default function CoachDashboardPage() {
+  const { user } = useAuth()
   const [classes, setClasses] = useState<TrainingClassItem[]>([])
   const [timetable, setTimetable] = useState<CoachTimetableResponse | null>(null)
   const [weekAnchor, setWeekAnchor] = useState<string | undefined>(undefined)
@@ -95,19 +99,35 @@ export default function CoachDashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-zinc-900">
-            Thời khóa biểu &amp; Điểm danh Huấn luyện viên
-          </h1>
-          <p className="text-sm text-zinc-500 mt-1">
-            Hôm nay là <strong>{WEEKDAY_LABELS[todayDow]}</strong> (
-            {calendarDateFromKey(today).toLocaleDateString("vi-VN")}) · Bạn có{" "}
-            <strong>{todayClasses.length}</strong> ca dạy hôm nay.
-          </p>
+      {/* Coach Profile Hero */}
+      <div className="rounded-3xl bg-gradient-to-br from-brand-surface to-primary text-white p-6 sm:p-8 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-5 min-w-0">
+          <AccountAvatar
+            size="hero"
+            variant="hero"
+            fallbackName={user?.fullName || "Huấn luyện viên"}
+          />
+          <div className="space-y-1.5 min-w-0">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-xs font-bold text-brand-highlight">
+              <Award className="h-3.5 w-3.5" />
+              Huấn luyện viên · @{user?.username || "coach"}
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold truncate">
+              {user?.fullName || "Thời khóa biểu & Điểm danh Huấn luyện viên"}
+            </h1>
+            <p className="text-sm text-white/85">
+              Hôm nay là <strong>{WEEKDAY_LABELS[todayDow]}</strong> (
+              {calendarDateFromKey(today).toLocaleDateString("vi-VN")}) · Bạn có{" "}
+              <strong>{todayClasses.length}</strong> ca dạy hôm nay · Phụ trách{" "}
+              <strong>{classes.length}</strong> lớp.
+            </p>
+          </div>
         </div>
-        <Button variant="outline" onClick={() => load(weekAnchor)}>
+        <Button
+          variant="outline"
+          onClick={() => load(weekAnchor)}
+          className="h-11 shrink-0 rounded-xl border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+        >
           <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
           Làm mới dữ liệu
         </Button>

@@ -191,60 +191,68 @@ function StudentPortalContent() {
           <>
             {/* Profile & Locked Price Hero */}
             <div className="rounded-3xl bg-gradient-to-br from-brand-surface to-primary text-white p-6 sm:p-8 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-6">
-              <div className="space-y-2">
-                <div className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-xs font-mono font-bold text-brand-highlight">
-                  <GraduationCap className="h-4 w-4" />
-                  Mã học viên: {portal.profile.studentCode}
-                </div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold">{portal.profile.fullName}</h1>
-                <p className="text-sm text-white/85">
-                  Hình thức: <strong>{portal.profile.programLabel}</strong>
-                  {portal.profile.guardianName
-                    ? ` · Phụ huynh: ${portal.profile.guardianName}`
-                    : ""}
-                </p>
-                <p className="text-xs text-white/70">
-                  {portal.profile.trainingMode === "private"
-                    ? `Ngày bắt đầu gói: ${getBusinessDate(new Date(portal.profile.packageStartedAt))}`
-                    : `Ngày bắt đầu tham gia: ${portal.profile.startDate}`}
-                </p>
-                {zaloGroup && (
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <Button asChild variant="outline" className="h-11 gap-2 rounded-xl border-white bg-white text-zinc-900 hover:bg-sky-50">
-                      <a href={zaloGroup.href} target="_blank" rel="noopener noreferrer">
-                        <Image src="/brand/zalo-icon.png" alt="" width={24} height={24} />
-                        {zaloGroup.label}
-                        <ExternalLink aria-hidden className="size-3.5 text-zinc-500" />
-                      </a>
-                    </Button>
-                    <Dialog>
-                      <DialogTrigger asChild>
-                        <Button variant="outline" className="h-11 rounded-xl border-white/40 bg-white/10 text-white hover:bg-white/20 hover:text-white">
-                          <QrCode aria-hidden className="size-4" />
-                          Xem mã QR
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent className="sm:max-w-md">
-                        <DialogHeader className="pr-9 text-left">
-                          <DialogTitle>{zaloGroup.label}</DialogTitle>
-                          <DialogDescription>Quét mã bằng Zalo để tham gia nhóm.</DialogDescription>
-                        </DialogHeader>
-                        <Image
-                          src={zaloGroup.qrImage}
-                          alt={`Mã QR tham gia ${zaloGroup.label}`}
-                          width={1260}
-                          height={1920}
-                          className="mx-auto h-auto max-h-[68dvh] w-full rounded-lg object-contain"
-                        />
-                        <Button asChild>
-                          <a href={zaloGroup.href} target="_blank" rel="noopener noreferrer">
-                            Mở nhóm Zalo <ExternalLink aria-hidden className="size-4" />
-                          </a>
-                        </Button>
-                      </DialogContent>
-                    </Dialog>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-5 min-w-0">
+                <AccountAvatar
+                  size="hero"
+                  variant="hero"
+                  fallbackName={portal.profile.fullName}
+                  srcOverride={user?.avatarUrl ?? portal.profile.avatarUrl}
+                />
+                <div className="space-y-2 min-w-0">
+                  <div className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-xs font-mono font-bold text-brand-highlight">
+                    <GraduationCap className="h-4 w-4" />
+                    Mã học viên: {portal.profile.studentCode}
                   </div>
-                )}
+                  <h1 className="text-2xl sm:text-3xl font-extrabold">{portal.profile.fullName}</h1>
+                  <p className="text-sm text-white/85">
+                    Hình thức: <strong>{portal.profile.programLabel}</strong>
+                    {portal.profile.guardianName
+                      ? ` · Phụ huynh: ${portal.profile.guardianName}`
+                      : ""}
+                  </p>
+                  <p className="text-xs text-white/70">
+                    {portal.profile.trainingMode === "private"
+                      ? `Ngày bắt đầu gói: ${getBusinessDate(new Date(portal.profile.packageStartedAt))}`
+                      : `Ngày bắt đầu tham gia: ${portal.profile.startDate}`}
+                  </p>
+                  {zaloGroup && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <Button asChild variant="outline" className="h-11 gap-2 rounded-xl border-white bg-white text-zinc-900 hover:bg-sky-50">
+                        <a href={zaloGroup.href} target="_blank" rel="noopener noreferrer">
+                          <Image src="/brand/zalo-icon.png" alt="" width={24} height={24} />
+                          {zaloGroup.label}
+                          <ExternalLink aria-hidden className="size-3.5 text-zinc-500" />
+                        </a>
+                      </Button>
+                      <Dialog>
+                        <DialogTrigger asChild>
+                          <Button variant="outline" className="h-11 rounded-xl border-white/40 bg-white/10 text-white hover:bg-white/20 hover:text-white">
+                            <QrCode aria-hidden className="size-4" />
+                            Xem mã QR
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent className="sm:max-w-md">
+                          <DialogHeader className="pr-9 text-left">
+                            <DialogTitle>{zaloGroup.label}</DialogTitle>
+                            <DialogDescription>Quét mã bằng Zalo để tham gia nhóm.</DialogDescription>
+                          </DialogHeader>
+                          <Image
+                            src={zaloGroup.qrImage}
+                            alt={`Mã QR tham gia ${zaloGroup.label}`}
+                            width={1260}
+                            height={1920}
+                            className="mx-auto h-auto max-h-[68dvh] w-full rounded-lg object-contain"
+                          />
+                          <Button asChild>
+                            <a href={zaloGroup.href} target="_blank" rel="noopener noreferrer">
+                              Mở nhóm Zalo <ExternalLink aria-hidden className="size-4" />
+                            </a>
+                          </Button>
+                        </DialogContent>
+                      </Dialog>
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="rounded-2xl bg-white/10 border border-red-400/30 p-4 backdrop-blur-sm min-w-[230px]">
