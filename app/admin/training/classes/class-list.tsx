@@ -65,7 +65,14 @@ export function groupTrainingClasses(classes: TrainingClassItem[]) {
 }
 
 function formatShortHours({ weekdays, timeStart, timeEnd }: ClassHours) {
-  return `${weekdays.map((day) => WEEKDAY_SHORT_LABELS[day]).join(" ")} ${timeStart}-${timeEnd}`
+  const ordered = [...weekdays].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
+  const dayNums = ordered.filter((d) => d !== 0).map((d) => String(d + 1))
+  const hasSunday = ordered.includes(0)
+  const parts: string[] = []
+  if (dayNums.length > 0) parts.push(`T${dayNums.join("-")}`)
+  if (hasSunday) parts.push("CN")
+  const dayLabel = parts.join("-") || ordered.map((day) => WEEKDAY_SHORT_LABELS[day]).join("-")
+  return `${dayLabel} ca ${timeStart} - ${timeEnd}`
 }
 
 export function TrainingClassCard({ group, onAdd, onEdit, onEnroll, onDelete }: {
