@@ -20,45 +20,46 @@ type ClassGroup = {
   classes: TrainingClassItem[]
 }
 
+function formatClassDisplayTitle(categoryLabel: string, rawClassName?: string | null) {
+  const cat = categoryLabel.trim()
+  const name = (rawClassName || "").trim()
+  if (!name || name.toLowerCase() === cat.toLowerCase()) return cat
+  if (name.toLowerCase().startsWith(cat.toLowerCase())) return name
+  return `${cat} ${name}`
+}
+
 export function groupTrainingClasses(classes: TrainingClassItem[]) {
   const groups = new Map<string, ClassGroup>()
 
   for (const cls of classes) {
     const { branchId, classType, groupType, audience, isGaChien } = cls
     const category = trainingCategory(classType, audience, groupType, isGaChien)
-    const id = `${branchId}-${classType}-${groupType ?? category}`
+    const categoryLabel = trainingCategoryLabel(classType, audience, groupType, isGaChien)
+    const isIndividualGroup = Boolean(groupType) || classType === "private"
+    const normalizedName = cls.name.trim().toLowerCase()
+    const id = isIndividualGroup
+      ? `${branchId}-${classType}-${groupType ?? category}-${normalizedName}`
+      : `${branchId}-${classType}-${groupType ?? category}`
     const group = groups.get(id)
     if (group) {
       group.classes.push(cls)
     } else {
       groups.set(id, {
         id,
-        name: trainingCategoryLabel(classType, audience, groupType, isGaChien),
+        name: isIndividualGroup ? formatClassDisplayTitle(categoryLabel, cls.name) : categoryLabel,
         classes: [cls],
       })
     }
   }
 
-  return [...groups.values()]
-}
-
-function weekdayOrder(day: number) {
-  return (day + 6) % 7
-}
-
-function combineHours(hours: ClassHours[]) {
-  const byTime = new Map<string, ClassHours>()
-  for (const { weekdays, timeStart, timeEnd } of hours) {
-    const key = `${timeStart}-${timeEnd}`
-    const existing = byTime.get(key)
-    const days = [...new Set([...(existing?.weekdays ?? []), ...weekdays])]
-    days.sort((first, second) => weekdayOrder(first) - weekdayOrder(second))
-    byTime.set(key, { weekdays: days, timeStart, timeEnd })
+  for (const group of groups.values()) {
+    const uniqueNames = [...new Set(group.classes.map((c) => c.name.trim()).filter(Boolean))]
+    if (uniqueNames.length === 1) {
+      group.name = formatClassDisplayTitle(group.name, uniqueNames[0])
+    }
   }
 
-  return [...byTime.values()].sort((first, second) =>
-    weekdayOrder(first.weekdays[0]) - weekdayOrder(second.weekdays[0]) || first.timeStart.localeCompare(second.timeStart),
-  )
+  return [...groups.values()]
 }
 
 function formatShortHours({ weekdays, timeStart, timeEnd }: ClassHours) {
@@ -74,18 +75,13 @@ export function TrainingClassCard({ group, onAdd, onEdit, onEnroll, onDelete }: 
 }) {
   const representative = group.classes.find((cls) => cls.isActive) ?? group.classes[0]
   const slots = group.classes.map((cls) => ({ cls, hours: groupClassHours(cls) }))
-  const activeHours = slots.flatMap(({ cls, hours }) => cls.isActive ? hours : [])
-  const schedule = combineHours(activeHours).map(formatShortHours)
   const branchName = displayBranchName(representative.branch?.name ?? "")
 
   return (
     <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-white p-4 shadow-sm sm:p-5" aria-labelledby={`training-class-${group.id}`}>
       <div>
-        <h2 id={`training-class-${group.id}`} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-bold text-zinc-900">
-          <span className="text-lg uppercase">{group.name}</span>
-          {schedule.map((hours) => (
-            <span key={hours} className="text-sm font-medium tabular-nums text-zinc-700">({hours})</span>
-          ))}
+        <h2 id={`training-class-${group.id}`} className="text-lg font-bold leading-snug text-zinc-900">
+          {group.name}
         </h2>
         <p className="mt-1 text-xs text-zinc-500">{branchName}</p>
       </div>
