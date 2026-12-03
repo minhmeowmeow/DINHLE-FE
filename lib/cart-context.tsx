@@ -1,6 +1,7 @@
 "use client"
 
-import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react"
+import dynamic from "next/dynamic"
+import { createContext, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from "react"
 
 export interface CartItem {
   productId: number
@@ -12,6 +13,7 @@ export interface CartItem {
 interface CartContextType {
   cart: CartItem[]
   totalItems: number
+  openCart: (trigger?: HTMLElement | null) => void
   addToCart: (item: Omit<CartItem, "qty"> & { qty?: number }) => void
   updateQty: (productId: number, delta: number) => void
   removeFromCart: (productId: number) => void
@@ -22,10 +24,25 @@ interface CartContextType {
 const STORAGE_KEY = "badmintonhub_cart"
 
 const CartContext = createContext<CartContextType | null>(null)
+const CartSheet = dynamic(() => import("@/components/cart-sheet"), { ssr: false })
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCartState] = useState<CartItem[]>([])
   const [hydrated, setHydrated] = useState(false)
+  const [cartOpen, setCartOpen] = useState<boolean | null>(null)
+  const cartTrigger = useRef<HTMLElement | null>(null)
+
+  const openCart = useCallback((trigger?: HTMLElement | null) => {
+    cartTrigger.current = trigger ?? null
+    setCartOpen(true)
+  }, [])
+
+  const restoreCartFocus = useCallback((event: Event) => {
+    const trigger = cartTrigger.current
+    if (!trigger?.isConnected) return
+    event.preventDefault()
+    trigger.focus()
+  }, [])
 
   // Load cart from localStorage on mount
   useEffect(() => {
@@ -93,8 +110,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <CartContext.Provider value={{ cart, totalItems, addToCart, updateQty, removeFromCart, setCart, clearCart }}>
+    <CartContext.Provider value={{ cart, totalItems, openCart, addToCart, updateQty, removeFromCart, setCart, clearCart }}>
       {children}
+      {cartOpen !== null && (
+        <CartSheet
+          cart={cart}
+          open={cartOpen}
+          onOpenChange={setCartOpen}
+          onUpdateQty={updateQty}
+          onRemove={removeFromCart}
+          onCloseAutoFocus={restoreCartFocus}
+        />
+      )}
     </CartContext.Provider>
   )
 }

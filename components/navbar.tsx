@@ -52,7 +52,7 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
   const pathname = usePathname()
   const router = useRouter()
   const { user, logout } = useAuth()
-  const { totalItems } = useCart()
+  const { totalItems, openCart } = useCart()
 
   useEffect(() => {
     const handleScroll = () => {
@@ -238,18 +238,6 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
 
           {/* Desktop Actions */}
           <div className="hidden 2xl:flex items-center justify-end gap-2 shrink-0">
-            {/* Cart */}
-            <Link prefetch={false} href="/shop">
-              <Button variant="ghost" size="icon" className="h-12 w-12 rounded-lg text-muted-foreground hover:text-primary hover:bg-accent relative transition-all duration-200">
-                <ShoppingCart className="h-5 w-5" />
-                {totalItems > 0 && (
-                  <span className="absolute -top-1 -right-1 h-4 w-4 flex items-center justify-center rounded-full bg-primary text-xs text-primary-foreground font-bold">
-                    {totalItems > 9 ? '9+' : totalItems}
-                  </span>
-                )}
-              </Button>
-            </Link>
-
             {user ? (
               user.role === "guest" ? (
                 /* Guest user - show register/login options */
@@ -479,14 +467,17 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
                 }
               })}
               {totalItems > 0 && (
-                <Link
-                  href="/shop/checkout"
-                  prefetch={false}
-                  onClick={() => setMobileOpen(false)}
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setMobileOpen(false)
+                    openCart(mobileMenuTrigger.current)
+                  }}
                   className="flex min-h-11 items-center gap-3 rounded-xl px-4 py-3 font-semibold text-muted-foreground hover:bg-accent hover:text-primary"
                 >
-                  <ShoppingCart className="size-4" /> Giỏ hàng ({totalItems})
-                </Link>
+                  <ShoppingCart className="size-4" aria-hidden /> Giỏ hàng ({totalItems})
+                </button>
               )}
             </nav>
             
