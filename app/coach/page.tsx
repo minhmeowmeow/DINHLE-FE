@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Edit3,
   FileText,
   Lock,
   MapPin,
@@ -23,6 +24,7 @@ import {
 } from "lucide-react"
 import { AccountAvatar } from "@/components/account-avatar"
 import { Button } from "@/components/ui/button"
+import { toast } from "sonner"
 import { useAuth } from "@/lib/auth-context"
 import {
   CoachTimetableResponse,
@@ -41,7 +43,10 @@ function shiftDays(dateStr: string, days: number): string {
 }
 
 export default function CoachDashboardPage() {
-  const { user } = useAuth()
+  const { user, updateProfile } = useAuth()
+  const [editingName, setEditingName] = useState(false)
+  const [draftName, setDraftName] = useState("")
+  const [savingName, setSavingName] = useState(false)
   const [classes, setClasses] = useState<TrainingClassItem[]>([])
   const [timetable, setTimetable] = useState<CoachTimetableResponse | null>(null)
   const [weekAnchor, setWeekAnchor] = useState<string | undefined>(undefined)
@@ -112,9 +117,72 @@ export default function CoachDashboardPage() {
               <Award className="h-3.5 w-3.5" />
               Huấn luyện viên · @{user?.username || "coach"}
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold truncate">
-              {user?.fullName || "Thời khóa biểu & Điểm danh Huấn luyện viên"}
-            </h1>
+            {editingName ? (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault()
+                  const trimmed = draftName.trim()
+                  if (!trimmed || savingName) return
+                  setSavingName(true)
+                  const res = await updateProfile({ fullName: trimmed })
+                  setSavingName(false)
+                  if (res.success) {
+                    toast.success("Đã cập nhật tên hiển thị")
+                    setEditingName(false)
+                  } else {
+                    toast.error(res.error || "Không thể cập nhật tên hiển thị")
+                  }
+                }}
+                className="flex flex-wrap items-center gap-2"
+              >
+                <input
+                  type="text"
+                  required
+                  value={draftName}
+                  onChange={(e) => setDraftName(e.target.value)}
+                  placeholder="Nhập tên hiển thị của bạn"
+                  className="h-10 min-w-[220px] rounded-xl border border-white/30 bg-white/95 px-3 text-sm font-bold text-zinc-900 outline-none focus:ring-2 focus:ring-white"
+                  autoFocus
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={savingName}
+                  className="h-10 rounded-xl bg-white text-red-700 hover:bg-red-50 font-bold"
+                >
+                  <Check className="h-4 w-4 mr-1" />
+                  {savingName ? "Đang lưu..." : "Lưu"}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={savingName}
+                  onClick={() => setEditingName(false)}
+                  className="h-10 rounded-xl text-white/85 hover:bg-white/15 hover:text-white"
+                >
+                  Hủy
+                </Button>
+              </form>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl sm:text-3xl font-extrabold truncate">
+                  {user?.fullName || "Thời khóa biểu & Điểm danh Huấn luyện viên"}
+                </h1>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftName(user?.fullName || "")
+                    setEditingName(true)
+                  }}
+                  title="Sửa tên hiển thị"
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/25 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white/90 hover:bg-white/20 transition"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                  Sửa tên
+                </button>
+              </div>
+            )}
             <p className="text-sm text-white/85">
               Hôm nay là <strong>{WEEKDAY_LABELS[todayDow]}</strong> (
               {calendarDateFromKey(today).toLocaleDateString("vi-VN")}) · Bạn có{" "}

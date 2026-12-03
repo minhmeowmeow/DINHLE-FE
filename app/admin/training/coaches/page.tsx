@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { Award, Calendar, Camera, Check, ChevronLeft, ChevronRight, Copy, KeyRound, Loader2, Plus, RefreshCw, Trash2, X } from "lucide-react"
+import { Award, Calendar, Camera, Check, ChevronLeft, ChevronRight, Copy, Edit3, KeyRound, Loader2, Plus, RefreshCw, Trash2, X } from "lucide-react"
 import { toast } from "sonner"
 import { AvatarUploadField, resolveAvatarUrl } from "@/components/account-avatar"
 import { Button } from "@/components/ui/button"
@@ -40,6 +40,13 @@ export default function AdminTrainingCoachesPage() {
   const [resetCoach, setResetCoach] = useState<CoachItem | null>(null)
   const [newPw, setNewPw] = useState("")
   const [resetMsg, setResetMsg] = useState("")
+
+  const [editCoach, setEditCoach] = useState<CoachItem | null>(null)
+  const [editFullName, setEditFullName] = useState("")
+  const [editPhone, setEditPhone] = useState("")
+  const [editEmail, setEditEmail] = useState("")
+  const [savingEditCoach, setSavingEditCoach] = useState(false)
+  const [editCoachError, setEditCoachError] = useState("")
 
   const [timetableCoach, setTimetableCoach] = useState<CoachItem | null>(null)
   const [timetableData, setTimetableData] = useState<CoachTimetableResponse | null>(null)
@@ -175,6 +182,39 @@ export default function AdminTrainingCoachesPage() {
     }
   }
 
+  const openEditCoach = (coach: CoachItem) => {
+    setEditCoach(coach)
+    setEditFullName(coach.fullName)
+    setEditPhone(coach.phone || "")
+    setEditEmail(coach.email || "")
+    setEditCoachError("")
+  }
+
+  const handleSaveEditCoach = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editCoach) return
+    const nextName = editFullName.trim()
+    if (!nextName) {
+      setEditCoachError("Tên huấn luyện viên không được để trống")
+      return
+    }
+    setSavingEditCoach(true)
+    setEditCoachError("")
+    const res = await trainingApi.updateCoach(editCoach.id, {
+      fullName: nextName,
+      phone: editPhone.trim() || undefined,
+      email: editEmail.trim() || undefined,
+    })
+    setSavingEditCoach(false)
+    if (!res.success) {
+      setEditCoachError(res.message || "Không thể cập nhật thông tin huấn luyện viên")
+      return
+    }
+    toast.success("Đã cập nhật thông tin huấn luyện viên")
+    setEditCoach(null)
+    load()
+  }
+
   const handleResetPw = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!resetCoach || newPw.trim().length < 6) return
@@ -297,6 +337,14 @@ export default function AdminTrainingCoachesPage() {
                 <Button
                   variant="ghost"
                   size="sm"
+                  onClick={() => openEditCoach(c)}
+                >
+                  <Edit3 className="h-3.5 w-3.5 mr-1" />
+                  Sửa tên
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={() => {
                     setResetCoach(c)
                     setResetMsg("")
@@ -334,6 +382,63 @@ export default function AdminTrainingCoachesPage() {
             itemLabel="huấn luyện viên"
             pageSizeOptions={[6, 9, 15, 30]}
           />
+        </div>
+      )}
+
+      {/* Edit Coach Modal */}
+      {editCoach && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center training-modal-backdrop p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold text-zinc-900">Sửa thông tin Huấn luyện viên</h2>
+              <button type="button" onClick={() => setEditCoach(null)} className="text-zinc-400 hover:text-zinc-600">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveEditCoach} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 mb-1">Tên hiển thị HLV *</label>
+                <input
+                  type="text"
+                  required
+                  value={editFullName}
+                  onChange={(e) => setEditFullName(e.target.value)}
+                  placeholder="VD: HLV Lê Hoàng Minh"
+                  className="w-full rounded-xl border border-border px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 mb-1">Số điện thoại</label>
+                <input
+                  type="text"
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
+                  placeholder="09xxxxxxxx"
+                  className="w-full rounded-xl border border-border px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 mb-1">Email</label>
+                <input
+                  type="email"
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                  className="w-full rounded-xl border border-border px-3 py-2 text-sm"
+                />
+              </div>
+              {editCoachError && (
+                <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">{editCoachError}</p>
+              )}
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" onClick={() => setEditCoach(null)}>
+                  Hủy
+                </Button>
+                <Button type="submit" disabled={savingEditCoach} className="bg-red-600 hover:bg-red-700 text-white">
+                  {savingEditCoach ? "Đang lưu..." : "Lưu thay đổi"}
+                </Button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 
