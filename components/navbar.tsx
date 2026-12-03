@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useState, useEffect, useId, useRef, type ReactNode } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { Menu, X, ShoppingCart, User, Phone, MapPin, LogOut, Shield, LogIn, ChevronDown } from "lucide-react"
+import { Menu, X, ShoppingCart, User, MessageCircle, MapPin, LogOut, Shield, LogIn, ChevronDown } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
+import { ZALO_PHONE, ZALO_URL } from "@/lib/brand"
 import { useAuth } from "@/lib/auth-context"
 import { AccountAvatar } from "@/components/account-avatar"
 import { useCart } from "@/lib/cart-context"
@@ -102,20 +103,15 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
     <>
       {/* Top Bar */}
       <div className="hidden lg:block bg-brand-surface text-white/80 text-base">
-        <div className="mx-auto max-w-7xl flex items-center justify-between px-6 py-2.5">
-          <div className="flex items-center gap-6">
-            <span className="flex items-center gap-1.5 transition-colors hover:text-white">
-              <Phone className="h-3 w-3" />
-              Hotline: <strong className="text-white">1900 1234</strong>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <MapPin className="h-3 w-3" />
-              {branchLabel}
-            </span>
-          </div>
-          <div className="flex items-center gap-4">
-            <span>Giờ mở cửa: <strong className="text-white">06:00 – 22:00</strong></span>
-          </div>
+        <div className="mx-auto max-w-7xl flex items-center gap-6 px-6 py-2.5">
+          <a href={ZALO_URL} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 transition-colors hover:text-white hover:underline">
+            <MessageCircle className="h-3 w-3" aria-hidden />
+            Số Zalo: <strong className="text-white">{ZALO_PHONE}</strong>
+          </a>
+          <Link href="/courts" prefetch={false} className="flex items-center gap-1.5 transition-colors hover:text-white hover:underline">
+            <MapPin className="h-3 w-3" aria-hidden />
+            {branchLabel}
+          </Link>
         </div>
       </div>
 
@@ -581,12 +577,12 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
             </div>
             {/* Mobile top info */}
             <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-border text-sm text-muted-foreground">
-              <span className="flex items-center gap-2">
-                <Phone className="h-3.5 w-3.5" /> Hotline: <strong className="text-foreground">1900 1234</strong>
-              </span>
-              <span className="flex items-center gap-2">
-                <MapPin className="h-3.5 w-3.5" /> {branchLabel}
-              </span>
+              <a href={ZALO_URL} target="_blank" rel="noopener noreferrer" className="flex min-h-8 items-center gap-2 hover:text-primary hover:underline">
+                <MessageCircle className="h-3.5 w-3.5" aria-hidden /> Số Zalo: <strong className="text-foreground">{ZALO_PHONE}</strong>
+              </a>
+              <Link href="/courts" prefetch={false} onClick={() => setMobileOpen(false)} className="flex min-h-8 items-center gap-2 hover:text-primary hover:underline">
+                <MapPin className="h-3.5 w-3.5" aria-hidden /> {branchLabel}
+              </Link>
             </div>
           </div>
         </div>

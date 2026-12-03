@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { CommunityHeader, CommunityMobileNav } from '@/components/community/navigation'
 import { CommunityMark } from '@/components/community/primitives'
+import { ZALO_PHONE, ZALO_URL } from '@/lib/brand'
 
 export const metadata: Metadata = {
   title: 'Sân Chơi — Cộng đồng cầu lông ĐĨNH LÊ BADMINTON',
@@ -59,7 +60,7 @@ function CommunityFooter() {
             links={[
               ['Đặt sân', '/courts'],
               ['Cửa hàng', '/'],
-              ['Hotline 1900 1234', '/'],
+              [`Số Zalo ${ZALO_PHONE}`, ZALO_URL],
             ]}
           />
         </div>

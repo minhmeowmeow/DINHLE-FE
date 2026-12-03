@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { formatVND, formatBookingReference, formatFixedScheduleReference } from '@/lib/utils';
 import { paymentApi } from '@/lib/api';
+import { ZALO_PHONE, ZALO_URL } from '@/lib/brand';
 import {
   FIXED_CHECKOUT_STORAGE_KEY,
   type FixedScheduleCheckout,
@@ -210,8 +211,8 @@ function RegularSuccess({ data }: { data: RegularBookingData }) {
         </div>
 
         <p className="text-center text-xs text-gray-400 pb-4">
-          Cần hỗ trợ? Hotline:{' '}
-          <a href="tel:1900123456" className="text-red-600 font-semibold">1900 123 456</a>
+          Cần hỗ trợ? Số Zalo:{' '}
+          <a href={ZALO_URL} target="_blank" rel="noopener noreferrer" className="text-red-600 font-semibold hover:underline">{ZALO_PHONE}</a>
         </p>
       </div>
     </div>
@@ -508,8 +509,8 @@ function FixedSuccess({ data }: { data: FixedScheduleCheckout }) {
         </div>
 
         <p className="text-center text-xs text-gray-400 pb-4">
-          Cần hỗ trợ? Hotline:{' '}
-          <a href="tel:1900123456" className="text-red-600 font-semibold">1900 123 456</a>
+          Cần hỗ trợ? Số Zalo:{' '}
+          <a href={ZALO_URL} target="_blank" rel="noopener noreferrer" className="text-red-600 font-semibold hover:underline">{ZALO_PHONE}</a>
         </p>
       </div>
     </div>

@@ -1,7 +1,8 @@
 import { BrandLogo, BrandWordmark } from "@/components/brand"
 import Image from "next/image"
 import Link from "next/link"
-import { MapPin, Phone, Mail, Clock, ChevronRight, Facebook } from "lucide-react"
+import { MapPin, MessageCircle, Mail, ChevronRight, Facebook } from "lucide-react"
+import { ZALO_PHONE, ZALO_URL } from "@/lib/brand"
 
 const footerLinks = [
   { href: "/", label: "Trang chủ" },
@@ -39,13 +40,13 @@ export function Footer() {
                 Facebook
               </a>
               <a
-                href="https://zalo.me/0394183163"
+                href={ZALO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-blue-100 bg-blue-50 px-3 text-sm font-semibold text-blue-900 transition-colors hover:bg-blue-100"
               >
                 <Image src="/brand/zalo-icon.png" alt="" width={24} height={24} />
-                Zalo 0394183163
+                Zalo
               </a>
             </div>
           </div>
@@ -75,11 +76,11 @@ export function Footer() {
             <ul className="flex flex-col gap-4">
               <li className="flex items-center gap-3 text-base text-muted-foreground">
                 <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-accent shrink-0">
-                  <Phone className="h-4 w-4 text-primary" />
+                  <MessageCircle className="h-4 w-4 text-primary" aria-hidden />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm text-muted-foreground">Hotline</p>
-                  <p className="break-words text-foreground font-semibold">1900 1234</p>
+                  <p className="text-sm text-muted-foreground">Số Zalo</p>
+                  <a href={ZALO_URL} target="_blank" rel="noopener noreferrer" className="break-words font-semibold text-foreground hover:text-primary hover:underline">{ZALO_PHONE}</a>
                 </div>
               </li>
               <li className="flex items-center gap-3 text-base text-muted-foreground">
@@ -89,15 +90,6 @@ export function Footer() {
                 <div className="min-w-0">
                   <p className="text-sm text-muted-foreground">Email</p>
                   <p className="break-words text-foreground font-semibold">info@badmintonhub.vn</p>
-                </div>
-              </li>
-              <li className="flex items-center gap-3 text-base text-muted-foreground">
-                <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-accent shrink-0">
-                  <Clock className="h-4 w-4 text-primary" />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-sm text-muted-foreground">Giờ mở cửa</p>
-                  <p className="break-words text-foreground font-semibold">06:00 – 22:00 hàng ngày</p>
                 </div>
               </li>
             </ul>
