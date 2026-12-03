@@ -32,6 +32,29 @@ export function getApiBase() {
   return CONFIGURED_API_BASE;
 }
 
+export function resolveMediaUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return null;
+  if (
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("data:") ||
+    trimmed.startsWith("blob:")
+  ) {
+    return trimmed;
+  }
+  const apiBase = getApiBase().replace(/\/$/, "");
+  const apiOrigin = apiBase.replace(/\/api$/i, "");
+  if (trimmed.startsWith("/api/") || trimmed.startsWith("/uploads/")) {
+    return `${apiOrigin}${trimmed}`;
+  }
+  if (trimmed.startsWith("/products/images/") || trimmed.startsWith("/auth/avatars/")) {
+    return `${apiBase}${trimmed}`;
+  }
+  return trimmed;
+}
+
 // ─── Token management ───────────────────────────────────────
 let authToken: string | null = null;
 
@@ -383,7 +406,7 @@ function transformProduct(raw: any): ApiProduct {
         : null,
     rating: parseFloat(raw.rating) || 0,
     reviews: raw.reviews_count || raw.reviewsCount || 0,
-    image: raw.image,
+    image: resolveMediaUrl(raw.image),
     description: meta.cleanDescription,
     specs: raw.specs || {},
     features: raw.features || [],
@@ -989,7 +1012,8 @@ export const productApi = {
         };
       // Unwrap TransformInterceptor
       const data = json.success === true && "data" in json ? json.data : json;
-      const url = data?.url ? String(data.url) : null;
+      const rawUrl = data?.url ? String(data.url) : null;
+      const url = resolveMediaUrl(rawUrl);
       return url
         ? { success: true, url }
         : { success: false, error: "Không có URL ảnh", url: null };
@@ -1411,7 +1435,12 @@ export const inventoryApi = {
   // GET /inventory
   getAll: async () => {
     const res = await apiFetch("/inventory");
-    const list = Array.isArray(res.data) ? res.data : [];
+    const list = Array.isArray(res.data)
+      ? res.data.map((item: any) => ({
+          ...item,
+          image: resolveMediaUrl(item?.image),
+        }))
+      : [];
     return { success: res.success, data: list };
   },
 
