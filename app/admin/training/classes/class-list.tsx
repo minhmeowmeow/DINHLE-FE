@@ -108,7 +108,17 @@ export function TrainingClassCard({ group, onAdd, onEdit, onEnroll, onDelete }: 
               ? cls.courts.map((c) => c.name).join(", ")
               : cls.court?.name || ""
           const venueDisplay = [branchName, courtNames].filter(Boolean).join(" · ") || "Chưa gán sân"
-          const scheduleDisplay = hours.map(formatShortHours).join(" · ") || "Chưa xếp lịch"
+          const scheduleLines = (() => {
+            const byRange = new Map<string, ClassHours>()
+            for (const h of hours) {
+              const key = `${h.timeStart}-${h.timeEnd}`
+              const prev = byRange.get(key)
+              const days = [...new Set([...(prev?.weekdays ?? []), ...h.weekdays])]
+              days.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
+              byRange.set(key, { weekdays: days, timeStart: h.timeStart, timeEnd: h.timeEnd })
+            }
+            return [...byRange.values()].map(formatShortHours)
+          })()
           const coachNames =
             cls.coaches && cls.coaches.length > 0
               ? cls.coaches.map((c) => c.fullName).join(", ")
@@ -137,8 +147,14 @@ export function TrainingClassCard({ group, onAdd, onEdit, onEnroll, onDelete }: 
                 <dt className="text-xs font-semibold text-zinc-500 self-center">Sân</dt>
                 <dd className="text-zinc-800">{venueDisplay}</dd>
 
-                <dt className="text-xs font-semibold text-zinc-500 self-center">Khung giờ</dt>
-                <dd className="font-semibold text-red-700 tabular-nums">{scheduleDisplay}</dd>
+                <dt className="text-xs font-semibold text-zinc-500 self-start pt-0.5">Khung giờ</dt>
+                <dd className="font-semibold text-red-700 tabular-nums space-y-0.5">
+                  {scheduleLines.length > 0 ? (
+                    scheduleLines.map((line) => <div key={line}>{line}</div>)
+                  ) : (
+                    <span className="text-xs italic font-normal text-zinc-400">Chưa xếp lịch</span>
+                  )}
+                </dd>
 
                 <dt className="text-xs font-semibold text-zinc-500 self-center">HLV</dt>
                 <dd className="text-zinc-800">{coachNames}</dd>
