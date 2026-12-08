@@ -69,7 +69,8 @@ type PreviewOccurrence = {
   dayLabel: string
   timeStart: string
   timeEnd: string
-  status: "available" | "conflict"
+  hasConflict?: boolean
+  status?: "available" | "conflict"
   conflictReason?: string
   price?: number
 }
@@ -282,10 +283,10 @@ export function AdminCreateFixedScheduleModal({
 
     const occs: PreviewOccurrence[] = Array.isArray(res.occurrences) ? res.occurrences : []
     setPreviewOccurrences(occs)
-    setPreviewTotal(Number(res.totalAmount || 0))
+    setPreviewTotal(Number(res.pricing?.estimatedTotal ?? res.totalAmount ?? 0))
     const autoSkip = new Set<string>()
     for (const o of occs) {
-      if (o.status === "conflict") {
+      if (o.hasConflict || o.status === "conflict") {
         autoSkip.add(`${o.date}:${o.timeStart}:${o.timeEnd}`)
       }
     }
@@ -295,7 +296,7 @@ export function AdminCreateFixedScheduleModal({
   const activeBillableOccurrences = useMemo(
     () =>
       previewOccurrences.filter(
-        (o) => o.status === "available" && !skipKeys.has(`${o.date}:${o.timeStart}:${o.timeEnd}`),
+        (o) => !o.hasConflict && o.status !== "conflict" && !skipKeys.has(`${o.date}:${o.timeStart}:${o.timeEnd}`),
       ),
     [previewOccurrences, skipKeys],
   )
@@ -311,6 +312,9 @@ export function AdminCreateFixedScheduleModal({
     if (ownerMode === "account" && !selectedAccount) {
       return toast.error("Vui lòng chọn tài khoản đứng sân hoặc chuyển sang chế độ Không có tài khoản")
     }
+    if (markPaidNow && !billFile) {
+      return toast.error("Vui lòng tải ảnh bill thanh toán trước khi đánh dấu Đã thanh toán!")
+    }
     const finalName = customerName.trim()
     const finalPhone = customerPhone.trim()
     if (!finalName) return toast.error("Vui lòng nhập tên khách hàng")
@@ -322,7 +326,7 @@ export function AdminCreateFixedScheduleModal({
     try {
       const decisions = previewOccurrences.map((o) => {
         const key = `${o.date}:${o.timeStart}:${o.timeEnd}`
-        const isSkipped = o.status === "conflict" || skipKeys.has(key)
+        const isSkipped = Boolean(o.hasConflict || o.status === "conflict" || skipKeys.has(key))
         return {
           date: o.date,
           timeStart: o.timeStart,
@@ -597,7 +601,7 @@ export function AdminCreateFixedScheduleModal({
                 <div className="max-h-40 overflow-y-auto grid gap-1.5 sm:grid-cols-2">
                   {previewOccurrences.map((occ) => {
                     const key = `${occ.date}:${occ.timeStart}:${occ.timeEnd}`
-                    const isConflict = occ.status === "conflict"
+                    const isConflict = Boolean(occ.hasConflict || occ.status === "conflict")
                     return (
                       <div
                         key={key}
@@ -832,7 +836,14 @@ export function AdminCreateFixedScheduleModal({
                   </div>
                 )}
                 <div className="space-y-1">
-                  <p className="text-xs font-bold text-zinc-900">Ảnh bill thanh toán (tùy chọn)</p>
+                  <p className="text-xs font-bold text-zinc-900">
+                    Ảnh bill thanh toán{" "}
+                    {markPaidNow ? (
+                      <span className="text-red-600">(bắt buộc khi đánh dấu Đã thanh toán *)</span>
+                    ) : (
+                      <span className="font-normal text-zinc-500">(tải khi khách đã thanh toán)</span>
+                    )}
+                  </p>
                   <div className="flex flex-wrap gap-1.5">
                     <Button
                       type="button"

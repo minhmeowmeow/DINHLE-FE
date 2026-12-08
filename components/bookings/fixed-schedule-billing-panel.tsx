@@ -173,6 +173,10 @@ export function FixedScheduleBillingPanel({
   }
 
   const handleSaveInvoice = async () => {
+    if (invoiceStatus === "paid" && !schedule.paymentProofUrl) {
+      toast.error("Vui lòng tải ảnh bill thanh toán trước khi chuyển trạng thái sang Đã thanh toán!")
+      return
+    }
     setSavingInvoice(true)
     try {
       await fixedScheduleApi.updateInvoice(schedule.id, {
@@ -360,7 +364,12 @@ export function FixedScheduleBillingPanel({
                 </div>
               )}
               <div className="space-y-1">
-                <p className="text-xs font-bold text-zinc-900">Ảnh bill thanh toán</p>
+                <p className="text-xs font-bold text-zinc-900">
+                  Ảnh bill thanh toán{" "}
+                  {invoiceStatus === "paid" && !proofUrl && (
+                    <span className="text-red-600">(bắt buộc để lưu Đã thanh toán *)</span>
+                  )}
+                </p>
                 <p className="text-[11px] text-zinc-500">
                   {proofUrl ? "Bấm vào ảnh để xem rõ · Hoặc tải ảnh mới để thay thế" : "Chưa có ảnh bill thanh toán"}
                 </p>
