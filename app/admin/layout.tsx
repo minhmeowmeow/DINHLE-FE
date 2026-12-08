@@ -136,12 +136,17 @@ function AdminSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { coll
 
       {/* Nav Groups */}
       <nav className="flex-1 overflow-y-auto px-2 py-4">
-        {visibleNavGroups.map(group => (
+        {(() => {
+          const activeHref = visibleNavGroups
+            .flatMap(g => g.items.map(i => i.href))
+            .sort((a, b) => b.length - a.length)
+            .find(href => pathname === href || (href !== '/admin' && pathname.startsWith(`${href}/`)))
+          return visibleNavGroups.map(group => (
           <div key={group.label} className="mb-4">
             {!collapsed && <p className="px-3 mb-2 text-sm font-extrabold text-sidebar-foreground uppercase tracking-wide">{group.label}</p>}
             <div className="flex flex-col gap-0.5">
               {group.items.map(item => {
-                const isActive = pathname === item.href || (item.href !== '/admin' && pathname.startsWith(item.href))
+                const isActive = activeHref === item.href
                 return (
                   <Link key={item.href} href={item.href} prefetch={false}
                     onClick={onMobileClose}
@@ -162,7 +167,8 @@ function AdminSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { coll
               })}
             </div>
           </div>
-        ))}
+          ))
+        })()}
       </nav>
 
       {/* Collapse Toggle + Logout */}

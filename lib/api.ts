@@ -313,6 +313,7 @@ export interface ApiOrder {
   note: string | null;
   deliveryMethod?: "delivery" | "pickup";
   pickupBranchId?: number | null;
+  pickupBranchName?: string | null;
   fulfillingWarehouseId?: number | null;
   fulfillingWarehouse?: string | null;
   fulfillingWarehouseName?: string | null;
@@ -326,6 +327,13 @@ export interface ApiOrderItem {
   sku: string;
   quantity: number;
   price: number;
+}
+
+export interface ApiWarehouse {
+  id: number;
+  name: string;
+  branchId: number | null;
+  isHub: boolean;
 }
 
 // ─── Transform helpers ──────────────────────────────────────
@@ -538,6 +546,7 @@ function transformOrder(raw: any): ApiOrder {
     note: source.note || null,
     deliveryMethod: source.deliveryMethod || source.delivery_method || "delivery",
     pickupBranchId: source.pickupBranchId ?? source.pickup_branch_id ?? null,
+    pickupBranchName: source.pickupBranchName ?? source.pickup_branch_name ?? null,
     fulfillingWarehouseId:
       source.fulfillingWarehouseId ?? source.fulfilling_warehouse_id ?? null,
     fulfillingWarehouse:
@@ -1414,10 +1423,10 @@ export const orderApi = {
     return { success: false, error: res.message };
   },
 
-  updateStatus: async (id: string, status: string) => {
+  updateStatus: async (id: string, status: string, warehouseId?: number) => {
     const res = await apiFetch<any>(`/orders/${id}/status`, {
       method: "PATCH",
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status, warehouseId }),
     });
     return {
       success: res.success,
@@ -1437,9 +1446,9 @@ export const inventoryApi = {
     const res = await apiFetch("/inventory");
     const list = Array.isArray(res.data)
       ? res.data.map((item: any) => ({
-          ...item,
-          image: resolveMediaUrl(item?.image),
-        }))
+        ...item,
+        image: resolveMediaUrl(item?.image),
+      }))
       : [];
     return { success: res.success, data: list };
   },
@@ -1500,7 +1509,7 @@ export const inventoryApi = {
 
   // GET /inventory/warehouse/warehouses — danh sách kho
   getWarehouses: async () => {
-    const res = await apiFetch("/warehouse/warehouses");
+    const res = await apiFetch<ApiWarehouse[]>("/inventory/warehouses");
     const list = Array.isArray(res.data) ? res.data : [];
     return { success: res.success, data: list };
   },
@@ -2034,6 +2043,63 @@ export const fixedScheduleApi = {
     }
 
     return res.data;
+  },
+
+  update: async (
+    scheduleId: string,
+    data: {
+      customerName?: string;
+      customerPhone?: string;
+      customerEmail?: string;
+      userId?: string | null;
+      adjustmentLimit?: number;
+      paymentMethod?: string;
+      paymentNote?: string;
+    },
+  ) => {
+    const res = await apiFetch(`/bookings/fixed/${scheduleId}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+    if (!res.success) {
+      throw new Error(res.message || "Không thể cập nhật lịch cố định");
+    }
+    return res.data;
+  },
+
+  updateInvoice: async (
+    scheduleId: string,
+    data: {
+      status: "paid" | "unpaid";
+      paymentMethod?: string;
+      paidAt?: string;
+      totalAmount?: number;
+      paymentNote?: string;
+    },
+  ) => {
+    const res = await apiFetch(`/bookings/fixed/${scheduleId}/invoice`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+    if (!res.success) {
+      throw new Error(res.message || "Không thể cập nhật trạng thái thanh toán & hóa đơn");
+    }
+    return res.data;
+  },
+
+  uploadPaymentProof: async (scheduleId: string, image: File) => {
+    const body = new FormData();
+    body.append("image", image);
+    const res = await apiFetch<{ paymentProofUrl: string }>(
+      `/bookings/fixed/${scheduleId}/payment-proof`,
+      { method: "POST", body },
+    );
+    if (!res.success || !res.data?.paymentProofUrl) {
+      throw new Error(res.message || "Không thể tải lên ảnh bill thanh toán");
+    }
+    return {
+      paymentProofUrl: resolveMediaUrl(res.data.paymentProofUrl) || res.data.paymentProofUrl,
+    };
   },
 };
 

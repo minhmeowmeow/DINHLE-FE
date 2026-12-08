@@ -12,6 +12,7 @@ import {
   Loader2,
   MapPin,
   Phone,
+  Plus,
   RefreshCw,
   Repeat,
   Search,
@@ -31,6 +32,8 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
+import { AdminCreateFixedScheduleModal } from "@/components/bookings/admin-fixed-schedule-modal"
+import { FixedScheduleBillingPanel } from "@/components/bookings/fixed-schedule-billing-panel"
 import { apiFetch, courtApi, fixedScheduleApi, paymentApi, type ApiCourt } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import { useBusinessDate } from "@/hooks/use-live-refresh"
@@ -64,6 +67,9 @@ type FixedSchedule = {
   pricePerHourSnapshot?: number
   totalAmountSnapshot: number
   paymentMethod?: string
+  paymentProofUrl?: string | null
+  paidAt?: string | null
+  paymentNote?: string | null
   court?: {
     id?: number
     name?: string
@@ -304,6 +310,7 @@ export default function EmployeeFixedSchedulesPage() {
   const { user } = useAuth()
   const today = useBusinessDate()
   const [loading, setLoading] = useState(true)
+  const [createOpen, setCreateOpen] = useState(false)
   const [schedules, setSchedules] = useState<FixedSchedule[]>([])
   const [query, setQuery] = useState("")
   const [status, setStatus] = useState("all")
@@ -784,9 +791,19 @@ export default function EmployeeFixedSchedulesPage() {
             Danh sách riêng để kiểm tra gói cố định, xem từng buổi và dời/sửa buổi khi khách cần.
           </p>
         </div>
-        <Badge variant="secondary" className="w-fit">
-          {branchKeyword ? `Chi nhánh: ${branchKeyword}` : "Tất cả chi nhánh"}
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="secondary" className="w-fit">
+            {branchKeyword ? `Chi nhánh: ${branchKeyword}` : "Tất cả chi nhánh"}
+          </Badge>
+          <Button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            className="bg-red-600 hover:bg-red-700 text-white font-semibold"
+          >
+            <Plus className="h-4 w-4 mr-1.5" />
+            Tạo lịch cố định
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -903,6 +920,11 @@ export default function EmployeeFixedSchedulesPage() {
                       <TableCell>
                         <div className="flex flex-col items-start gap-1">
                           <FixedScheduleStatusBadge schedule={schedule} />
+                          {schedule.paymentProofUrl && (
+                            <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700 text-[10px]">
+                              Có ảnh bill
+                            </Badge>
+                          )}
                           {(schedule.pendingAdjustmentCount || 0) > 0 && (
                             <Badge className="border-red-200 bg-red-50 text-red-700">
                               {schedule.pendingAdjustmentCount} yêu cầu đổi lịch
@@ -970,6 +992,17 @@ export default function EmployeeFixedSchedulesPage() {
                 <Info icon={<CalendarDays className="h-4 w-4" />} label="Chu kỳ" value={formatCycle(selected.cycle)} />
                 <Info icon={<RefreshCw className="h-4 w-4" />} label="Lượt sửa" value={`${selected.adjustmentUsed || 0}/${selected.adjustmentLimit || 0} đã dùng`} />
               </div>
+
+              <FixedScheduleBillingPanel
+                schedule={selected}
+                onUpdated={async () => {
+                  await Promise.all([reloadSelected(), loadSchedules()])
+                }}
+                onDeleted={async () => {
+                  setSelected(null)
+                  await loadSchedules()
+                }}
+              />
 
               <Card className="border-red-100 bg-red-50/40">
                 <CardContent className="flex flex-col gap-3 p-4 md:flex-row md:items-end md:justify-between">
@@ -1330,6 +1363,13 @@ export default function EmployeeFixedSchedulesPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      <AdminCreateFixedScheduleModal
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        onCreated={loadSchedules}
+        branchFilterId={employeeBranchId || undefined}
+      />
     </div>
   )
 }
