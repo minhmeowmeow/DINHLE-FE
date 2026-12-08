@@ -733,8 +733,8 @@ export default function EmployeeFixedSchedulesPage() {
   const handleSubmitAdjust = async () => {
     if (!selected || !selectedOcc || !adjustType) return
 
-    if (!selectedPaid) {
-      toast.error("Gói lịch cố định chưa thanh toán. Vui lòng xác nhận thanh toán trước khi sửa/dời.")
+    if (effectiveScheduleStatus(selected) === "cancelled") {
+      toast.error("Gói lịch cố định đã hủy nên không thể sửa/dời buổi.")
       return
     }
 
@@ -1125,7 +1125,7 @@ export default function EmployeeFixedSchedulesPage() {
                           </TableHeader>
                           <TableBody>
                             {filteredOccurrences.map(occ => {
-                              const canAdjust = selectedPaid && isAdjustableOccurrence(occ) && adjustmentLeft > 0
+                              const canAdjust = effectiveScheduleStatus(selected) !== "cancelled" && isAdjustableOccurrence(occ) && adjustmentLeft > 0
                               const active = selectedOcc?.id === occ.id
                               const displayStatus = getOccurrenceDisplayStatus(occ)
                               return (
@@ -1809,8 +1809,8 @@ function FixedPaymentPanel({
               <p>Phương thức: <span className="font-semibold text-foreground">{paymentLabels[selected.invoice?.paymentMethod || selected.paymentMethod || ""] || selected.invoice?.paymentMethod || selected.paymentMethod || "—"}</span></p>
             </div>
             {!selectedPaid && (
-              <p className="mt-2 text-xs font-medium text-red-700">
-                Gói chưa thanh toán nên chưa được sửa/dời buổi. Nhân viên cần xác nhận thanh toán hoặc tạo phiên thanh toán trước.
+              <p className="mt-2 text-xs font-medium text-amber-700">
+                Gói chưa thanh toán. Nhân viên có thể xác nhận thanh toán hoặc tạo phiên thanh toán SePay/VNPay/MoMo.
               </p>
             )}
           </div>
