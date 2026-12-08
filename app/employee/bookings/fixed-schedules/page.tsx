@@ -9,6 +9,8 @@ import {
   ChevronRight,
   Clock,
   CreditCard,
+  ExternalLink,
+  Image as ImageIcon,
   Loader2,
   MapPin,
   Phone,
@@ -35,7 +37,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { AdminCreateFixedScheduleModal } from "@/components/bookings/admin-fixed-schedule-modal"
 import { FixedScheduleBillingPanel } from "@/components/bookings/fixed-schedule-billing-panel"
 import { SepayTuitionModal } from "@/components/training/sepay-tuition-modal"
-import { apiFetch, courtApi, fixedScheduleApi, paymentApi, type ApiCourt } from "@/lib/api"
+import { apiFetch, courtApi, fixedScheduleApi, paymentApi, resolveMediaUrl, type ApiCourt } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import { useBusinessDate } from "@/hooks/use-live-refresh"
 import { cn, formatVND, formatFixedScheduleReference } from "@/lib/utils"
@@ -313,6 +315,12 @@ export default function EmployeeFixedSchedulesPage() {
   const [loading, setLoading] = useState(true)
   const [createOpen, setCreateOpen] = useState(false)
   const [sepayModalOpen, setSepayModalOpen] = useState(false)
+  const [billPreview, setBillPreview] = useState<{
+    url: string
+    code: string
+    customerName: string
+    amount: number
+  } | null>(null)
   const [schedules, setSchedules] = useState<FixedSchedule[]>([])
   const [query, setQuery] = useState("")
   const [status, setStatus] = useState("all")
@@ -869,6 +877,7 @@ export default function EmployeeFixedSchedulesPage() {
                     <TableHead>Buổi</TableHead>
                     <TableHead>Lượt sửa</TableHead>
                     <TableHead>Tổng tiền</TableHead>
+                    <TableHead>Ảnh bill</TableHead>
                     <TableHead>Trạng thái</TableHead>
                     <TableHead className="w-[80px]" />
                   </TableRow>
@@ -924,14 +933,38 @@ export default function EmployeeFixedSchedulesPage() {
                       <TableCell className="font-semibold">
                         {formatVND(schedule.totalAmountSnapshot || Number(schedule.invoice?.totalSnapshot || 0))}
                       </TableCell>
+                      <TableCell onClick={(event) => event.stopPropagation()}>
+                        {schedule.paymentProofUrl ? (
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              setBillPreview({
+                                url: resolveMediaUrl(schedule.paymentProofUrl!),
+                                code: scheduleCode(schedule),
+                                customerName: schedule.customerName,
+                                amount: Number(schedule.invoice?.totalSnapshot || schedule.totalAmountSnapshot || 0),
+                              })
+                            }}
+                            className="group inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 p-1 pr-2.5 text-left transition hover:border-emerald-400 hover:bg-emerald-50 cursor-pointer"
+                            title="Bấm để xem ảnh bill thanh toán"
+                          >
+                            <img
+                              src={resolveMediaUrl(schedule.paymentProofUrl)}
+                              alt={`Bill ${scheduleCode(schedule)}`}
+                              className="h-9 w-9 rounded-md border border-emerald-200 bg-white object-cover shrink-0"
+                            />
+                            <span className="text-xs font-semibold text-emerald-800 group-hover:underline whitespace-nowrap">
+                              Xem bill
+                            </span>
+                          </button>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
                       <TableCell>
                         <div className="flex flex-col items-start gap-1">
                           <FixedScheduleStatusBadge schedule={schedule} />
-                          {schedule.paymentProofUrl && (
-                            <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700 text-[10px]">
-                              Có ảnh bill
-                            </Badge>
-                          )}
                           {(schedule.pendingAdjustmentCount || 0) > 0 && (
                             <Badge className="border-red-200 bg-red-50 text-red-700">
                               {schedule.pendingAdjustmentCount} yêu cầu đổi lịch
@@ -1377,6 +1410,49 @@ export default function EmployeeFixedSchedulesPage() {
         onCreated={loadSchedules}
         branchFilterId={employeeBranchId || undefined}
       />
+
+      <Dialog open={Boolean(billPreview)} onOpenChange={(open) => { if (!open) setBillPreview(null) }}>
+        <DialogContent className="max-w-2xl sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ImageIcon className="h-5 w-5 text-emerald-600" />
+              Ảnh bill thanh toán · {billPreview?.code}
+            </DialogTitle>
+          </DialogHeader>
+          {billPreview && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/30 px-3 py-2 text-sm">
+                <div>
+                  <span className="text-muted-foreground">Khách hàng: </span>
+                  <span className="font-semibold">{billPreview.customerName}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Số tiền: </span>
+                  <span className="font-bold text-red-600">{formatVND(billPreview.amount)}</span>
+                </div>
+              </div>
+              <div className="flex max-h-[68vh] items-center justify-center overflow-auto rounded-xl border bg-slate-50 p-2">
+                <img
+                  src={billPreview.url}
+                  alt={`Ảnh bill ${billPreview.code}`}
+                  className="max-h-[64vh] w-auto rounded-lg object-contain"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button asChild variant="outline" size="sm">
+                  <a href={billPreview.url} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="mr-1.5 h-4 w-4" />
+                    Mở ảnh gốc
+                  </a>
+                </Button>
+                <Button type="button" size="sm" onClick={() => setBillPreview(null)}>
+                  Đóng
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {selected?.invoice && (
         <SepayTuitionModal
