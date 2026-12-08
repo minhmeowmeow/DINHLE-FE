@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { Check, CheckCircle2, Copy, FlaskConical, Loader2, QrCode, X, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { paymentApi } from "@/lib/api"
 import { enqueueNotificationSequence } from "@/lib/notification-sound"
 import { formatCurrencyVND } from "@/lib/training-api"
@@ -138,11 +139,22 @@ export function SepayTuitionModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center training-modal-backdrop p-4">
-      <div className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
+    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose() }}>
+      <DialogContent
+        showCloseButton={false}
+        className="w-full max-w-lg sm:max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 z-[120]"
+      >
+        <DialogTitle className="sr-only">
+          {title || "Thanh toán Học phí qua SePay VietQR"}
+        </DialogTitle>
+        <DialogDescription className="sr-only">
+          {subtitle || `${studentName} · Kỳ ${periodMonth}`}
+        </DialogDescription>
         <button
+          type="button"
+          aria-label="Đóng"
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+          className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
         >
           <X className="h-5 w-5" />
         </button>
@@ -169,12 +181,17 @@ export function SepayTuitionModal({
         )}
 
         {!loading && error && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 space-y-2">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 space-y-3">
             <div className="flex items-start gap-2.5">
               <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold">{error}</p>
               </div>
+            </div>
+            <div className="flex justify-end">
+              <Button type="button" size="sm" variant="outline" onClick={onClose}>
+                Đóng
+              </Button>
             </div>
           </div>
         )}
@@ -202,7 +219,7 @@ export function SepayTuitionModal({
 
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between py-1.5 border-b border-slate-100">
-                  <span className="text-slate-500">Số tiền học phí</span>
+                  <span className="text-slate-500">{title ? "Số tiền thanh toán" : "Số tiền học phí"}</span>
                   <span className="font-extrabold text-[#FF6B35] text-base">
                     {formatCurrencyVND(qrData.amount)}
                   </span>
@@ -259,7 +276,7 @@ export function SepayTuitionModal({
             )}
           </div>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }
