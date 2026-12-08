@@ -14,6 +14,9 @@ interface SepayTuitionModalProps {
   studentName: string
   periodMonth: string
   amount: number
+  title?: string
+  subtitle?: string
+  successMessage?: string
   onClose: () => void
   onPaid: () => void
 }
@@ -25,6 +28,9 @@ export function SepayTuitionModal({
   studentName,
   periodMonth,
   amount,
+  title,
+  subtitle,
+  successMessage,
   onClose,
   onPaid,
 }: SepayTuitionModalProps) {
@@ -132,7 +138,7 @@ export function SepayTuitionModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center training-modal-backdrop p-4">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center training-modal-backdrop p-4">
       <div className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
         <button
           onClick={onClose}
@@ -146,9 +152,11 @@ export function SepayTuitionModal({
             <QrCode className="h-5 w-5" />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-slate-900">Thanh toán Học phí qua SePay VietQR</h3>
+            <h3 className="text-lg font-bold text-slate-900">
+              {title || "Thanh toán Học phí qua SePay VietQR"}
+            </h3>
             <p className="text-xs text-slate-500">
-              {studentName} · Kỳ {periodMonth}
+              {subtitle || `${studentName} · Kỳ ${periodMonth}`}
             </p>
           </div>
         </div>
@@ -175,7 +183,9 @@ export function SepayTuitionModal({
           <div className="py-10 flex flex-col items-center justify-center gap-3 text-emerald-600">
             <CheckCircle2 className="h-14 w-14" />
             <p className="text-lg font-bold">Đã thanh toán thành công!</p>
-            <p className="text-sm text-slate-500">SePay đã xác nhận và tự động gạch nợ bảng học phí.</p>
+            <p className="text-sm text-slate-500">
+              {successMessage || "SePay đã xác nhận và tự động gạch nợ bảng học phí."}
+            </p>
           </div>
         )}
 

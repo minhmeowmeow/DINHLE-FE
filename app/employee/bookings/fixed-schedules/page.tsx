@@ -34,6 +34,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { AdminCreateFixedScheduleModal } from "@/components/bookings/admin-fixed-schedule-modal"
 import { FixedScheduleBillingPanel } from "@/components/bookings/fixed-schedule-billing-panel"
+import { SepayTuitionModal } from "@/components/training/sepay-tuition-modal"
 import { apiFetch, courtApi, fixedScheduleApi, paymentApi, type ApiCourt } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import { useBusinessDate } from "@/hooks/use-live-refresh"
@@ -311,6 +312,7 @@ export default function EmployeeFixedSchedulesPage() {
   const today = useBusinessDate()
   const [loading, setLoading] = useState(true)
   const [createOpen, setCreateOpen] = useState(false)
+  const [sepayModalOpen, setSepayModalOpen] = useState(false)
   const [schedules, setSchedules] = useState<FixedSchedule[]>([])
   const [query, setQuery] = useState("")
   const [status, setStatus] = useState("all")
@@ -648,6 +650,11 @@ export default function EmployeeFixedSchedulesPage() {
 
     if (!["sepay", "vnpay", "momo"].includes(fixedPaymentMethod)) {
       await handleConfirmManualPayment()
+      return
+    }
+
+    if (fixedPaymentMethod === "sepay") {
+      setSepayModalOpen(true)
       return
     }
 
@@ -1370,6 +1377,28 @@ export default function EmployeeFixedSchedulesPage() {
         onCreated={loadSchedules}
         branchFilterId={employeeBranchId || undefined}
       />
+
+      {selected?.invoice && (
+        <SepayTuitionModal
+          open={sepayModalOpen}
+          invoiceId={selected.invoice.id}
+          invoiceCode={selected.invoice.code}
+          studentName={selected.customerName}
+          periodMonth={`${selected.startDate} → ${selected.endDate}`}
+          amount={Number(selected.invoice.totalSnapshot || selected.totalAmountSnapshot || 0)}
+          title="Thanh toán Lịch cố định qua SePay VietQR"
+          subtitle={`${selected.customerName} · ${selected.court?.name || ""} (${selected.invoice.code})`}
+          successMessage="SePay đã tự động xác nhận giao dịch và kích hoạt lịch cố định!"
+          onClose={() => setSepayModalOpen(false)}
+          onPaid={async () => {
+            setSepayModalOpen(false)
+            setFixedPaymentId(null)
+            setFixedPaymentInfo(null)
+            toast.success("SePay đã xác nhận thanh toán lịch cố định tự động!")
+            await refreshPaymentState()
+          }}
+        />
+      )}
     </div>
   )
 }
