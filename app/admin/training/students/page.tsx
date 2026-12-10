@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react"
 import {
+  CalendarDays,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Eye,
   Lock,
@@ -48,7 +51,12 @@ export default function AdminTrainingStudentsPage() {
   const [filterClass, setFilterClass] = useState("")
   const [filterBranch, setFilterBranch] = useState("")
   const [filterStatus, setFilterStatus] = useState<"" | "active" | "paused" | "left">("")
-  const [filterPeriodMonth, setFilterPeriodMonth] = useState<"" | "2026-10" | "2026-11">("2026-11")
+  const [availableYears, setAvailableYears] = useState<number[]>(() => [Number(getBusinessDate().slice(0, 4)) || 2026])
+  const [availablePeriods, setAvailablePeriods] = useState<string[]>([])
+  const [selectedYear, setSelectedYear] = useState<string>(() => getBusinessDate().slice(0, 4) || "2026")
+  const [selectedMonth, setSelectedMonth] = useState<string>("11")
+  const filterPeriodMonth = selectedYear && selectedMonth ? `${selectedYear}-${selectedMonth}` : ""
+  const filterPeriodYear = selectedYear && !selectedMonth ? selectedYear : ""
   const [filterTuitionStatus, setFilterTuitionStatus] = useState<"" | "paid" | "unpaid">("")
   const [search, setSearch] = useState("")
   const filterKids = filterMode === "kid" || filterMode === "gachien"
@@ -154,6 +162,7 @@ export default function AdminTrainingStudentsPage() {
         branchId: Number(filterBranch) || undefined,
         status: filterStatus || undefined,
         periodMonth: filterPeriodMonth || undefined,
+        periodYear: filterPeriodYear || undefined,
         tuitionStatus: filterTuitionStatus || undefined,
         search: search.trim() || undefined,
       }),
@@ -166,10 +175,20 @@ export default function AdminTrainingStudentsPage() {
 
   useEffect(() => {
     loadAll()
-  }, [filterMode, filterClass, filterBranch, filterStatus, filterPeriodMonth, filterTuitionStatus])
+  }, [filterMode, filterClass, filterBranch, filterStatus, filterPeriodMonth, filterPeriodYear, filterTuitionStatus])
 
   useEffect(() => {
     void branchApi.getAll().then((items) => setBranches(items.filter((branch) => branch.code)))
+    void trainingApi.getTrainingPeriods().then((meta) => {
+      if (!meta) return
+      if (meta.years.length > 0) setAvailableYears(meta.years)
+      setAvailablePeriods(meta.periods)
+      if (meta.latestPeriod && /^\d{4}-\d{2}$/.test(meta.latestPeriod)) {
+        const [y, m] = meta.latestPeriod.split("-")
+        setSelectedYear(y)
+        setSelectedMonth(m)
+      }
+    })
   }, [])
 
   const matchingCreateClasses = classes.filter(
@@ -458,43 +477,98 @@ export default function AdminTrainingStudentsPage() {
         </div>
       </div>
 
-      {/* Month Tabs (T10 vs T11) + Filters */}
+      {/* Dynamic Year + Month Period Selector */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl border border-border bg-white p-1">
-          <button
-            type="button"
-            onClick={() => setFilterPeriodMonth("2026-10")}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${filterPeriodMonth === "2026-10"
-                ? "bg-red-600 text-white"
-                : "text-zinc-600 hover:bg-muted"
-              }`}
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-white p-1.5">
+          <span className="inline-flex items-center gap-1.5 pl-2 text-xs font-semibold text-zinc-500">
+            <CalendarDays className="h-3.5 w-3.5 text-red-600" />
+            Kỳ thống kê:
+          </span>
+          <select
+            aria-label="Chọn năm"
+            value={selectedYear}
+            onChange={(e) => {
+              const nextYear = e.target.value
+              setSelectedYear(nextYear)
+              if (!nextYear) setSelectedMonth("")
+            }}
+            className="h-8 rounded-lg border border-border bg-zinc-50 px-2.5 text-xs font-bold text-zinc-800 focus:border-red-500 focus:outline-none"
           >
-            Tháng 10 / 2026
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterPeriodMonth("2026-11")}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${filterPeriodMonth === "2026-11"
-                ? "bg-red-600 text-white"
-                : "text-zinc-600 hover:bg-muted"
-              }`}
-          >
-            Tháng 11 / 2026
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterPeriodMonth("")}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${filterPeriodMonth === ""
-                ? "bg-red-600 text-white"
-                : "text-zinc-600 hover:bg-muted"
-              }`}
-          >
-            Tất cả T10 &amp; T11 ({students.length})
-          </button>
+            <option value="">Tất cả các năm</option>
+            {availableYears.map((y) => (
+              <option key={y} value={String(y)}>
+                Năm {y}
+              </option>
+            ))}
+          </select>
+
+          {selectedYear && (
+            <>
+              <button
+                type="button"
+                aria-label="Tháng trước"
+                onClick={() => {
+                  const y = Number(selectedYear)
+                  const m = selectedMonth ? Number(selectedMonth) : 1
+                  const prevM = m === 1 ? 12 : m - 1
+                  const prevY = m === 1 ? y - 1 : y
+                  if (prevY < availableYears[0]) return
+                  setSelectedYear(String(prevY))
+                  setSelectedMonth(String(prevM).padStart(2, "0"))
+                }}
+                disabled={Number(selectedYear) <= availableYears[0] && (!selectedMonth || selectedMonth === "01")}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white text-zinc-600 hover:bg-muted disabled:opacity-40"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+
+              <select
+                aria-label="Chọn tháng"
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                className="h-8 rounded-lg border border-border bg-zinc-50 px-2.5 text-xs font-bold text-zinc-800 focus:border-red-500 focus:outline-none"
+              >
+                <option value="">Cả năm {selectedYear}</option>
+                {Array.from({ length: 12 }, (_, idx) => {
+                  const mm = String(idx + 1).padStart(2, "0")
+                  const period = `${selectedYear}-${mm}`
+                  const hasData = availablePeriods.includes(period)
+                  return (
+                    <option key={mm} value={mm}>
+                      Tháng {idx + 1}{hasData ? " •" : ""}
+                    </option>
+                  )
+                })}
+              </select>
+
+              <button
+                type="button"
+                aria-label="Tháng sau"
+                onClick={() => {
+                  const y = Number(selectedYear)
+                  const m = selectedMonth ? Number(selectedMonth) : 12
+                  const nextM = m === 12 ? 1 : m + 1
+                  const nextY = m === 12 ? y + 1 : y
+                  if (nextY > availableYears[availableYears.length - 1] + 1) return
+                  if (!availableYears.includes(nextY)) {
+                    setAvailableYears((prev) => [...prev, nextY])
+                  }
+                  setSelectedYear(String(nextY))
+                  setSelectedMonth(String(nextM).padStart(2, "0"))
+                }}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white text-zinc-600 hover:bg-muted"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </>
+          )}
         </div>
         <span className="text-xs text-zinc-500">
-          Chỉ hiển thị học viên có học phí thực tế phát sinh (&gt; 0đ)
-          {filterPeriodMonth ? ` trong kỳ ${filterPeriodMonth}` : ""}.
+          {filterPeriodMonth
+            ? `Đang hiển thị ${students.length} học viên trong kỳ ${filterPeriodMonth}.`
+            : filterPeriodYear
+              ? `Đang hiển thị ${students.length} học viên trong năm ${filterPeriodYear}.`
+              : `Đang hiển thị tất cả ${students.length} học viên (từ năm ${availableYears[0]}).`}
         </span>
       </div>
 

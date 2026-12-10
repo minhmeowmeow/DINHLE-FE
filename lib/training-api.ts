@@ -5,7 +5,7 @@ export type TrainingMode = "monthly" | "private"
 export type PackageAudience = "kid" | "adult"
 export type TrainingGroupType = "family" | "friends"
 export type TrainingCategory = "kid" | "gachien" | "adult" | "private" | "group"
-export type TrainingWeekdayHours = { weekday: number; timeStart: string; timeEnd: string }
+export type TrainingWeekdayHours = { weekday: number; timeStart: string; timeEnd: string; courtId?: number; coachIds?: string[] }
 
 export interface TrainingScheduleEntry {
   date: string
@@ -40,7 +40,7 @@ export type TrainingSessionSchedule = {
 
 export interface TrainingScheduleRequest {
   branchId: number
-  courtId: number
+  courtId?: number
   courtIds?: number[]
   coachId?: string
   coachIds?: string[]
@@ -567,6 +567,8 @@ export interface TuitionStatementItem {
   tuitionCreditApplied?: number
   cancelledSessionsAfterPayment?: number
   baseTuitionAmount: number
+  carryoverAmount?: number
+  carriedOverToMonth?: string | null
   unitPriceSnapshot: number
   totalAmount: number
   status: TuitionStatus
@@ -629,14 +631,32 @@ export interface BillingPreviewResponse {
     estimatedTotal: number
     statement: Pick<TuitionStatementItem,
       "id" | "studentName" | "studentCode" | "periodMonth" | "totalAmount" | "status" |
-      "paymentMethod" | "paidAt" | "transferContent" | "hasReceipt" | "invoice"
+      "paymentMethod" | "paidAt" | "transferContent" | "hasReceipt" | "invoice" |
+      "carryoverAmount" | "carriedOverToMonth"
     > | null
   }>
 }
 
 export interface BillingRolloverStatus {
+  fromMonth?: string
+  toMonth?: string
   unpaidCount: number
   unpaidAmount: number
+}
+
+export interface BillingRolloverResult {
+  fromMonth?: string
+  month: string
+  rolledOverCount?: number
+  carriedOverDebtCount?: number
+  carriedOverDebtAmount?: number
+}
+
+export interface TrainingPeriodsResponse {
+  periods: string[]
+  years: number[]
+  latestPeriod: string
+  currentMonth: string
 }
 
 export interface PendingClassMakeup {
@@ -810,6 +830,11 @@ export const trainingApi = {
   },
 
   // Students
+  getTrainingPeriods: async (): Promise<TrainingPeriodsResponse | null> => {
+    const res = await apiFetch<TrainingPeriodsResponse>("/training/periods")
+    return res.success && res.data ? res.data : null
+  },
+
   getStudents: async (filters?: {
     trainingMode?: TrainingMode
     audience?: PackageAudience
@@ -819,6 +844,7 @@ export const trainingApi = {
     branchId?: number
     status?: string
     periodMonth?: string
+    periodYear?: string
     tuitionStatus?: "paid" | "unpaid"
     search?: string
   }): Promise<StudentSummaryItem[]> => {
@@ -831,6 +857,7 @@ export const trainingApi = {
     if (filters?.branchId) params.set("branchId", String(filters.branchId))
     if (filters?.status) params.set("status", filters.status)
     if (filters?.periodMonth) params.set("periodMonth", filters.periodMonth)
+    if (filters?.periodYear) params.set("periodYear", filters.periodYear)
     if (filters?.tuitionStatus) params.set("tuitionStatus", filters.tuitionStatus)
     if (filters?.search) params.set("search", filters.search)
     const qs = params.toString()
@@ -1272,11 +1299,20 @@ export const trainingApi = {
   previewBilling: (month: string, signal?: AbortSignal) =>
     apiFetch<BillingPreviewResponse>(`/training/billing/preview?month=${month}&view=table`, { signal }),
 
-  getDecemberRolloverStatus: (signal?: AbortSignal) =>
-    apiFetch<BillingRolloverStatus>("/training/billing/december-rollover", { signal, cache: "no-store" }),
+  getDecemberRolloverStatus: (fromMonth?: string, signal?: AbortSignal) => {
+    const qs = fromMonth ? `?fromMonth=${encodeURIComponent(fromMonth)}` : ""
+    return apiFetch<BillingRolloverStatus>(`/training/billing/december-rollover${qs}`, { signal, cache: "no-store" })
+  },
 
-  confirmDecemberRollover: () =>
-    apiFetch<{ month: string }>("/training/billing/december-rollover", { method: "POST" }),
+  confirmDecemberRollover: (payload?: {
+    fromMonth?: string
+    toMonth?: string
+    applyReservedCredits?: boolean
+  }) =>
+    apiFetch<BillingRolloverResult>("/training/billing/december-rollover", {
+      method: "POST",
+      body: payload ? JSON.stringify(payload) : undefined,
+    }),
 
   generateStatements: async (
     month: string,
