@@ -625,8 +625,6 @@ export default function AdminTrainingBillingPage() {
       if (result.success && result.data?.month) {
         const target = result.data.month
         const rolled = result.data.rolledOverCount ?? 0
-        const carriedCount = result.data.carriedOverDebtCount ?? 0
-        const carriedAmount = result.data.carriedOverDebtAmount ?? 0
         setRolloverOpen(false)
         showMonth(target)
         setFilterPaidStatus("all")
@@ -634,9 +632,7 @@ export default function AdminTrainingBillingPage() {
         setSearchQuery("")
         billingPager.setPage(1)
         setRolloverNotice(
-          carriedCount > 0
-            ? `Đã tự động chuyển ${rolled} học viên sang kỳ ${target} và cộng dồn nợ kỳ trước của ${carriedCount} học viên (${formatCurrencyVND(carriedAmount)}).`
-            : `Đã tự động chuyển ${rolled} học viên từ kỳ ${rolloverFromMonth} sang kỳ ${target}.`,
+          `Đã tự động chuyển ${rolled} học viên sang kỳ ${target} với bảng học phí mới (khoản chưa thu kỳ ${rolloverFromMonth} vẫn được giữ nguyên trong tháng ${Number(rolloverFromMonthNum)}).`,
         )
         void load(target, true)
       } else {
@@ -765,8 +761,7 @@ export default function AdminTrainingBillingPage() {
                 Còn {rolloverStatus.unpaidCount} học viên chưa thanh toán, tổng còn phải thu {formatCurrencyVND(rolloverStatus.unpaidAmount)}.
               </p>
               <p>
-                Bạn vẫn có thể chuyển sang tháng {Number(rolloverToMonthNum)}/{rolloverToYear} ngay — toàn bộ học viên sẽ tự động sang tháng mới và{" "}
-                <strong>các khoản chưa thu sẽ được cộng dồn (nợ kỳ trước)</strong> vào bảng học phí tháng mới.
+                Các khoản chưa thu vẫn được <strong>giữ nguyên trong tháng {Number(rolloverFromMonthNum)}/{rolloverFromYear}</strong> để theo dõi và thu sau. Chuyển sang tháng {Number(rolloverToMonthNum)}/{rolloverToYear} sẽ bắt đầu bảng học phí mới cho toàn bộ học viên đang học.
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" size="sm" onClick={viewOutstandingSourceMonth}>
@@ -804,9 +799,7 @@ export default function AdminTrainingBillingPage() {
             >
               {rolloverFinishing
                 ? "Đang chuyển học viên sang tháng mới…"
-                : rolloverStatus && rolloverStatus.unpaidCount > 0
-                  ? `Chuyển tháng ${Number(rolloverToMonthNum)} & cộng dồn nợ`
-                  : `Chốt tháng ${Number(rolloverFromMonthNum)} và chuyển tháng ${Number(rolloverToMonthNum)}`}
+                : `Chuyển sang tháng ${Number(rolloverToMonthNum)}`}
             </Button>
           </div>
         </DialogContent>
@@ -997,12 +990,7 @@ export default function AdminTrainingBillingPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-right font-extrabold text-red-600">
-                        <div>{formatCurrencyVND(st ? st.totalAmount : row.estimatedTotal)}</div>
-                        {(st?.carryoverAmount ?? 0) > 0 && (
-                          <div className="mt-0.5 text-[11px] font-semibold text-amber-700">
-                            + Nợ kỳ trước: {formatCurrencyVND(st?.carryoverAmount ?? 0)}
-                          </div>
-                        )}
+                        {formatCurrencyVND(st ? st.totalAmount : row.estimatedTotal)}
                       </td>
                       <td className="px-4 py-3 text-center">
                         {!st ? (
@@ -1022,11 +1010,6 @@ export default function AdminTrainingBillingPage() {
                             <span className="rounded-full bg-red-100 text-red-800 px-2.5 py-0.5 text-xs font-bold">
                               Chưa đóng
                             </span>
-                            {st.carriedOverToMonth && (
-                              <p className="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
-                                Đã cộng dồn → {st.carriedOverToMonth}
-                              </p>
-                            )}
                             {st.invoice && (
                               <p className="text-[11px] font-mono text-zinc-400 mt-0.5">
                                 {st.invoice.code}
