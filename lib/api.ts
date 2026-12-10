@@ -1850,35 +1850,27 @@ interface FixedSchedulePreviewPayload {
   endDate?: string;
   occurrenceCount?: number;
   rules?: {
+    courtId?: number;
     dayOfWeek?: number;
     dayOfMonth?: number;
     timeStart: string;
     timeEnd: string;
+    repeat?: boolean;
+    repeatWeeks?: number;
   }[];
   timeStart?: string;
   timeEnd?: string;
 }
 
-interface FixedScheduleConfirmPayload {
-  courtId: number;
-  cycle: "weekly" | "monthly" | "daily";
-  bookingMode?: "occurrence_count" | "date_range";
-  startDate: string;
-  endDate?: string;
-  occurrenceCount?: number;
-  rules?: {
-    dayOfWeek?: number;
-    dayOfMonth?: number;
-    timeStart: string;
-    timeEnd: string;
-  }[];
-  timeStart?: string;
-  timeEnd?: string;
+interface FixedScheduleConfirmPayload extends FixedSchedulePreviewPayload {
   customerName: string;
   customerPhone: string;
   customerEmail?: string;
   paymentMethod: string;
   userId?: string;
+  targetUserId?: string;
+  isGuestOwner?: boolean;
+  paymentNote?: string;
   adjustmentLimit?: number;
   decisions: {
     date: string;

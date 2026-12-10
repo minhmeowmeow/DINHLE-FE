@@ -59,20 +59,21 @@ function addDays(dateStr: string, days: number): string {
 }
 
 type DaySlotConfig = {
+  courtId: string
   dayOfWeek: number
   timeStart: string
   timeEnd: string
 }
 
 type PreviewOccurrence = {
+  courtId: number
+  courtName: string
   date: string
   dayLabel: string
   timeStart: string
   timeEnd: string
-  hasConflict?: boolean
-  status?: "available" | "conflict"
-  conflictReason?: string
-  price?: number
+  hasConflict: boolean
+  amount: number
 }
 
 export function AdminCreateFixedScheduleModal({
@@ -89,7 +90,6 @@ export function AdminCreateFixedScheduleModal({
   const [courts, setCourts] = useState<ApiCourt[]>([])
   const [loadingCourts, setLoadingCourts] = useState(false)
   const [selectedBranchId, setSelectedBranchId] = useState<string>("")
-  const [courtId, setCourtId] = useState<string>("")
 
   // Timetable rules (empty on open!)
   const [daySlots, setDaySlots] = useState<DaySlotConfig[]>([])
@@ -121,9 +121,8 @@ export function AdminCreateFixedScheduleModal({
   // Preview state
   const [previewLoading, setPreviewLoading] = useState(false)
   const [previewOccurrences, setPreviewOccurrences] = useState<PreviewOccurrence[]>([])
-  const [previewTotal, setPreviewTotal] = useState<number>(0)
   const [previewError, setPreviewError] = useState("")
-  const [skipKeys, setSkipKeys] = useState<Set<string>>(new Set())
+  const previewRequestId = useRef(0)
 
   const [submitting, setSubmitting] = useState(false)
 
@@ -139,19 +138,26 @@ export function AdminCreateFixedScheduleModal({
 
   useEffect(() => {
     if (!open) return
+    let cancelled = false
     setLoadingCourts(true)
     courtApi
       .getAll()
       .then((list) => {
+        if (cancelled) return
         const filtered = branchFilterId
           ? list.filter((c) => c.branchId === branchFilterId)
           : list
         setCourts(filtered)
-        if (filtered.length > 0) {
-          setSelectedBranchId((prev) => prev || String(filtered[0].branchId))
-        }
+        setSelectedBranchId((prev) =>
+          filtered.some((court) => String(court.branchId) === prev)
+            ? prev
+            : filtered[0] ? String(filtered[0].branchId) : "",
+        )
       })
-      .finally(() => setLoadingCourts(false))
+      .finally(() => {
+        if (!cancelled) setLoadingCourts(false)
+      })
+    return () => { cancelled = true }
   }, [open, branchFilterId])
 
   // Reset form when closed
@@ -172,10 +178,10 @@ export function AdminCreateFixedScheduleModal({
       setMarkPaidNow(false)
       setPaymentNote("")
       setBillFile(null)
+      previewRequestId.current += 1
+      setPreviewLoading(false)
       setPreviewOccurrences([])
-      setPreviewTotal(0)
       setPreviewError("")
-      setSkipKeys(new Set())
     }
   }, [open])
 
@@ -212,43 +218,63 @@ export function AdminCreateFixedScheduleModal({
   }, [courts])
 
   const branchCourts = useMemo(
-    () => (selectedBranchId ? courts.filter((c) => String(c.branchId) === selectedBranchId) : courts),
+    () => courts.filter((court) => String(court.branchId) === selectedBranchId && court.available),
     [courts, selectedBranchId],
   )
 
   const endDate = useMemo(
-    () => addDays(startDate, Math.max(1, weeksCount) * 7 - 1),
+    () => startDate ? addDays(startDate, weeksCount * 7 - 1) : "",
     [startDate, weeksCount],
   )
 
-  const toggleDay = (dayOfWeek: number) => {
+  const clearPreview = () => {
+    previewRequestId.current += 1
+    setPreviewLoading(false)
     setPreviewOccurrences([])
+    setPreviewError("")
+  }
+
+  const toggleDay = (dayOfWeek: number) => {
+    clearPreview()
     setDaySlots((prev) => {
       const exists = prev.some((d) => d.dayOfWeek === dayOfWeek)
       if (exists) return prev.filter((d) => d.dayOfWeek !== dayOfWeek)
-      return [...prev, { dayOfWeek, timeStart: "18:00", timeEnd: "20:00" }]
+      return [...prev, { dayOfWeek, courtId: "", timeStart: "18:00", timeEnd: "20:00" }]
     })
   }
 
-  const updateDayTime = (dayOfWeek: number, field: "timeStart" | "timeEnd", value: string) => {
-    setPreviewOccurrences([])
+  const updateDaySlot = (dayOfWeek: number, field: "courtId" | "timeStart" | "timeEnd", value: string) => {
+    if (daySlots.find((slot) => slot.dayOfWeek === dayOfWeek)?.[field] === value) return
+    clearPreview()
     setDaySlots((prev) =>
       prev.map((d) => (d.dayOfWeek === dayOfWeek ? { ...d, [field]: value } : d)),
     )
   }
 
+  const hasCourtsForAllDays = daySlots.length > 0 && daySlots.every((slot) =>
+    branchCourts.some((court) => String(court.id) === slot.courtId),
+  )
+  const rules = daySlots.map((slot) => ({
+    ...slot,
+    courtId: Number(slot.courtId),
+    repeat: true,
+    repeatWeeks: weeksCount,
+  }))
+  const schedule = {
+    courtId: rules[0]?.courtId ?? 0,
+    cycle: "weekly" as const,
+    bookingMode: "date_range" as const,
+    startDate,
+    endDate,
+    rules,
+  }
+
   const handlePreview = async () => {
-    if (!courtId) {
-      toast.error("Vui lòng chọn sân")
-      return
-    }
-    if (daySlots.length === 0) {
-      toast.error("Vui lòng chọn ít nhất 1 thứ trong tuần")
-      return
-    }
+    if (!hasCourtsForAllDays || !startDate) return
     for (const slot of daySlots) {
-      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(slot.timeStart) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(slot.timeEnd)) {
-        toast.error("Giờ học phải đúng định dạng 24h HH:mm (VD: 18:00)")
+      const hourPattern = /^([01]\d|2[0-3]):00$/
+      if (!hourPattern.test(slot.timeStart) || !hourPattern.test(slot.timeEnd)) {
+        toast.error("Giờ đặt sân phải là giờ tròn (ví dụ 18:00)")
         return
       }
       if (slot.timeStart >= slot.timeEnd) {
@@ -257,52 +283,30 @@ export function AdminCreateFixedScheduleModal({
       }
     }
 
+    clearPreview()
+    const requestId = previewRequestId.current
     setPreviewLoading(true)
-    setPreviewError("")
-    const res = await fixedScheduleApi.preview({
-      courtId: Number(courtId),
-      cycle: "weekly",
-      bookingMode: "date_range",
-      startDate,
-      endDate,
-      rules: daySlots.map((s) => ({
-        dayOfWeek: s.dayOfWeek,
-        timeStart: s.timeStart,
-        timeEnd: s.timeEnd,
-        repeat: true,
-        repeatWeeks: weeksCount,
-      })),
-    } as any)
-    setPreviewLoading(false)
-
-    if (!res || (res as any)._error) {
-      setPreviewError((res as any)?.message || "Không thể kiểm tra lịch trống trên sân")
-      setPreviewOccurrences([])
-      return
-    }
-
-    const occs: PreviewOccurrence[] = Array.isArray(res.occurrences) ? res.occurrences : []
-    setPreviewOccurrences(occs)
-    setPreviewTotal(Number(res.pricing?.estimatedTotal ?? res.totalAmount ?? 0))
-    const autoSkip = new Set<string>()
-    for (const o of occs) {
-      if (o.hasConflict || o.status === "conflict") {
-        autoSkip.add(`${o.date}:${o.timeStart}:${o.timeEnd}`)
+    try {
+      const res = await fixedScheduleApi.preview(schedule)
+      if (requestId !== previewRequestId.current) return
+      if (!Array.isArray(res?.occurrences)) {
+        throw new Error(res?.message || "Không thể kiểm tra lịch trống trên sân")
       }
+      setPreviewOccurrences(res.occurrences)
+    } catch (error) {
+      if (requestId === previewRequestId.current) {
+        setPreviewError(error instanceof Error ? error.message : "Không thể kiểm tra lịch trống trên sân")
+      }
+    } finally {
+      if (requestId === previewRequestId.current) setPreviewLoading(false)
     }
-    setSkipKeys(autoSkip)
   }
 
-  const activeBillableOccurrences = useMemo(
-    () =>
-      previewOccurrences.filter(
-        (o) => !o.hasConflict && o.status !== "conflict" && !skipKeys.has(`${o.date}:${o.timeStart}:${o.timeEnd}`),
-      ),
-    [previewOccurrences, skipKeys],
-  )
+  const activeBillableOccurrences = previewOccurrences.filter((occurrence) => !occurrence.hasConflict)
+  const previewTotal = activeBillableOccurrences.reduce((total, occurrence) => total + occurrence.amount, 0)
 
   const handleCreate = async () => {
-    if (!courtId) return toast.error("Vui lòng chọn sân")
+    if (!hasCourtsForAllDays) return toast.error("Vui lòng chọn sân cho từng thứ")
     if (previewOccurrences.length === 0) {
       return toast.error("Vui lòng bấm 'Kiểm tra lịch trống trên sân' trước khi lưu")
     }
@@ -324,43 +328,26 @@ export function AdminCreateFixedScheduleModal({
 
     setSubmitting(true)
     try {
-      const decisions = previewOccurrences.map((o) => {
-        const key = `${o.date}:${o.timeStart}:${o.timeEnd}`
-        const isSkipped = Boolean(o.hasConflict || o.status === "conflict" || skipKeys.has(key))
-        return {
-          date: o.date,
-          timeStart: o.timeStart,
-          timeEnd: o.timeEnd,
-          action: isSkipped ? "skip" : "keep",
-        }
-      })
-
       const created = await fixedScheduleApi.confirm({
-        courtId: Number(courtId),
-        cycle: "weekly",
-        bookingMode: "date_range",
-        startDate,
-        endDate,
-        rules: daySlots.map((s) => ({
-          dayOfWeek: s.dayOfWeek,
-          timeStart: s.timeStart,
-          timeEnd: s.timeEnd,
-          repeat: true,
-          repeatWeeks: weeksCount,
-        })),
+        ...schedule,
         customerName: finalName,
         customerPhone: finalPhone,
         customerEmail: customerEmail.trim() || undefined,
         paymentMethod,
         adjustmentLimit,
-        decisions,
+        decisions: previewOccurrences.map(({ date, timeStart, timeEnd, hasConflict }) => ({
+          date,
+          timeStart,
+          timeEnd,
+          action: hasConflict ? "skip" : "keep",
+        })),
         ...(ownerMode === "account" && selectedAccount
           ? { targetUserId: selectedAccount.id, isGuestOwner: false }
           : { isGuestOwner: true }),
         paymentNote: paymentNote.trim() || undefined,
-      } as any)
+      })
 
-      const newId = created?.fixedScheduleId || created?.id
+      const newId = created?.scheduleId || created?.fixedScheduleId || created?.id
       if (newId && billFile) {
         try {
           await fixedScheduleApi.uploadPaymentProof(newId, billFile)
@@ -401,55 +388,31 @@ export function AdminCreateFixedScheduleModal({
         </DialogHeader>
 
         <div className="space-y-5 pt-2">
-          {/* 1. Chọn cơ sở & sân */}
+          {/* 1. Chọn cơ sở */}
           <div className="rounded-2xl border bg-muted/20 p-4 space-y-3">
-            <p className="text-sm font-bold text-zinc-900">1. Cơ sở &amp; Sân cố định</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Cơ sở *</Label>
-                <Select
-                  value={selectedBranchId}
-                  onValueChange={(v) => {
-                    setSelectedBranchId(v)
-                    setCourtId("")
-                    setPreviewOccurrences([])
-                  }}
-                  disabled={loadingCourts}
-                >
-                  <SelectTrigger className="bg-white">
-                    <SelectValue placeholder="Chọn cơ sở" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {branches.map((b) => (
-                      <SelectItem key={b.id} value={String(b.id)}>
-                        {b.name} ({b.count} sân)
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Sân chơi *</Label>
-                <Select
-                  value={courtId}
-                  onValueChange={(v) => {
-                    setCourtId(v)
-                    setPreviewOccurrences([])
-                  }}
-                  disabled={!selectedBranchId}
-                >
-                  <SelectTrigger className="bg-white">
-                    <SelectValue placeholder="Chọn sân" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {branchCourts.map((c) => (
-                      <SelectItem key={c.id} value={String(c.id)}>
-                        {c.name} · {formatVND(c.price)}/giờ
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+            <p className="text-sm font-bold text-zinc-900">1. Cơ sở</p>
+            <div className="space-y-1.5">
+              <Label htmlFor="fixed-schedule-branch" className="text-xs font-semibold">Cơ sở *</Label>
+              <Select
+                value={selectedBranchId}
+                onValueChange={(v) => {
+                  setSelectedBranchId(v)
+                  setDaySlots((slots) => slots.map((slot) => ({ ...slot, courtId: "" })))
+                  clearPreview()
+                }}
+                disabled={loadingCourts || submitting}
+              >
+                <SelectTrigger id="fixed-schedule-branch" className="bg-white">
+                  <SelectValue placeholder="Chọn cơ sở" />
+                </SelectTrigger>
+                <SelectContent>
+                  {branches.map((b) => (
+                    <SelectItem key={b.id} value={String(b.id)}>
+                      {b.name} ({b.count} sân)
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
@@ -459,7 +422,7 @@ export function AdminCreateFixedScheduleModal({
               <div>
                 <p className="text-sm font-bold text-zinc-900">2. Thời khóa biểu sân cố định (giờ 24h)</p>
                 <p className="text-xs text-muted-foreground">
-                  Lịch sau khi tạo sẽ tự động đổ trực tiếp vào thời khóa biểu của sân đã chọn.
+                  Chọn sân, giờ bắt đầu và giờ kết thúc cho từng thứ.
                 </p>
               </div>
             </div>
@@ -480,6 +443,7 @@ export function AdminCreateFixedScheduleModal({
                       <input
                         type="checkbox"
                         checked={active}
+                        disabled={submitting}
                         onChange={() => toggleDay(day.value)}
                         className="h-4 w-4 accent-red-600"
                       />
@@ -487,29 +451,52 @@ export function AdminCreateFixedScheduleModal({
                     </label>
                     {slot && (
                       <div className="mt-2 grid grid-cols-2 gap-1.5">
+                        <div className="col-span-2 space-y-1">
+                          <Label htmlFor={`fixed-schedule-court-${day.value}`} className="text-xs text-zinc-600">Sân chơi *</Label>
+                          <Select
+                            value={slot.courtId}
+                            onValueChange={(value) => updateDaySlot(day.value, "courtId", value)}
+                            disabled={loadingCourts || branchCourts.length === 0 || submitting}
+                          >
+                            <SelectTrigger id={`fixed-schedule-court-${day.value}`} aria-label={`Sân chơi ${day.label}`} className="w-full bg-white">
+                              <SelectValue placeholder="Chọn sân" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {branchCourts.map((court) => (
+                                <SelectItem key={court.id} value={String(court.id)}>
+                                  {court.name} · {formatVND(court.price)}/giờ
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
                         <div>
-                          <span className="text-[10px] text-zinc-500">Bắt đầu</span>
+                          <Label htmlFor={`fixed-schedule-start-${day.value}`} className="text-[10px] text-zinc-500">Bắt đầu</Label>
                           <Input
+                            id={`fixed-schedule-start-${day.value}`}
                             type="text"
                             inputMode="numeric"
                             maxLength={5}
                             placeholder="18:00"
                             value={slot.timeStart}
-                            onChange={(e) => updateDayTime(day.value, "timeStart", e.target.value)}
-                            onBlur={(e) => updateDayTime(day.value, "timeStart", normalize24h(e.target.value))}
+                            disabled={submitting}
+                            onChange={(e) => updateDaySlot(day.value, "timeStart", e.target.value)}
+                            onBlur={(e) => updateDaySlot(day.value, "timeStart", normalize24h(e.target.value))}
                             className="h-8 bg-white px-2 text-xs font-mono"
                           />
                         </div>
                         <div>
-                          <span className="text-[10px] text-zinc-500">Kết thúc</span>
+                          <Label htmlFor={`fixed-schedule-end-${day.value}`} className="text-[10px] text-zinc-500">Kết thúc</Label>
                           <Input
+                            id={`fixed-schedule-end-${day.value}`}
                             type="text"
                             inputMode="numeric"
                             maxLength={5}
                             placeholder="20:00"
                             value={slot.timeEnd}
-                            onChange={(e) => updateDayTime(day.value, "timeEnd", e.target.value)}
-                            onBlur={(e) => updateDayTime(day.value, "timeEnd", normalize24h(e.target.value))}
+                            disabled={submitting}
+                            onChange={(e) => updateDaySlot(day.value, "timeEnd", e.target.value)}
+                            onBlur={(e) => updateDaySlot(day.value, "timeEnd", normalize24h(e.target.value))}
                             className="h-8 bg-white px-2 text-xs font-mono"
                           />
                         </div>
@@ -526,9 +513,10 @@ export function AdminCreateFixedScheduleModal({
                 <Input
                   type="date"
                   value={startDate}
+                  disabled={submitting}
                   onChange={(e) => {
                     setStartDate(e.target.value)
-                    setPreviewOccurrences([])
+                    clearPreview()
                   }}
                   className="bg-white"
                 />
@@ -540,9 +528,10 @@ export function AdminCreateFixedScheduleModal({
                   min={1}
                   max={52}
                   value={weeksCount}
+                  disabled={submitting}
                   onChange={(e) => {
                     setWeeksCount(Math.max(1, Math.min(52, Number(e.target.value) || 1)))
-                    setPreviewOccurrences([])
+                    clearPreview()
                   }}
                   className="bg-white"
                 />
@@ -568,7 +557,7 @@ export function AdminCreateFixedScheduleModal({
                 type="button"
                 variant="outline"
                 onClick={handlePreview}
-                disabled={previewLoading || !courtId || daySlots.length === 0}
+                disabled={previewLoading || loadingCourts || submitting || !hasCourtsForAllDays || !startDate}
                 className="border-red-300 bg-white text-red-700 hover:bg-red-50 font-semibold"
               >
                 {previewLoading ? (
@@ -600,8 +589,8 @@ export function AdminCreateFixedScheduleModal({
                 </div>
                 <div className="max-h-40 overflow-y-auto grid gap-1.5 sm:grid-cols-2">
                   {previewOccurrences.map((occ) => {
-                    const key = `${occ.date}:${occ.timeStart}:${occ.timeEnd}`
-                    const isConflict = Boolean(occ.hasConflict || occ.status === "conflict")
+                    const key = `${occ.date}:${occ.courtId}:${occ.timeStart}:${occ.timeEnd}`
+                    const isConflict = occ.hasConflict
                     return (
                       <div
                         key={key}
@@ -613,7 +602,7 @@ export function AdminCreateFixedScheduleModal({
                         )}
                       >
                         <span className="font-medium">
-                          {occ.dayLabel} {occ.date} · {occ.timeStart}-{occ.timeEnd}
+                          {occ.dayLabel} {occ.date} · {occ.courtName} · {occ.timeStart}–{occ.timeEnd}
                         </span>
                         {isConflict ? (
                           <span className="inline-flex items-center gap-1 text-[11px] font-bold">
@@ -888,7 +877,7 @@ export function AdminCreateFixedScheduleModal({
             <Button
               type="button"
               onClick={handleCreate}
-              disabled={submitting || activeBillableOccurrences.length === 0}
+              disabled={submitting || loadingCourts || !hasCourtsForAllDays || activeBillableOccurrences.length === 0}
               className="bg-red-600 hover:bg-red-700 text-white font-bold"
             >
               {submitting ? (

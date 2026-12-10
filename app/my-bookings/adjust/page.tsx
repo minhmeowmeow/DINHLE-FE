@@ -28,6 +28,7 @@ interface OccurrenceDetail {
   courtId: number;
   courtName: string;
   amountSnapshot: number;
+  pricePerHourSnapshot?: number;
   latestAdjustment?: {
     type: string;
     oldDate?: string | null;
@@ -52,6 +53,7 @@ interface ScheduleDetail {
   adjustmentLimit: number;
   adjustmentUsed: number;
   pricePerHourSnapshot: number;
+  courtNames?: string[];
   court: {
     id: number;
     name: string;
@@ -823,7 +825,7 @@ export default function AdjustSchedulePage() {
           </button>
           <div className="flex-1">
             <p className="text-sm font-bold text-gray-900">Điều chỉnh lịch</p>
-            <p className="text-xs text-gray-400">{schedule.court.name} · {schedule.court.branch.name}</p>
+            <p className="text-xs text-gray-400">{schedule.courtNames?.join(' / ') || schedule.court.name} · {schedule.court.branch.name}</p>
           </div>
           {/* Quota badge */}
           <div className={cn(
@@ -1429,8 +1431,7 @@ export default function AdjustSchedulePage() {
                   {adjustType && adjustType !== 'skip' && (
                     <div className="flex items-start gap-2 p-3 bg-gray-50 rounded-xl text-xs text-gray-500">
                       <Shield className="h-3.5 w-3.5 mt-0.5 shrink-0 text-gray-400" />
-                      Giá vẫn tính theo hợp đồng gốc
-                      ({(schedule.pricePerHourSnapshot).toLocaleString('vi-VN')}đ/giờ)
+                      Giá hiện tại của buổi ({(selectedOcc.pricePerHourSnapshot ?? schedule.pricePerHourSnapshot).toLocaleString('vi-VN')}đ/giờ)
                     </div>
                   )}
 

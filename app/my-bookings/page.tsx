@@ -382,6 +382,8 @@ interface FixedScheduleSummary {
   adjustmentLimit: number
   adjustmentUsed: number
   totalAmountSnapshot: number
+  courtNames?: string[]
+  hasVariableHours?: boolean
   court: {
     id: number
     name: string
@@ -397,6 +399,7 @@ interface FixedScheduleSummary {
       id: string
       date: string
       dayLabel: string
+      courtName?: string
       timeStart: string
       timeEnd: string
       status?: string
@@ -736,10 +739,12 @@ function FixedScheduleCard({
           <div className="flex items-start justify-between gap-2">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="font-semibold text-foreground">{schedule.court.name}</h3>
-                <span className="text-xs px-1.5 py-0.5 bg-muted rounded text-muted-foreground">
-                  {schedule.court.type}
-                </span>
+                <h3 className="font-semibold text-foreground">{schedule.courtNames?.join(" / ") || schedule.court.name}</h3>
+                {(schedule.courtNames?.length ?? 0) <= 1 && (
+                  <span className="text-xs px-1.5 py-0.5 bg-muted rounded text-muted-foreground">
+                    {schedule.court.type}
+                  </span>
+                )}
               </div>
               <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
                 <MapPin className="h-3 w-3" />
@@ -762,7 +767,7 @@ function FixedScheduleCard({
             </span>
             <span className="flex items-center gap-1">
               <Clock className="h-3 w-3" />
-              {schedule.timeStart} – {schedule.timeEnd}
+              {schedule.hasVariableHours ? "Theo từng buổi" : `${schedule.timeStart} – ${schedule.timeEnd}`}
             </span>
             <span className="flex items-center gap-1">
               <Calendar className="h-3 w-3" />
@@ -803,7 +808,8 @@ function FixedScheduleCard({
                   >
                     <Calendar className="h-3 w-3" />
                     <span className="font-medium">{occ.dayLabel} {occ.date}</span>
-                    <span className="text-primary/70">{occ.timeStart}</span>
+                    {occ.courtName && <span>{occ.courtName}</span>}
+                    <span className="text-primary/70">{occ.timeStart}–{occ.timeEnd}</span>
                   </span>
                 ))}
               </div>
@@ -874,7 +880,7 @@ function FixedScheduleDetailDialog({
           <div className="grid grid-cols-2 gap-3 p-4 bg-muted/30 rounded-xl text-sm">
             <div>
               <p className="text-xs text-muted-foreground mb-0.5">Sân</p>
-              <p className="font-semibold">{schedule.court.name}</p>
+              <p className="font-semibold">{schedule.courtNames?.join(" / ") || schedule.court.name}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-0.5">Chi nhánh</p>
@@ -886,7 +892,9 @@ function FixedScheduleDetailDialog({
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-0.5">Khung giờ</p>
-              <p className="font-semibold text-primary">{schedule.timeStart} – {schedule.timeEnd}</p>
+              <p className="font-semibold text-primary">
+                {schedule.hasVariableHours ? "Theo từng buổi" : `${schedule.timeStart} – ${schedule.timeEnd}`}
+              </p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-0.5">Thời gian</p>

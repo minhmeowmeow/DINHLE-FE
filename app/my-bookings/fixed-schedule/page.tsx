@@ -44,6 +44,8 @@ interface ScheduleDetail {
   adjustmentUsed: number;
   pricePerHourSnapshot: number;
   totalAmountSnapshot: number;
+  courtNames?: string[];
+  hasVariableHours?: boolean;
   createdAt: string;
   court: {
     id: number;
@@ -217,7 +219,7 @@ export default function ScheduleDetailPage() {
             <ArrowLeft className="h-4 w-4 text-gray-500" />
           </button>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-gray-900 truncate">{schedule.court.name}</p>
+            <p className="text-sm font-bold text-gray-900 truncate">{schedule.courtNames?.join(' / ') || schedule.court.name}</p>
             <p className="text-xs text-gray-400">Chi tiết gói đặt lịch</p>
           </div>
           <span className={cn(
@@ -241,14 +243,14 @@ export default function ScheduleDetailPage() {
               <MapPin className="h-5 w-5 text-red-600" />
             </div>
             <div>
-              <p className="font-bold text-gray-900">{schedule.court.name}</p>
+              <p className="font-bold text-gray-900">{schedule.courtNames?.join(' / ') || schedule.court.name}</p>
               <p className="text-xs text-gray-400 mt-0.5">{schedule.court.branch.name} · {schedule.court.type}</p>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3 text-sm">
             <InfoRow label="Chu kỳ" value={schedule.cycle === 'weekly' ? 'Hàng tuần' : 'Hàng tháng'} />
-            <InfoRow label="Khung giờ" value={`${schedule.timeStart} – ${schedule.timeEnd}`} />
+            <InfoRow label="Khung giờ" value={schedule.hasVariableHours ? 'Theo từng buổi' : `${schedule.timeStart} – ${schedule.timeEnd}`} />
             <InfoRow label="Từ ngày" value={schedule.startDate} />
             <InfoRow label="Đến ngày" value={schedule.endDate} />
             <InfoRow label="Tổng tiền" value={`${schedule.totalAmountSnapshot.toLocaleString('vi-VN')}đ`} highlight />

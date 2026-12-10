@@ -69,6 +69,8 @@ type FixedSchedule = {
   pendingAdjustmentCount?: number
   pricePerHourSnapshot?: number
   totalAmountSnapshot: number
+  courtNames?: string[]
+  hasVariableHours?: boolean
   paymentMethod?: string
   paymentProofUrl?: string | null
   paidAt?: string | null
@@ -410,7 +412,7 @@ export default function EmployeeFixedSchedulesPage() {
         normalizeSearchText(schedule.user?.email).includes(q) ||
         normalizeSearchText(schedule.user?.username).includes(q) ||
         schedule.user?.phone?.includes(q) ||
-        normalizeSearchText(schedule.court?.name).includes(q) ||
+        normalizeSearchText(schedule.courtNames?.join(" / ") || schedule.court?.name).includes(q) ||
         normalizeSearchText(schedule.court?.branch?.name).includes(q)
       )
     })
@@ -907,13 +909,15 @@ export default function EmployeeFixedSchedulesPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <p className="text-sm font-medium">{schedule.court?.name || "—"}</p>
+                        <p className="text-sm font-medium">{schedule.courtNames?.join(" / ") || schedule.court?.name || "—"}</p>
                         <p className="text-xs text-muted-foreground">{schedule.court?.branch?.name || "—"}</p>
                       </TableCell>
                       <TableCell className="text-sm">{formatCycle(schedule.cycle)}</TableCell>
                       <TableCell className="text-sm">
                         <p>{schedule.startDate} → {schedule.endDate}</p>
-                        <p className="text-xs text-muted-foreground">{schedule.timeStart} - {schedule.timeEnd}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {schedule.hasVariableHours ? "Theo từng buổi" : `${schedule.timeStart} – ${schedule.timeEnd}`}
+                        </p>
                       </TableCell>
                       <TableCell className="text-sm">
                         {schedule.occurrenceSummary?.total ?? schedule.occurrenceCount}
@@ -1028,7 +1032,7 @@ export default function EmployeeFixedSchedulesPage() {
               <div className="grid gap-3 rounded-2xl border bg-muted/20 p-4 md:grid-cols-5">
                 <Info icon={<User className="h-4 w-4" />} label="Khách hàng" value={`${selected.customerName} · ${selected.customerPhone}`} />
                 <Info icon={<User className="h-4 w-4" />} label="Tài khoản" value={selected.user ? `${selected.user.fullName} · ${selected.user.email}` : "Khách vãng lai"} />
-                <Info icon={<MapPin className="h-4 w-4" />} label="Sân" value={`${selected.court?.name || "—"} · ${selected.court?.branch?.name || "—"}`} />
+                <Info icon={<MapPin className="h-4 w-4" />} label="Sân" value={`${selected.courtNames?.join(" / ") || selected.court?.name || "—"} · ${selected.court?.branch?.name || "—"}`} />
                 <Info icon={<CalendarDays className="h-4 w-4" />} label="Chu kỳ" value={formatCycle(selected.cycle)} />
                 <Info icon={<RefreshCw className="h-4 w-4" />} label="Lượt sửa" value={`${selected.adjustmentUsed || 0}/${selected.adjustmentLimit || 0} đã dùng`} />
               </div>
@@ -1463,7 +1467,7 @@ export default function EmployeeFixedSchedulesPage() {
           periodMonth={`${selected.startDate} → ${selected.endDate}`}
           amount={Number(selected.invoice.totalSnapshot || selected.totalAmountSnapshot || 0)}
           title="Thanh toán Lịch cố định qua SePay VietQR"
-          subtitle={`${selected.customerName} · ${selected.court?.name || ""} (${selected.invoice.code})`}
+          subtitle={`${selected.customerName} · ${selected.courtNames?.join(" / ") || selected.court?.name || ""} (${selected.invoice.code})`}
           successMessage="SePay đã tự động xác nhận giao dịch và kích hoạt lịch cố định!"
           onClose={() => setSepayModalOpen(false)}
           onPaid={async () => {
