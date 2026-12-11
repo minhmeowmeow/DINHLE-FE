@@ -1,5 +1,6 @@
 "use client"
 import { BrandLogo, BrandWordmark } from "@/components/brand"
+import { WorkspaceSidebar, workspaceNavigationId } from "@/components/ui/workspace-sidebar"
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
@@ -96,20 +97,7 @@ function EmployeeSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { c
     .find(href => pathname === href || (href !== "/employee" && pathname.startsWith(`${href}/`)))
 
   return (
-    <>
-      {/* Mobile Backdrop */}
-      {mobileOpen && (
-        <div 
-          className="fixed inset-0 z-40 modal-backdrop lg:hidden"
-          onClick={onMobileClose}
-        />
-      )}
-
-      <aside className={cn(
-        "fixed inset-y-0 left-0 z-50 max-w-[85vw] bg-sidebar pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] border-r border-sidebar-border text-sidebar-foreground flex flex-col shadow-2xl shadow-red-950/5 transition-all duration-300",
-        collapsed ? "lg:w-16" : "lg:w-64",
-        mobileOpen ? "translate-x-0 w-64" : "-translate-x-full max-lg:invisible lg:translate-x-0"
-      )}>
+    <WorkspaceSidebar open={mobileOpen} onClose={onMobileClose} className={cn("w-64", collapsed ? "lg:w-16" : "lg:w-64")}>
       {/* Logo */}
       <div className={cn("flex h-24 items-center border-b border-border", collapsed ? "justify-center px-1" : "gap-3 px-3")}>
         <BrandLogo className={collapsed ? "h-12 w-12" : "h-16 w-16"} />
@@ -138,25 +126,23 @@ function EmployeeSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { c
       )}
 
       {/* Nav Groups */}
-      <nav className="flex-1 overflow-y-auto px-2 py-4">
+      <nav aria-label="Điều hướng nhân viên" className="flex-1 overflow-y-auto overscroll-contain px-2 py-4">
         {visibleGroups.map(group => (
           <div key={group.label} className="mb-4">
-            {!collapsed && <p className="px-3 mb-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{group.label}</p>}
+            {!collapsed && <p className="mb-2 px-3 text-xs font-bold text-muted-foreground">{group.label}</p>}
             <div className="flex flex-col gap-0.5">
               {group.items.map(item => {
                 const isActive = activeHref === item.href
                 return (
                   <Link key={item.href} href={item.href} prefetch={false}
                     onClick={onMobileClose}
-                    className={cn(
-                      "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-200",
-                      isActive
-                        ? "bg-primary text-primary-foreground font-semibold shadow-md shadow-red-950/10 ring-1 ring-primary/10"
-                        : "text-sidebar-foreground hover:bg-accent hover:text-primary"
-                    )}
+                    aria-current={isActive ? "page" : undefined}
+                    aria-label={collapsed ? item.label : undefined}
+                    title={collapsed ? item.label : undefined}
+                    className="flex items-center gap-3 rounded-md px-2.5 py-2 text-sm font-semibold leading-snug transition-colors [&>svg]:shrink-0"
                   >
                     {item.icon}
-                    {!collapsed && <span>{item.label}</span>}
+                    <span className={collapsed ? "lg:sr-only" : undefined}>{item.label}</span>
                   </Link>
                 )
               })}
@@ -168,24 +154,25 @@ function EmployeeSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { c
       {/* Collapse Toggle + Logout */}
       <div className="px-2 pb-4 flex flex-col gap-1">
         <button
+          aria-label="Đăng xuất"
           onClick={() => { logout(); router.push("/") }}
           className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-primary hover:bg-red-500/10 hover:text-primary transition-colors w-full"
         >
           {collapsed ? <LogOut className="h-5 w-5" /> : <><LogOut className="h-5 w-5" /> <span>Đăng xuất</span></>}
         </button>
         <button
+          aria-label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
           onClick={onToggle}
           className="hidden lg:flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-sidebar-foreground hover:bg-accent hover:text-primary transition-colors w-full"
         >
           {collapsed ? <ChevronRight className="h-5 w-5" /> : <><ChevronLeft className="h-5 w-5" /> <span>Thu gọn</span></>}
         </button>
       </div>
-    </aside>
-    </>
+    </WorkspaceSidebar>
   )
 }
 
-function EmployeeTopbar({ collapsed, onMobileMenu }: { collapsed: boolean; onMobileMenu: () => void }) {
+function EmployeeTopbar({ collapsed, mobileOpen, onMobileMenu }: { collapsed: boolean; mobileOpen: boolean; onMobileMenu: () => void }) {
   const pathname = usePathname()
   const { user } = useAuth()
 
@@ -208,11 +195,11 @@ function EmployeeTopbar({ collapsed, onMobileMenu }: { collapsed: boolean; onMob
 
   return (
     <header className={cn(
-      "fixed top-0 right-0 left-0 z-30 h-[calc(4rem+env(safe-area-inset-top))] bg-card border-b flex items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] sm:px-4 transition-all duration-300",
+      "workspace-topbar fixed top-0 right-0 left-0 z-30 flex h-[calc(4rem+env(safe-area-inset-top))] items-center justify-between gap-2 border-b bg-card px-3 pt-[env(safe-area-inset-top)] transition-[left] duration-200 sm:px-4",
       collapsed ? "lg:left-16" : "lg:left-64"
     )}>
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-        <button type="button" aria-label="Mở menu" className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-accent lg:hidden" onClick={onMobileMenu}>
+        <button type="button" aria-label="Mở menu" aria-controls={workspaceNavigationId} aria-expanded={mobileOpen} className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-accent lg:hidden" onClick={onMobileMenu}>
           <Menu className="h-5 w-5" />
         </button>
         {user && (
@@ -268,9 +255,9 @@ export default function EmployeeLayout({ children }: { children: React.ReactNode
             mobileOpen={mobileOpen}
             onMobileClose={() => setMobileOpen(false)}
           />
-          <EmployeeTopbar collapsed={collapsed} onMobileMenu={() => setMobileOpen(true)} />
-          <main className={cn(
-            "min-h-screen min-w-0 pt-[calc(4rem+env(safe-area-inset-top))] transition-all duration-300",
+          <EmployeeTopbar collapsed={collapsed} mobileOpen={mobileOpen} onMobileMenu={() => setMobileOpen(true)} />
+          <main id="main-content" className={cn(
+            "min-h-screen min-w-0 pt-[calc(4rem+env(safe-area-inset-top))] transition-[margin-left] duration-200",
             collapsed ? "ml-0 lg:ml-16" : "ml-0 lg:ml-64"
           )}>
             <div className="min-w-0 p-3 sm:p-6">

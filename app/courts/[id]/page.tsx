@@ -5,7 +5,7 @@ import { Footer } from "@/components/footer"
 import { GoogleMapLink } from "@/components/google-map-link"
 import { CourtPhoto } from "@/components/court-photo"
 import { CourtAvailabilityCalendar } from "@/components/court-availability-calendar"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
@@ -699,13 +699,7 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
           <div className="mx-auto max-w-7xl px-4 py-6 space-y-6">
             {/* Breadcrumb skeleton */}
             <div className="h-4 w-48 bg-muted rounded animate-pulse" />
-            {/* Gallery skeleton */}
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-2 rounded-xl overflow-hidden">
-              <div className="lg:col-span-3 aspect-video bg-muted animate-pulse rounded-xl" />
-              <div className="hidden lg:grid grid-rows-4 gap-2">
-                {[1,2,3,4].map(i => <div key={i} className="bg-muted animate-pulse rounded-md" />)}
-              </div>
-            </div>
+            <div className="h-60 rounded-xl bg-muted motion-safe:animate-pulse sm:h-64" />
             {/* Content skeleton */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_380px]">
               <div className="space-y-4">
@@ -777,28 +771,43 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
             </div>
           )}
 
-          {/* Image Gallery */}
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-2 rounded-xl overflow-hidden">
-            <div className="relative aspect-video overflow-hidden bg-brand-surface lg:col-span-3">
-              <CourtPhoto court={court} eager sizes="(min-width: 1440px) 1032px, (min-width: 1024px) 75vw, 100vw" />
+          <header className="grid overflow-hidden rounded-xl border bg-card sm:min-h-64 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.86fr)]">
+            <div className="min-w-0 border-l-4 border-primary p-4 sm:p-7 lg:p-9">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline" className="capitalize">{court.type}</Badge>
+                <Badge variant="outline">{court.indoor ? "Trong nhà" : "Ngoài trời"}</Badge>
+              </div>
+              <h1 className="mt-3 break-words font-heading text-2xl font-extrabold leading-tight sm:text-4xl">{court.name}</h1>
+              <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground">
+                <li className="flex w-full items-start gap-2">
+                  <span className="sr-only">Địa chỉ:</span>
+                  <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  <span className="min-w-0 break-words">{court.address || court.branch}</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="sr-only">Giờ mở cửa:</span>
+                  <Clock className="size-4 shrink-0" aria-hidden />
+                  <span className="tabular-nums">{court.hours}</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="sr-only">Đánh giá:</span>
+                  <Star className="size-4 shrink-0 fill-amber-300 text-amber-700" aria-hidden />
+                  <span className="tabular-nums">{court.rating} ({court.reviews} đánh giá)</span>
+                </li>
+              </ul>
+              {!isClosed && (
+                <Link
+                  href={`/booking/fixed-schedule?courtId=${court.id}`}
+                  className={cn(buttonVariants({ variant: "outline" }), "mt-3 min-h-11 lg:hidden")}
+                >
+                  Đặt lịch cố định
+                </Link>
+              )}
             </div>
-            {/* Side thumbnails */}
-            <div className="hidden lg:grid grid-rows-4 gap-2">
-              {[
-                { label: "Khu vực sân", opacity: 0.9 },
-                { label: "Phòng thay đồ", opacity: 0.7 },
-                { label: "Khu vực nghỉ", opacity: 0.85 },
-                { label: "Bãi đỗ xe", opacity: 0.75 },
-              ].map((item, i) => (
-                <div key={i} className="bg-gradient-to-br from-brand-surface to-brand-surface rounded-md flex items-end p-2 overflow-hidden relative">
-                  <div className="absolute inset-0 opacity-10">
-                    <div className="w-full h-full border border-white/30" />
-                  </div>
-                  <span className="text-white/50 text-xs font-medium relative z-10">{item.label}</span>
-                </div>
-              ))}
+            <div className="relative h-28 overflow-hidden bg-muted sm:h-auto">
+              <CourtPhoto court={court} eager sizes="(min-width: 1280px) 580px, (min-width: 640px) 46vw, 100vw" />
             </div>
-          </div>
+          </header>
 
           {/* 2-col content */}
           <div className="mt-4 grid grid-cols-1 gap-5 sm:mt-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6">
@@ -816,36 +825,26 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
                 now={new Date(nowTick)}
               />
 
-              {/* Overview */}
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex flex-wrap items-center gap-2 mb-2">
-                    <Badge className="bg-primary/10 text-primary border-primary/20 capitalize">{court.type}</Badge>
-                    <Badge variant="outline" className="text-muted-foreground">{court.branch}</Badge>
-                    {court.indoor ? (
-                      <Badge className="bg-red-100 text-red-700 dark:bg-red-900/60 dark:text-red-300 border-red-200">Trong nhà</Badge>
-                    ) : (
-                      <Badge className="bg-red-100 text-red-700 dark:bg-red-900/60 dark:text-red-300 border-red-200">Ngoài trời</Badge>
+              {(court.description || court.branch) && (
+                <Card>
+                  <CardHeader>
+                    <h2 className="font-heading text-lg font-bold">Thông tin sân</h2>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {court.branch && <p className="break-words text-sm font-semibold">{court.branch}</p>}
+                    {court.description && (
+                      <>
+                        <p id="court-description" className={cn("break-words text-sm leading-relaxed text-muted-foreground", !expanded && "line-clamp-2")}>
+                          {court.description}
+                        </p>
+                        <Button type="button" variant="ghost" aria-expanded={expanded} aria-controls="court-description" onClick={() => setExpanded(!expanded)} className="min-h-11 px-2 text-primary">
+                          {expanded ? "Thu gọn" : "Xem thêm"}
+                        </Button>
+                      </>
                     )}
-                  </div>
-                  <h1 className="font-serif text-2xl font-extrabold text-foreground lg:text-3xl">{court.name}</h1>
-                  <div className="flex flex-wrap items-center gap-4 mt-3 text-sm text-muted-foreground">
-                    <span className="flex items-center gap-1"><MapPin className="h-4 w-4" /> {court.address || court.branch}</span>
-                    <span className="flex items-center gap-1"><Clock className="h-4 w-4" /> {court.hours}</span>
-                    <span className="flex items-center gap-1">
-                      <Star className="h-4 w-4 fill-red-400 text-red-400" /> {court.rating} ({court.reviews} đánh giá)
-                    </span>
-                  </div>
-                  <div className="mt-4">
-                    <p className={cn("text-sm text-muted-foreground leading-relaxed", !expanded && "line-clamp-2")}>
-                      {court.description}
-                    </p>
-                    <button onClick={() => setExpanded(!expanded)} className="text-sm text-primary font-medium mt-1">
-                      {expanded ? "Thu gọn" : "Xem thêm"}
-                    </button>
-                  </div>
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              )}
 
               {/* Weather for outdoor courts */}
               {!court.indoor && (
@@ -877,8 +876,9 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
                 {Boolean(court.lat && court.lng) && <CardContent className="space-y-4">
                   {/* User address input */}
                   <div>
-                    <label className="text-sm font-medium mb-1.5 block">Điểm xuất phát của bạn</label>
+                    <label htmlFor="court-route-address" className="text-sm font-medium mb-1.5 block">Điểm xuất phát của bạn</label>
                     <AddressInput
+                      inputProps={{ id: "court-route-address", name: "routeAddress", autoComplete: "street-address" }}
                       value={userAddress}
                       onChange={handleAddressChange}
                       placeholder="Nhập địa chỉ xuất phát..."
@@ -1052,61 +1052,52 @@ export default function CourtDetailPage({ params }: { params: Promise<{ id: stri
             {/* Right Sticky Widget */}
             <div className="hidden lg:block">
               <div className="sticky top-20 space-y-4">
-                <Card className="overflow-hidden" data-tutorial="court-total">
-                  <CardContent className="p-6">
-                    <p className="font-serif text-2xl font-extrabold text-primary">
-                      {formatVND(court.price)}<span className="text-sm text-muted-foreground font-normal">/h</span>
-                    </p>
-                    <div
-                      className="transition-all duration-300 overflow-hidden"
-                      style={{ maxHeight: selectedSlots.length > 0 ? "400px" : "0", opacity: selectedSlots.length > 0 ? 1 : 0 }}
-                    >
-                      {selectedSlots.length > 0 && (
-                        <div className="mt-4">
-                          <p className="text-sm font-semibold mb-2">Đã chọn {selectedSlots.length} slot:</p>
-                          <div className="flex flex-wrap gap-1 max-h-32 overflow-y-auto">
-                            {selectedSlots.map(s => (
-                              <Badge key={s} variant="outline" className="text-xs">{s}</Badge>
-                            ))}
-                          </div>
-                          <div className="border-t mt-4 pt-4">
-                            <div className="flex justify-between text-sm">
-                              <span>{selectedSlots.length} x {formatVND(court.price)}</span>
-                              <span className="font-bold text-primary">{formatVND(totalPrice)}</span>
-                            </div>
-                          </div>
+                <Card className="gap-0 overflow-hidden py-0" data-tutorial="court-total">
+                  <CardHeader className="border-b bg-muted/45 py-4">
+                    <h2 className="font-heading text-base font-bold">Tóm tắt đặt sân</h2>
+                  </CardHeader>
+                  <CardContent className="space-y-3 py-5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="text-sm text-muted-foreground">Giá mỗi giờ</p>
+                      <p className="text-base font-bold tabular-nums">{formatVND(court.price)}</p>
+                    </div>
+                    {selectedSlots.length > 0 ? (
+                      <>
+                        <p className="text-sm font-semibold">Đã chọn {selectedSlots.length} giờ</p>
+                        <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto tabular-nums">
+                          {selectedSlots.map(slot => (
+                            <Badge key={slot} variant="outline" className="text-xs">{slot}</Badge>
+                          ))}
                         </div>
-                      )}
-                    </div>
-                    <div
-                      className="transition-all duration-300"
-                      style={{ opacity: selectedSlots.length === 0 ? 1 : 0, maxHeight: selectedSlots.length === 0 ? "40px" : "0", overflow: "hidden" }}
-                    >
-                      <p className="text-sm text-muted-foreground mt-2">Chọn slot trên lịch để đặt sân</p>
-                    </div>
+                        <div className="flex items-baseline justify-between gap-3 border-t pt-3">
+                          <p className="text-sm font-semibold">Tổng tiền sân</p>
+                          <p className="font-heading text-lg font-extrabold text-primary tabular-nums">{formatVND(totalPrice)}</p>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">Chọn khung giờ trống để xem tổng tiền.</p>
+                    )}
                     <Button
                       data-tutorial="court-booking-button"
-                      className="w-full mt-4 font-semibold transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+                      className="min-h-11 w-full"
                       disabled={selectedSlots.length === 0 || isClosed || bookingSubmitting}
                       onClick={handleBooking}
                     >
                       {bookingSubmitting ? (
-                        <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Đang giữ chỗ...</>
+                        <><Loader2 className="size-4 motion-safe:animate-spin" aria-hidden /> Đang giữ chỗ…</>
                       ) : isClosed ? "Sân đang tạm đóng" : "Tiếp tục đặt sân"}
                     </Button>
                     {bookingError && (
-                      <p className="mt-2 text-xs font-medium text-red-600">{bookingError}</p>
+                      <p role="alert" className="text-sm font-medium text-red-700">{bookingError}</p>
                     )}
-                    <Link href={`/booking/fixed-schedule?courtId=${court.id}`}>
-                      <Button variant="outline" className="w-full mt-2 font-semibold" disabled={isClosed}>
+                    {!isClosed && (
+                      <Link href={`/booking/fixed-schedule?courtId=${court.id}`} className={cn(buttonVariants({ variant: "outline" }), "min-h-11 w-full")}>
                         Đặt lịch cố định
-                      </Button>
-                    </Link>
-                    <div className="mt-3 p-3 rounded-lg bg-muted">
-                      <p className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Lock className="h-3 w-3" /> Giữ chỗ 10 phút sau khi chọn slot
-                      </p>
-                    </div>
+                      </Link>
+                    )}
+                    <p className="flex items-start gap-2 text-xs text-muted-foreground">
+                      <Lock className="mt-0.5 size-3 shrink-0" aria-hidden /> Giữ chỗ 10 phút sau khi chọn khung giờ
+                    </p>
                   </CardContent>
                 </Card>
               </div>

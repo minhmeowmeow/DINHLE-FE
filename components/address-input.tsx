@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef, useCallback } from "react"
+import { useState, useEffect, useRef, useCallback, type ComponentProps } from "react"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { MapPin, Search, Loader2, Navigation, X } from "lucide-react"
@@ -35,6 +35,7 @@ interface AddressInputProps {
   placeholder?: string
   error?: string
   className?: string
+  inputProps?: Pick<ComponentProps<"input">, "id" | "name" | "autoComplete" | "required" | "aria-describedby" | "aria-invalid" | "aria-label">
   /** Compact mode for registration form — smaller map */
   compact?: boolean
   showMapByDefault?: boolean
@@ -85,6 +86,7 @@ export function AddressInput({
   placeholder,
   error,
   className,
+  inputProps,
   compact,
   showMapByDefault,
   enableMapPicker,
@@ -262,28 +264,31 @@ export function AddressInput({
     <div ref={containerRef} className={cn("space-y-2", className)}>
       {/* Input row */}
       <div className="relative">
-        <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground z-10" />
+        <MapPin className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <Input
+          aria-label={inputProps?.id ? undefined : "Địa chỉ"}
+          {...inputProps}
           value={query}
           onChange={(e) => handleInputChange(e.target.value)}
           onFocus={() => { if (results.length > 0) setShowDropdown(true) }}
-          placeholder={placeholder || "Tìm kiếm địa chỉ..."}
-          className={cn("pl-10 pr-20", error && "border-red-500")}
+          placeholder={placeholder || "Tìm kiếm địa chỉ…"}
+          className={cn("h-11 pl-10 pr-28", error && "border-red-500")}
         />
-        <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-          {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+        <div className="absolute right-0 top-0 flex items-center">
+          {loading && <Loader2 className="size-4 text-muted-foreground motion-safe:animate-spin" aria-hidden />}
           {query && (
-            <button onClick={clearAddress} className="p-1 rounded hover:bg-muted transition-colors" type="button">
-              <X className="h-3.5 w-3.5 text-muted-foreground" />
+            <button onClick={clearAddress} className="grid size-11 place-items-center rounded-md transition-colors hover:bg-muted" type="button" aria-label="Xóa địa chỉ">
+              <X className="size-4 text-muted-foreground" aria-hidden />
             </button>
           )}
           <button
             onClick={useMyLocation}
-            className="p-1 rounded hover:bg-muted transition-colors"
+            className="grid size-11 place-items-center rounded-md transition-colors hover:bg-muted"
             title="Dùng vị trí hiện tại"
+            aria-label="Dùng vị trí hiện tại"
             type="button"
           >
-            <Navigation className="h-4 w-4 text-primary" />
+            <Navigation className="size-4 text-primary" aria-hidden />
           </button>
         </div>
 

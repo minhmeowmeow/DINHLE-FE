@@ -1,6 +1,9 @@
 "use client"
 
 import { Navbar } from "@/components/navbar"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { PageHeading } from "@/components/ui/page-heading"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Switch } from "@/components/ui/switch"
@@ -109,22 +112,19 @@ function paymentSessionMatchesBooking(session: PendingPaymentSession, booking: P
 function Stepper({ step }: { step: number }) {
   const steps = ["Xác nhận", "Thông tin", "Thanh toán"]
   return (
-    <ol aria-label="Tiến độ đặt sân" className="mx-auto grid w-full max-w-sm grid-cols-3">
+    <ol aria-label="Tiến độ đặt sân" className="grid w-full grid-cols-3 gap-1 rounded-xl border bg-card p-1.5">
       {steps.map((label, i) => (
-        <li key={label} aria-current={i === step ? "step" : undefined} className="relative flex min-w-0 flex-col items-center gap-2">
-          {i < steps.length - 1 && (
-            <span aria-hidden className={cn(
-              "absolute left-1/2 top-[1.0625rem] h-0.5 w-full transition-colors",
-              i < step ? "bg-primary" : "bg-gray-200",
-            )} />
-          )}
+        <li key={label} aria-current={i === step ? "step" : undefined} className={cn(
+          "flex min-w-0 flex-col items-center justify-center gap-1 rounded-md px-1 py-2 sm:flex-row sm:justify-start sm:gap-2 sm:px-3",
+          i === step && "bg-accent",
+        )}>
           <span aria-hidden className={cn(
-            "relative z-10 grid size-9 place-items-center rounded-full text-sm font-bold ring-4 ring-white",
-            i <= step ? "bg-primary text-white" : "bg-gray-100 text-gray-600",
+            "grid size-7 shrink-0 place-items-center rounded-full border text-xs font-bold tabular-nums",
+            i === step ? "border-primary bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
           )}>
             {i < step ? <Check className="size-4" /> : i + 1}
           </span>
-          <span className={cn("text-center text-xs font-semibold", i <= step ? "text-primary" : "text-gray-600")}>
+          <span className={cn("text-center text-xs font-semibold sm:text-sm", i === step ? "text-primary" : "text-muted-foreground")}>
             {label}
           </span>
         </li>
@@ -161,12 +161,10 @@ function Countdown({ onExpire }: { onExpire?: () => void }) {
   const urgent = seconds <= 60
   return (
     <div className={cn(
-      "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold font-mono border",
-      urgent
-        ? "bg-red-50 text-red-600 border-red-200 animate-pulse"
-        : "bg-red-50 text-red-600 border-red-200",
+      "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-bold tabular-nums",
+      urgent ? "border-red-200 bg-red-50 text-red-800" : "bg-muted text-foreground",
     )}>
-      <Clock className="h-3.5 w-3.5" />
+      <Clock className="size-3.5" aria-hidden />
       {m}:{s}
     </div>
   )
@@ -177,13 +175,13 @@ function Section({
   title, icon: Icon, children, className,
 }: { title: string; icon?: React.ElementType; children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden", className)}>
-      <div className="px-6 py-4 border-b border-gray-50 flex items-center gap-2.5">
-        {Icon && <Icon className="h-4 w-4 text-primary" />}
-        <h3 className="font-serif font-bold text-foreground text-base">{title}</h3>
+    <section className={cn("rounded-xl border bg-card", className)}>
+      <div className="flex items-center gap-2.5 border-b px-4 py-4 sm:px-6">
+        {Icon && <Icon className="size-4 text-primary" aria-hidden />}
+        <h2 className="font-heading text-base font-bold text-foreground">{title}</h2>
       </div>
-      <div className="px-6 py-5">{children}</div>
-    </div>
+      <div className="px-4 py-5 sm:px-6">{children}</div>
+    </section>
   )
 }
 
@@ -191,25 +189,25 @@ function Section({
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold">{label}</p>
-      <p className="text-sm font-bold text-gray-800 mt-0.5">{value}</p>
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+      <p className="mt-0.5 break-words text-sm font-bold text-foreground tabular-nums">{value}</p>
     </div>
   )
 }
 
 // ─── Payment method option ────────────────────────────────────────────────────────────────────────────────────────────
 function Field({
-  label, required, error, children, className,
-}: { label: string; required?: boolean; error?: string; children: React.ReactNode; className?: string }) {
+  name, label, required, error, children, className,
+}: { name: string; label: string; required?: boolean; error?: string; children: React.ReactNode; className?: string }) {
   return (
     <div className={cn("space-y-1.5", className)}>
-      <label className="block text-sm font-semibold text-gray-700">
-        {label}{required && <span className="ml-0.5 text-primary">*</span>}
+      <label htmlFor={`booking-${name}`} className="block text-sm font-semibold text-foreground">
+        {label}{required && <span className="ml-0.5 text-primary" aria-hidden>*</span>}
       </label>
       {children}
       {error && (
-        <p className="text-xs text-red-500 flex items-center gap-1">
-          <AlertCircle className="h-3 w-3" />{error}
+        <p id={`booking-${name}-error`} role="alert" className="flex items-center gap-1 text-xs text-red-700">
+          <AlertCircle className="size-3" aria-hidden />{error}
         </p>
       )}
     </div>
@@ -217,23 +215,26 @@ function Field({
 }
 
 function TextInput({
-  value, onChange, placeholder, type = "text", error, autoComplete,
+  name, value, onChange, placeholder, type = "text", error, autoComplete,
 }: {
-  value: string; onChange: (v: string) => void; placeholder?: string
+  name: string; value: string; onChange: (v: string) => void; placeholder?: string
   type?: string; error?: string; autoComplete?: string
 }) {
   return (
-    <input
+    <Input
+      id={`booking-${name}`}
+      name={name}
       type={type}
+      inputMode={type === "tel" ? "tel" : undefined}
+      spellCheck={type === "email" ? false : undefined}
       value={value}
       onChange={e => onChange(e.target.value)}
       placeholder={placeholder}
-      autoComplete={autoComplete}
-      className={cn(
-        "w-full rounded-xl border-2 bg-gray-50/50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition-all duration-200 font-medium",
-        "focus:border-primary focus:bg-primary/5 hover:border-gray-300",
-        error ? "border-red-400" : "border-gray-200",
-      )}
+      autoComplete={autoComplete || "off"}
+      required
+      aria-invalid={Boolean(error)}
+      aria-describedby={error ? `booking-${name}-error` : undefined}
+      className="h-11 bg-card"
     />
   )
 }
@@ -788,7 +789,11 @@ export default function BookingPage() {
       if (!otherPhone.trim()) e.otherPhone = "Vui lòng nhập SĐT người chơi"
     }
     setErrors(e)
-    return Object.keys(e).length === 0
+    const firstInvalidField = Object.keys(e)[0]
+    if (firstInvalidField) {
+      requestAnimationFrame(() => document.getElementById(`booking-${firstInvalidField}`)?.focus())
+    }
+    return !firstInvalidField
   }
 
   const handleApplyDiscount = () => {
@@ -1195,7 +1200,7 @@ export default function BookingPage() {
           <InfoRow label="Số người" value={`${people} người`} />
           {booking.slots.length > 0 && (
             <div>
-              <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold mb-1.5">Slot đã chọn</p>
+              <p className="mb-1.5 text-xs font-semibold text-muted-foreground">Khung giờ đã chọn</p>
               <div className="flex flex-wrap gap-1">
                 {booking.slots.map(s => (
                   <span key={s} className="inline-flex items-center rounded-md bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">{s}</span>
@@ -1206,9 +1211,9 @@ export default function BookingPage() {
         </div>
       )}
 
-      <div className="border-t border-gray-100 pt-3 space-y-2">
-        <div className="flex justify-between text-sm text-gray-600">
-          <span>{booking.slotCount} slot × {formatVND(booking.price)}</span>
+      <div className="space-y-2 border-t pt-3 tabular-nums">
+        <div className="flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
+          <span>{booking.slotCount} giờ × {formatVND(booking.price)}</span>
           <span className="font-semibold text-gray-800">{formatVND(booking.totalPrice)}</span>
         </div>
         {racketRental && (
@@ -1225,9 +1230,9 @@ export default function BookingPage() {
         )}
       </div>
 
-      <div className="border-t border-gray-200 pt-3 flex justify-between items-baseline">
-        <span className="text-sm font-semibold text-gray-600">Tổng cộng</span>
-        <span className="font-serif font-extrabold text-xl text-primary">{formatVND(total)}</span>
+      <div className="flex items-baseline justify-between gap-2 border-t pt-3">
+        <span className="text-sm font-semibold text-foreground">Tổng cộng</span>
+        <span className="font-heading text-xl font-extrabold text-primary tabular-nums">{formatVND(total)}</span>
       </div>
     </div>
   )
@@ -1237,21 +1242,15 @@ export default function BookingPage() {
         <Navbar />
 
         <main className="flex-1 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-10">
-          {/* Header strip */}
-          <div className="bg-white border-b border-gray-100">
-            <div className="mx-auto max-w-5xl px-4 py-6">
-              <h1 className="font-serif text-2xl font-extrabold text-foreground mb-1">Đặt sân cầu lông</h1>
-              <p className="text-sm text-gray-500">{booking.courtName} · {booking.branch}</p>
-              <div className="mt-5">
-                <Stepper step={step} />
-              </div>
-            </div>
+          <div className="mx-auto max-w-5xl px-4 pt-5 sm:pt-7">
+            <PageHeading title="Đặt sân cầu lông" description={`${booking.courtName} · ${booking.branch}`} />
           </div>
 
           <div className="mx-auto grid max-w-5xl grid-cols-1 gap-5 px-4 py-5 sm:py-7 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6">
 
             {/* ── Main content ── */}
             <div className="min-w-0 space-y-5">
+              <Stepper step={step} />
 
               {/* ── STEP 0: Confirm ── */}
               {step === 0 && (
@@ -1274,7 +1273,7 @@ export default function BookingPage() {
                   {/* Booking info */}
                   <Section title="Thông tin đặt sân" icon={FileText}>
                     <div className="flex items-center justify-between mb-5">
-                      <p className="text-xs text-gray-400">Thời gian giữ chỗ (5 phút)</p>
+                      <p className="text-sm text-muted-foreground">Thời gian giữ chỗ (5 phút)</p>
                       <Countdown onExpire={() => setSessionExpired(true)} />
                     </div>
                     <div className="grid grid-cols-2 gap-x-6 gap-y-4">
@@ -1283,12 +1282,12 @@ export default function BookingPage() {
                       <InfoRow label="Cơ sở" value={booking.branch} />
                       <InfoRow label="Thời gian" value={booking.timeRange} />
                       <InfoRow label="Ngày" value={booking.date} />
-                      <InfoRow label="Số slot" value={`${booking.slotCount} slot`} />
+                      <InfoRow label="Thời lượng" value={`${booking.slotCount} giờ`} />
                     </div>
 
                     {booking.slots.length > 0 && (
                       <div className="mt-5 pt-4 border-t border-gray-100">
-                        <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold mb-2">Slot đã chọn</p>
+                        <p className="mb-2 text-xs font-semibold text-muted-foreground">Khung giờ đã chọn</p>
                         <div className="flex flex-wrap gap-1.5">
                           {booking.slots.map(s => (
                             <span key={s} className="inline-flex items-center rounded-lg bg-brand-surface/5 border border-brand-surface/10 px-2.5 py-1 text-xs font-semibold text-foreground">{s}</span>
@@ -1304,24 +1303,30 @@ export default function BookingPage() {
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-sm font-semibold text-gray-800">Số người chơi</p>
-                        <p className="text-xs text-gray-400 mt-0.5">Tối đa 6 người/sân</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">Tối đa 6 người/sân</p>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <button
+                      <div className="flex items-center gap-2">
+                        <Button
                           type="button"
+                          variant="outline"
+                          size="icon"
+                          aria-label="Giảm số người chơi"
                           onClick={() => setPeople(Math.max(1, people - 1))}
-                          className="h-8 w-8 rounded-full border-2 border-gray-200 flex items-center justify-center text-gray-600 hover:border-primary hover:text-primary transition-colors"
+                          disabled={people <= 1}
                         >
-                          <Minus className="h-3.5 w-3.5" />
-                        </button>
-                        <span className="text-lg font-bold text-gray-900 w-6 text-center">{people}</span>
-                        <button
+                          <Minus className="size-4" aria-hidden />
+                        </Button>
+                        <output aria-label="Số người chơi" className="w-5 text-center text-lg font-bold tabular-nums">{people}</output>
+                        <Button
                           type="button"
+                          variant="outline"
+                          size="icon"
+                          aria-label="Tăng số người chơi"
                           onClick={() => setPeople(Math.min(6, people + 1))}
-                          className="h-8 w-8 rounded-full border-2 border-gray-200 flex items-center justify-center text-gray-600 hover:border-primary hover:text-primary transition-colors"
+                          disabled={people >= 6}
                         >
-                          <Plus className="h-3.5 w-3.5" />
-                        </button>
+                          <Plus className="size-4" aria-hidden />
+                        </Button>
                       </div>
                     </div>
 
@@ -1330,7 +1335,7 @@ export default function BookingPage() {
                       <label className="flex items-center justify-between cursor-pointer">
                         <div>
                           <p className="text-sm font-semibold text-gray-800">Thuê vợt cầu lông</p>
-                          <p className="text-xs text-gray-400 mt-0.5">+{formatVND(50000)}/bộ · Vợt chính hãng Yonex</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">+{formatVND(50000)}/bộ · Vợt chính hãng Yonex</p>
                         </div>
                         <Checkbox
                           checked={racketRental}
@@ -1342,26 +1347,29 @@ export default function BookingPage() {
 
                     {/* Note */}
                     <div className="mt-4 pt-4 border-t border-gray-100">
-                      <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                        <FileText className="inline h-3.5 w-3.5 mr-1 text-gray-400" />
+                      <label htmlFor="booking-note" className="mb-1.5 block text-sm font-semibold text-foreground">
+                        <FileText className="mr-1 inline size-3.5 text-muted-foreground" aria-hidden />
                         Ghi chú
                       </label>
                       <textarea
-                        placeholder="Ví dụ: Cần thêm nước uống, đến sớm 15 phút..."
+                        id="booking-note"
+                        name="note"
+                        placeholder="Ví dụ: Cần thêm nước uống…"
                         value={note}
                         onChange={(e) => setNote(e.target.value)}
                         rows={3}
-                        className="w-full rounded-xl border-2 border-gray-200 bg-gray-50/50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition-all duration-200 resize-none focus:border-primary focus:bg-primary/5"
+                        className="w-full resize-y rounded-md border border-input bg-card px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground sm:text-sm"
                       />
                     </div>
                   </Section>
 
-                  <button
+                  <Button
+                    type="button"
                     onClick={() => setStep(1)}
-                    className="w-full flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-hover py-4 text-sm font-bold text-white shadow-lg shadow-primary/30 hover:shadow-xl hover:shadow-primary/40 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
+                    className="hidden w-full lg:flex"
                   >
-                    Tiếp tục <ChevronRight className="h-4 w-4" />
-                  </button>
+                    Tiếp tục <ChevronRight className="size-4" aria-hidden />
+                  </Button>
                 </>
               )}
 
@@ -1391,8 +1399,9 @@ export default function BookingPage() {
 
                   <Section title="Thông tin liên hệ" icon={Users}>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <Field label="Họ và tên" required error={errors.contactName}>
+                      <Field name="contactName" label="Họ và tên" required error={errors.contactName}>
                         <TextInput
+                          name="contactName"
                           value={contactName}
                           onChange={v => { setContactName(v); setErrors(p => ({ ...p, contactName: '' })) }}
                           placeholder="Nguyễn Văn A"
@@ -1400,8 +1409,9 @@ export default function BookingPage() {
                           autoComplete="name"
                         />
                       </Field>
-                      <Field label="Số điện thoại" required error={errors.contactPhone}>
+                      <Field name="contactPhone" label="Số điện thoại" required error={errors.contactPhone}>
                         <TextInput
+                          name="contactPhone"
                           type="tel"
                           value={contactPhone}
                           onChange={v => { setContactPhone(v); setErrors(p => ({ ...p, contactPhone: '' })) }}
@@ -1410,8 +1420,9 @@ export default function BookingPage() {
                           autoComplete="tel"
                         />
                       </Field>
-                      <Field label="Email" required error={errors.contactEmail} className="sm:col-span-2">
+                      <Field name="contactEmail" label="Email" required error={errors.contactEmail} className="sm:col-span-2">
                         <TextInput
+                          name="contactEmail"
                           type="email"
                           value={contactEmail}
                           onChange={v => { setContactEmail(v); setErrors(p => ({ ...p, contactEmail: '' })) }}
@@ -1420,47 +1431,46 @@ export default function BookingPage() {
                           autoComplete="email"
                         />
                       </Field>
-                      <Field label="Địa chỉ" required error={errors.contactAddress} className="sm:col-span-2">
-                        <div className={cn(
-                          "rounded-xl border-2 transition-all duration-200",
-                          errors.contactAddress ? "border-red-400" : "border-gray-200 hover:border-gray-300 focus-within:border-primary",
-                        )}>
-                          <AddressInput
-                            value={contactAddress}
-                            onChange={(val) => { setContactAddress(val); setErrors(p => ({ ...p, contactAddress: '' })) }}
-                            placeholder="Nhập địa chỉ của bạn"
-                            compact
-                          />
-                        </div>
-                        {errors.contactAddress && (
-                          <p className="text-xs text-red-500 flex items-center gap-1 mt-1">
-                            <AlertCircle className="h-3 w-3" />{errors.contactAddress}
-                          </p>
-                        )}
+                      <Field name="contactAddress" label="Địa chỉ" required error={errors.contactAddress} className="sm:col-span-2">
+                        <AddressInput
+                          inputProps={{
+                            id: "booking-contactAddress",
+                            name: "contactAddress",
+                            autoComplete: "street-address",
+                            required: true,
+                            "aria-invalid": Boolean(errors.contactAddress),
+                            "aria-describedby": errors.contactAddress ? "booking-contactAddress-error" : undefined,
+                          }}
+                          value={contactAddress}
+                          onChange={(val) => { setContactAddress(val); setErrors(p => ({ ...p, contactAddress: '' })) }}
+                          placeholder="Nhập địa chỉ của bạn…"
+                          compact
+                        />
                       </Field>
                     </div>
 
                     {/* Book for other */}
                     <div className="mt-5 pt-4 border-t border-gray-100 flex items-center gap-3">
-                      <Switch checked={bookForOther} onCheckedChange={setBookForOther} />
+                      <Switch id="booking-for-other" checked={bookForOther} onCheckedChange={setBookForOther} />
                       <div>
-                        <p className="text-sm font-semibold text-gray-800">Đặt hộ người khác</p>
-                        <p className="text-xs text-gray-400">Người chơi khác với người đặt sân</p>
+                        <label htmlFor="booking-for-other" className="flex min-h-11 items-center text-sm font-semibold text-foreground">Đặt hộ người khác</label>
                       </div>
                     </div>
 
                     {bookForOther && (
                       <div className="mt-4 pl-4 border-l-2 border-primary/30 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <Field label="Họ tên người chơi" required error={errors.otherName}>
+                        <Field name="otherName" label="Họ tên người chơi" required error={errors.otherName}>
                           <TextInput
+                            name="otherName"
                             value={otherName}
                             onChange={v => { setOtherName(v); setErrors(p => ({ ...p, otherName: '' })) }}
                             placeholder="Tên người chơi"
                             error={errors.otherName}
                           />
                         </Field>
-                        <Field label="SĐT người chơi" required error={errors.otherPhone}>
+                        <Field name="otherPhone" label="SĐT người chơi" required error={errors.otherPhone}>
                           <TextInput
+                            name="otherPhone"
                             type="tel"
                             value={otherPhone}
                             onChange={v => { setOtherPhone(v); setErrors(p => ({ ...p, otherPhone: '' })) }}
@@ -1474,14 +1484,14 @@ export default function BookingPage() {
 
                   {/* Notification preference */}
                   <Section title="Nhận thông báo qua" icon={Bell}>
-                    <RadioGroup value={notifPref} onValueChange={setNotifPref} className="flex gap-3">
+                    <RadioGroup aria-label="Nhận thông báo qua" value={notifPref} onValueChange={setNotifPref} className="grid grid-cols-3 gap-2">
                       {[
                         { value: "sms",   label: "SMS" },
                         { value: "email", label: "Email" },
                         { value: "zalo",  label: "Zalo" },
                       ].map(o => (
                         <label key={o.value} className={cn(
-                          "flex-1 flex items-center justify-center gap-2 rounded-xl border-2 py-3 text-sm font-semibold cursor-pointer transition-all",
+                          "flex min-h-11 items-center justify-center gap-2 rounded-md border py-2 text-sm font-semibold transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring",
                           notifPref === o.value
                             ? "border-primary bg-primary/5 text-primary"
                             : "border-gray-200 text-gray-600 hover:border-gray-300",
@@ -1494,26 +1504,28 @@ export default function BookingPage() {
                   </Section>
 
                   {submitError && (
-                    <div className="flex items-center gap-2.5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3.5 text-sm text-red-700">
+                    <div role="alert" className="flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3.5 text-sm text-red-700">
                       <AlertCircle className="h-4 w-4 shrink-0" />
                       {submitError}
                     </div>
                   )}
 
                   <div className="flex gap-3">
-                    <button
+                    <Button
+                      type="button"
+                      variant="outline"
                       onClick={() => setStep(0)}
-                      className="flex items-center gap-2 rounded-2xl border-2 border-gray-200 bg-white px-6 py-3.5 text-sm font-bold text-gray-600 hover:border-gray-300 hover:bg-gray-50 transition-all"
                     >
                       Quay lại
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      type="button"
                       onClick={proceedToPaymentStep}
                       disabled={holdingSlot}
-                      className="flex-1 flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-hover py-3.5 text-sm font-bold text-white shadow-lg shadow-primary/30 hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
+                      className="hidden flex-1 lg:flex"
                     >
-                      {holdingSlot ? <><Loader2 className="h-4 w-4 animate-spin" /> Đang giữ chỗ...</> : <>Tiếp tục <ChevronRight className="h-4 w-4" /></>}
-                    </button>
+                      {holdingSlot ? <><Loader2 className="size-4 motion-safe:animate-spin" aria-hidden /> Đang giữ chỗ…</> : <>Tiếp tục <ChevronRight className="size-4" aria-hidden /></>}
+                    </Button>
                   </div>
                 </>
               )}
@@ -1533,20 +1545,24 @@ export default function BookingPage() {
 
                   {/* Discount */}
                   <Section title="Mã giảm giá" icon={BadgePercent}>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <div className={cn(
-                        "flex-1 flex items-center rounded-xl border-2 transition-all duration-200 bg-gray-50/50",
+                        "flex min-w-0 flex-1 items-center rounded-md border bg-card transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring",
                         discountApplied
                           ? "border-primary bg-red-50/30"
                           : "border-gray-200 focus-within:border-primary",
                       )}>
-                        <Tag className="h-4 w-4 ml-3 text-gray-400 shrink-0" />
+                        <Tag className="ml-3 size-4 shrink-0 text-muted-foreground" aria-hidden />
                         <input
-                          placeholder="Nhập mã giảm giá (thử: GIAM10)"
+                          name="discountCode"
+                          aria-label="Mã giảm giá"
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder="Ví dụ: GIAM10…"
                           value={discountCode}
                           onChange={e => setDiscountCode(e.target.value)}
                           disabled={discountApplied}
-                          className="flex-1 bg-transparent px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none font-medium"
+                          className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-base font-medium text-foreground outline-none placeholder:text-muted-foreground sm:text-sm"
                         />
                         {discountApplied && <Check className="h-4 w-4 mr-3 text-primary shrink-0" />}
                       </div>
@@ -1572,33 +1588,33 @@ export default function BookingPage() {
 
                   {/* Payment methods */}
                   <Section title="Phương thức thanh toán" icon={CreditCard}>
-                    <RadioGroup value={paymentMethod} onValueChange={setPaymentMethod} className="space-y-2.5">
+                    <RadioGroup aria-label="Phương thức thanh toán" value={paymentMethod} onValueChange={setPaymentMethod} className="gap-2">
                       {PAY_METHODS.map(m => {
                         const Icon = m.icon
                         const selected = paymentMethod === m.value
                         return (
                           <label key={m.value} className={cn(
-                            "flex items-center gap-4 rounded-2xl border-2 px-4 py-3.5 cursor-pointer transition-all duration-150",
+                            "flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-3 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring sm:px-4",
                             selected
                               ? "border-primary bg-primary/5"
-                              : "border-gray-100 bg-gray-50/50 hover:border-gray-200",
+                              : "bg-card hover:border-primary",
                           )}>
                             <RadioGroupItem value={m.value} className="sr-only" />
                             <div className={cn(
-                              "h-10 w-10 rounded-xl flex items-center justify-center shrink-0 transition-colors",
-                              selected ? "bg-primary text-white" : "bg-white border border-gray-200 text-gray-500",
+                              "grid size-9 shrink-0 place-items-center rounded-md transition-colors",
+                              selected ? "bg-primary text-white" : "bg-muted text-muted-foreground",
                             )}>
-                              <Icon className="h-5 w-5" />
+                              <Icon className="size-5" aria-hidden />
                             </div>
-                            <div className="flex-1">
-                              <p className={cn("text-sm font-bold", selected ? "text-primary" : "text-gray-800")}>{m.label}</p>
-                              <p className="text-xs text-gray-400">{m.desc}</p>
+                            <div className="min-w-0 flex-1">
+                              <p className={cn("break-words text-sm font-bold", selected ? "text-primary" : "text-foreground")}>{m.label}</p>
+                              <p className="break-words text-xs text-muted-foreground">{m.desc}</p>
                             </div>
                             <div className={cn(
-                              "h-5 w-5 rounded-full border-2 flex items-center justify-center transition-colors",
+                              "grid size-5 shrink-0 place-items-center rounded-full border-2 transition-colors",
                               selected ? "border-primary bg-primary" : "border-gray-300",
                             )}>
-                              {selected && <Check className="h-3 w-3 text-white" />}
+                              {selected && <Check className="size-3 text-white" aria-hidden />}
                             </div>
                           </label>
                         )
@@ -1619,98 +1635,93 @@ export default function BookingPage() {
                   </Section>
 
                   {/* Agreement */}
-                  <label className="flex items-start gap-3 cursor-pointer">
+                  <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border bg-card p-3">
                     <Checkbox
                       checked={agreed}
                       onCheckedChange={(v) => setAgreed(!!v)}
                       className="mt-0.5 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                     />
-                    <span className="text-sm text-gray-500 leading-relaxed">
+                    <span className="text-sm leading-relaxed text-muted-foreground">
                       Tôi đồng ý với{" "}
-                      <span className="text-primary font-semibold underline cursor-pointer">điều khoản sử dụng</span>
+                      <span className="font-semibold text-foreground">điều khoản sử dụng</span>
                       {" "}và{" "}
-                      <span className="text-primary font-semibold underline cursor-pointer">chính sách hoàn tiền</span>
+                      <span className="font-semibold text-foreground">chính sách hoàn tiền</span>
                     </span>
                   </label>
 
                   {/* Error */}
                   {submitError && (
-                    <div className="flex items-center gap-2.5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3.5 text-sm text-red-700">
+                    <div role="alert" className="flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3.5 text-sm text-red-700">
                       <AlertCircle className="h-4 w-4 shrink-0" />
                       {submitError}
                     </div>
                   )}
 
                   <div className="flex gap-3">
-                    <button
+                    <Button
+                      type="button"
+                      variant="outline"
                       onClick={() => setStep(1)}
-                      className="flex items-center gap-2 rounded-2xl border-2 border-gray-200 bg-white px-6 py-3.5 text-sm font-bold text-gray-600 hover:border-gray-300 hover:bg-gray-50 transition-all"
                     >
                       Quay lại
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      type="button"
                       onClick={handleSubmit}
                       disabled={!agreed || submitting}
-                      className={cn(
-                        "flex-1 flex items-center justify-center gap-2.5 rounded-2xl py-3.5 text-sm font-bold text-white transition-all duration-200",
-                        "bg-gradient-to-r from-primary to-primary-hover shadow-lg shadow-primary/30",
-                        "hover:shadow-xl hover:shadow-primary/40 hover:-translate-y-0.5 active:translate-y-0",
-                        "disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0",
-                      )}
+                      className="hidden flex-1 lg:flex"
                     >
                       {submitting
-                        ? <><Loader2 className="h-4 w-4 animate-spin" /> Đang xử lý...</>
-                        : <><Lock className="h-4 w-4" /> Thanh toán {formatVND(total)}</>
+                        ? <><Loader2 className="size-4 motion-safe:animate-spin" aria-hidden /> Đang xử lý…</>
+                        : <><Lock className="size-4" aria-hidden /> Thanh toán {formatVND(total)}</>
                       }
-                    </button>
+                    </Button>
                   </div>
                 </>
               )}
             </div>
 
             {/* ── Desktop sidebar ── */}
-            <div className="hidden lg:block">
-              <div className="sticky top-24">
-                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                  <div className="bg-brand-surface px-6 py-4">
-                    <h3 className="font-serif font-bold text-white text-base">Tóm tắt đơn đặt</h3>
+            <aside className="hidden lg:block" aria-label="Tóm tắt đơn đặt">
+              <div className="sticky top-24 overflow-hidden rounded-xl border bg-card">
+                  <div className="border-b bg-muted/45 px-6 py-4">
+                    <h2 className="font-heading text-base font-bold">Tóm tắt đơn đặt</h2>
                   </div>
                   <div className="px-6 py-5">
                     <OrderSummary />
                   </div>
-                </div>
               </div>
-            </div>
+            </aside>
           </div>
         </main>
 
         {/* ── Mobile price bar ── */}
-        <div data-mobile-action-bar="" className="mobile-action-bar fixed inset-x-0 bottom-0 z-40 border-t border-gray-100 bg-white/95 shadow-xl backdrop-blur-sm lg:hidden">
+        <div data-mobile-action-bar="" className="mobile-action-bar fixed inset-x-0 bottom-0 z-40 border-t bg-card shadow-lg lg:hidden">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
-              <p className="text-xs text-gray-400">{booking.slotCount} slot · {booking.courtName}</p>
-              <p className="font-serif font-extrabold text-lg text-primary">{formatVND(total)}</p>
+              <p className="break-words text-xs text-muted-foreground">{booking.slotCount} giờ · {booking.courtName}</p>
+              <p className="font-heading text-lg font-extrabold text-primary tabular-nums">{formatVND(total)}</p>
             </div>
             {step < 2 ? (
-              <button
+              <Button
+                type="button"
                 onClick={() => {
                   if (step === 0) setStep(1)
                   else if (step === 1) proceedToPaymentStep()
                 }}
                 disabled={holdingSlot}
-                className="flex min-h-11 shrink-0 items-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-hover px-4 py-2.5 text-sm font-bold text-white shadow-md"
               >
-                {holdingSlot ? <Loader2 className="h-4 w-4 animate-spin" /> : <>Tiếp <ChevronRight className="h-4 w-4" /></>}
-              </button>
+                {holdingSlot ? <><Loader2 className="size-4 motion-safe:animate-spin" aria-hidden /> Đang giữ chỗ…</> : <>Tiếp tục <ChevronRight className="size-4" aria-hidden /></>}
+              </Button>
             ) : (
-              <button
+              <Button
+                type="button"
                 onClick={handleSubmit}
                 disabled={!agreed || submitting}
-                className="flex min-h-11 shrink-0 items-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-hover px-4 py-2.5 text-sm font-bold text-white shadow-md disabled:opacity-60"
               >
-                {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+                {submitting ? <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden /> : <Lock className="size-4" aria-hidden />}
                 Thanh toán
-              </button>
+              </Button>
             )}
           </div>
         </div>

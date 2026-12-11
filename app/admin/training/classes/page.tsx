@@ -7,12 +7,15 @@ import {
   CalendarPlus,
   Check,
   Edit3,
+  ListFilter,
   Plus,
   RefreshCw,
   Trash2,
   X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { PageHeading } from "@/components/ui/page-heading"
 import { ClassScheduleTimeline, trainingWeekStart, useTrainingSchedulePreview } from "@/components/training/class-schedule-timeline"
 import { TrainingPagination, useTrainingPagination } from "@/components/training/training-pagination"
 import { useBusinessDate, useLiveRefresh } from "@/hooks/use-live-refresh"
@@ -44,6 +47,7 @@ import { groupTrainingClasses, TrainingClassCard } from "./class-list"
 import { ClassMakeupQueue } from "./class-makeup-queue"
 
 const ORDERED_DAYS = [1, 2, 3, 4, 5, 6, 0]
+const filterClassName = "min-h-11 w-full min-w-0 rounded-lg border border-border bg-card px-3 text-base font-medium text-foreground sm:text-sm"
 function normalize24hTime(raw: string): string {
   const digits = raw.replace(/\D/g, "")
   if (digits.length === 0) return ""
@@ -71,7 +75,7 @@ function Time24Select({
   ariaDescribedBy,
   ariaInvalid,
   required,
-  className = "block min-h-10 w-full min-w-0 rounded-lg border border-border bg-white px-2.5 text-base tabular-nums",
+  className = "block min-h-11 w-full min-w-0 rounded-lg border border-border bg-card px-2.5 text-base tabular-nums",
 }: {
   value: string
   onChange: (val: string) => void
@@ -92,7 +96,8 @@ function Time24Select({
       type="text"
       inputMode="numeric"
       maxLength={5}
-      placeholder="HH:mm"
+      placeholder="HH:mm…"
+      autoComplete="off"
       required={required}
       aria-label={ariaLabel}
       aria-describedby={ariaDescribedBy}
@@ -263,6 +268,17 @@ export default function AdminTrainingClassesPage() {
   const [deleteClassTarget, setDeleteClassTarget] = useState<TrainingClassItem | null>(null)
   const [deletingClass, setDeletingClass] = useState(false)
   const [deleteClassErr, setDeleteClassErr] = useState("")
+  const listHeadingRef = useRef<HTMLHeadingElement>(null)
+  const modalHeadingRef = useRef<HTMLHeadingElement>(null)
+  const timetableRef = useRef<HTMLDivElement>(null)
+  const dialogOpenerRef = useRef<HTMLElement | null>(null)
+  const restoreDialogFocus = (event: Event) => {
+    event.preventDefault()
+    const opener = dialogOpenerRef.current
+    dialogOpenerRef.current = null
+    if (opener?.isConnected) opener.focus()
+    else listHeadingRef.current?.focus()
+  }
 
   const classRequest = useRef(0)
   const loadAll = useCallback(async (background = false) => {
@@ -483,20 +499,19 @@ export default function AdminTrainingClassesPage() {
           </p>
         )}
         {draft ? (
-          <fieldset disabled={savingSession} className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3">
+          <fieldset disabled={savingSession} className="min-w-0 space-y-3 rounded-lg border border-border bg-muted/45 p-3">
             <legend className="px-1 font-semibold text-zinc-900">Sửa buổi ngày {formatSessionDate(draft.date)}</legend>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               <label className="min-w-0 space-y-1 text-xs font-medium text-zinc-700">
                 <span>Ngày học</span>
-                <input type="date" min={today} value={draft.newDate} onChange={(e) => updateDraft("newDate", e.target.value)}
-                  className="block min-h-10 w-full rounded-lg border border-border bg-white px-2 text-base" />
+                <input type="date" name="newDate" min={today} value={draft.newDate} onChange={(e) => updateDraft("newDate", e.target.value)}
+                  className="block min-h-11 w-full min-w-0 rounded-lg border border-border bg-card px-2 text-base" />
               </label>
               <label className="min-w-0 space-y-1 text-xs font-medium text-zinc-700">
                 <span>Bắt đầu</span>
                 <Time24Select
                   value={draft.timeStart}
                   onChange={(val) => updateDraft("timeStart", val)}
-                  className="block min-h-10 w-full rounded-lg border border-border bg-white px-2 text-base tabular-nums"
                 />
               </label>
               <label className="min-w-0 space-y-1 text-xs font-medium text-zinc-700">
@@ -504,13 +519,12 @@ export default function AdminTrainingClassesPage() {
                 <Time24Select
                   value={draft.timeEnd}
                   onChange={(val) => updateDraft("timeEnd", val)}
-                  className="block min-h-10 w-full rounded-lg border border-border bg-white px-2 text-base tabular-nums"
                 />
               </label>
               <label className="min-w-0 space-y-1 text-xs font-medium text-zinc-700">
                 <span>Sân của buổi học</span>
-                <select value={draft.courtId} onChange={(e) => updateDraft("courtId", e.target.value)}
-                  className="block min-h-10 w-full rounded-lg border border-border bg-white px-2 text-base">
+                <select name="sessionCourtId" value={draft.courtId} onChange={(e) => updateDraft("courtId", e.target.value)}
+                  className="block min-h-11 w-full min-w-0 rounded-lg border border-border bg-card px-2 text-base">
                   <option value="">Chọn sân</option>
                   {courts.filter((court) => court.branchId === editing.branchId).map((court) => (
                     <option key={court.id} value={court.id}>{court.name}</option>
@@ -536,16 +550,16 @@ export default function AdminTrainingClassesPage() {
               <p className="text-xs text-zinc-700">Các phiếu xin nghỉ của ngày cũ sẽ được hủy khi dời buổi.</p>
             )}
             <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" disabled={savingSession || sessionBlocked} onClick={saveSessionSchedule}>
-                {savingSession ? "Đang lưu..." : "Lưu riêng buổi này"}
+              <Button type="button" disabled={savingSession || sessionBlocked} onClick={saveSessionSchedule}>
+                {savingSession ? "Đang lưu…" : "Lưu riêng buổi này"}
               </Button>
-              <Button type="button" size="sm" variant="outline" onClick={() => { setSessionDraft(null); setSessionFeedback(null) }}>
+              <Button type="button" variant="outline" onClick={() => { setSessionDraft(null); setSessionFeedback(null) }}>
                 Hủy đổi buổi
               </Button>
             </div>
           </fieldset>
         ) : confirmCancel ? (
-          <fieldset disabled={savingSession} className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3">
+          <fieldset disabled={savingSession} className="min-w-0 space-y-3 rounded-lg border border-red-200 bg-red-50 p-3">
             <legend className="px-1 font-semibold text-red-900">Hủy buổi ngày {formatSessionDate(date)}</legend>
             <p className="text-sm text-zinc-800">
               {hours.timeStart}–{hours.timeEnd}
@@ -553,10 +567,10 @@ export default function AdminTrainingClassesPage() {
               {(approved > 0 || pending > 0) && " Các phiếu xin nghỉ của buổi này cũng sẽ được hủy."}
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" variant="destructive" onClick={() => confirmCancelSession(date)}>
-                {savingSession ? "Đang hủy..." : "Xác nhận hủy buổi"}
+              <Button type="button" variant="destructive" onClick={() => confirmCancelSession(date)}>
+                {savingSession ? "Đang hủy…" : "Xác nhận hủy buổi"}
               </Button>
-              <Button type="button" size="sm" variant="outline" onClick={() => { setCancelSessionDate(null); setSessionFeedback(null) }}>
+              <Button type="button" variant="outline" onClick={() => { setCancelSessionDate(null); setSessionFeedback(null) }}>
                 Quay lại
               </Button>
             </div>
@@ -564,7 +578,7 @@ export default function AdminTrainingClassesPage() {
         ) : !inactive && (
           <div className="flex flex-wrap gap-2">
             {date >= today && (
-              <Button type="button" size="sm" variant="outline" disabled={editingBlocked} onClick={() => {
+              <Button type="button" variant="outline" disabled={editingBlocked} onClick={() => {
                 const court = override?.courtId ?? weeklySlot?.courtId ?? editing.courtId
                 setSessionFeedback(null)
                 setSessionDraft({ date, newDate: date, timeStart: hours.timeStart, timeEnd: hours.timeEnd, courtId: court ? String(court) : "" })
@@ -572,7 +586,7 @@ export default function AdminTrainingClassesPage() {
                 {inCourtPicker ? "Chọn sân cho buổi này" : "Đổi ngày, giờ và sân"}
               </Button>
             )}
-            <Button type="button" size="sm" variant="outline" className="text-red-700" disabled={editingBlocked} onClick={() => {
+            <Button type="button" variant="outline" className="text-destructive" disabled={editingBlocked} onClick={() => {
               setSessionFeedback(null)
               setCancelSessionDate(date)
             }}>
@@ -586,9 +600,9 @@ export default function AdminTrainingClassesPage() {
               {feedback.message}
             </p>
             {feedback.queued && (
-              <Button type="button" size="sm" variant="outline" onClick={() => {
+              <Button type="button" variant="outline" onClick={() => {
+                dialogOpenerRef.current = document.getElementById("class-makeups")
                 setModalOpen(false)
-                requestAnimationFrame(() => document.getElementById("class-makeups")?.focus())
               }}>
                 Xem buổi chờ xếp bù
               </Button>
@@ -642,7 +656,7 @@ export default function AdminTrainingClassesPage() {
     setHoursDraft(null)
   }
 
-  const applySchedulePreset = (program: typeof audienceChoice | "private") => {
+  const applySchedulePreset = (_program: typeof audienceChoice | "private") => {
     if (editing || scheduleCustomized.current) return
     setHoursDraft(null)
   }
@@ -684,14 +698,14 @@ export default function AdminTrainingClassesPage() {
     }
     const res = editing
       ? await trainingApi.updateClass(editing.id, {
-          ...payload,
-          groupType,
-        })
+        ...payload,
+        groupType,
+      })
       : await trainingApi.createClass({
-          ...payload,
-          groupType: groupType ?? undefined,
-          packageId: addingTo?.packageId ?? undefined,
-        })
+        ...payload,
+        groupType: groupType ?? undefined,
+        packageId: addingTo?.packageId ?? undefined,
+      })
     setSaving(false)
     if (!res.success) {
       setError(res.message || "Không thể lưu lớp học")
@@ -806,117 +820,169 @@ export default function AdminTrainingClassesPage() {
       : null
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold text-zinc-900">Quản lý Lớp học &amp; Xếp lịch thứ</h1>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="outline" className="bg-white">
+    <div className="space-y-5 sm:space-y-6">
+      <PageHeading
+        title="Quản lý lớp học"
+        description="Xếp ca học, phân sân tập và quản lý lịch của học viên."
+        actions={(
+          <>
+            <Button asChild variant="outline" className="min-h-11">
               <Link href="/admin/training/trial-lessons?create=1">
-                <CalendarPlus className="h-4 w-4" />
+                <CalendarPlus aria-hidden />
                 Thêm lịch học thử
               </Link>
             </Button>
-            <Button onClick={() => openCreate()} disabled={loading} className="bg-red-600 hover:bg-red-700 text-white">
-              <Plus className="h-4 w-4" />
+            <Button type="button" aria-haspopup="dialog" onClick={(event) => {
+              dialogOpenerRef.current = event.currentTarget
+              openCreate()
+            }} disabled={loading} className="min-h-11">
+              <Plus aria-hidden />
               Tạo lớp học mới
             </Button>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Lọc theo loại lớp"
-            value={filterType}
-            onChange={(e) => setFilterType(e.target.value as "" | TrainingCategory)}
-            className="rounded-xl border border-border bg-white px-3 py-2 text-sm font-medium"
-          >
-            <option value="">Tất cả loại lớp</option>
-            {Object.entries(TRAINING_CATEGORY_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
-            ))}
-          </select>
-          <select
-            aria-label="Lọc theo cơ sở"
-            value={filterBranch}
-            onChange={(e) => { setFilterBranch(e.target.value); setFilterCourt("") }}
-            className="rounded-xl border border-border bg-white px-3 py-2 text-sm font-medium"
-          >
-            <option value="">Tất cả cơ sở</option>
-            {branches.map((branch) => (
-              <option key={branch.id} value={branch.id}>{branch.code} · {branch.name}</option>
-            ))}
-          </select>
-          <select
-            aria-label="Lọc theo sân tập"
-            value={filterCourt}
-            disabled={!filterBranch}
-            onChange={(e) => setFilterCourt(e.target.value)}
-            className="rounded-xl border border-border bg-white px-3 py-2 text-sm font-medium"
-          >
-            <option value="">Tất cả sân</option>
-            {courts.filter((court) => court.branchId === Number(filterBranch)).map((court) => (
-              <option key={court.id} value={court.id}>{court.name}</option>
-            ))}
-          </select>
-          <Button variant="outline" onClick={() => loadAll()}>
-            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
-            Làm mới
-          </Button>
-        </div>
-      </div>
+          </>
+        )}
+      />
 
       <ClassMakeupQueue courts={courts} today={today} revision={makeupRevision} />
 
-      <div className="grid gap-5 xl:auto-rows-fr xl:grid-cols-2">
-        {classPager.paginatedItems.map((group) => (
-          <TrainingClassCard
-            key={group.id}
-            group={group}
-            onAdd={openCreate}
-            onEdit={openEdit}
-            onEnroll={openEnrollModal}
-            onDelete={(cls) => {
-              setDeleteClassErr("")
-              setDeleteClassTarget(cls)
-            }}
-          />
-        ))}
-      </div>
-
-      {classPager.totalItems > 0 && (
-        <div className="rounded-2xl border border-border bg-white overflow-hidden shadow-sm">
-          <TrainingPagination
-            page={classPager.page}
-            totalPages={classPager.totalPages}
-            totalItems={classPager.totalItems}
-            pageSize={classPager.pageSize}
-            onPageChange={classPager.setPage}
-            onPageSizeChange={classPager.setPageSize}
-            itemLabel="lớp học"
-            pageSizeOptions={[6, 10, 20, 50]}
-          />
+      <section aria-labelledby="class-list-heading" className="min-w-0 space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="class-list-heading" ref={listHeadingRef} tabIndex={-1} className="scroll-mt-24 text-xl font-bold text-foreground">Danh sách lớp</h2>
+          <p role="status" className="text-sm font-medium tabular-nums text-muted-foreground">
+            {loading ? "Đang tải lớp học…" : `${classPager.totalItems} lớp học`}
+          </p>
         </div>
-      )}
+        <div className="grid min-w-0 gap-2.5 rounded-xl border border-border bg-card p-3 min-[420px]:grid-cols-2 sm:p-4 xl:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
+          <label className="grid min-w-0 content-start gap-1.5 text-sm font-semibold text-foreground">
+            Loại lớp
+            <select
+              name="category"
+              value={filterType}
+              onChange={(e) => setFilterType(e.target.value as "" | TrainingCategory)}
+              className={filterClassName}
+            >
+              <option value="">Tất cả loại lớp</option>
+              {Object.entries(TRAINING_CATEGORY_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </label>
+          <label className="grid min-w-0 content-start gap-1.5 text-sm font-semibold text-foreground">
+            Cơ sở
+            <select
+              name="branch"
+              value={filterBranch}
+              onChange={(e) => { setFilterBranch(e.target.value); setFilterCourt("") }}
+              className={filterClassName}
+            >
+              <option value="">Tất cả cơ sở</option>
+              {branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>{branch.code} · {branch.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="grid min-w-0 content-start gap-1.5 text-sm font-semibold text-foreground">
+            Sân tập
+            <select
+              name="court"
+              value={filterCourt}
+              disabled={!filterBranch}
+              onChange={(e) => setFilterCourt(e.target.value)}
+              className={`${filterClassName} disabled:bg-muted disabled:text-muted-foreground`}
+            >
+              <option value="">{filterBranch ? "Tất cả sân" : "Chọn cơ sở trước"}</option>
+              {courts.filter((court) => court.branchId === Number(filterBranch)).map((court) => (
+                <option key={court.id} value={court.id}>{court.name}</option>
+              ))}
+            </select>
+          </label>
+          <Button type="button" variant="outline" className="min-h-11 self-end" disabled={loading} onClick={() => loadAll()}>
+            <RefreshCw aria-hidden className={loading ? "motion-safe:animate-spin" : undefined} />
+            Làm mới
+          </Button>
+        </div>
+        <div className="grid items-start gap-4 2xl:grid-cols-2" aria-busy={loading}>
+          {classPager.paginatedItems.map((group) => (
+            <TrainingClassCard
+              key={group.id}
+              group={group}
+              onAdd={(cls, opener) => {
+                dialogOpenerRef.current = opener
+                openCreate(cls)
+              }}
+              onEdit={(cls, opener) => {
+                dialogOpenerRef.current = opener
+                openEdit(cls)
+              }}
+              onEnroll={(cls, opener) => {
+                dialogOpenerRef.current = opener
+                void openEnrollModal(cls)
+              }}
+              onDelete={(cls, opener) => {
+                dialogOpenerRef.current = opener
+                setDeleteClassErr("")
+                setDeleteClassTarget(cls)
+              }}
+            />
+          ))}
+          {!loading && classPager.totalItems === 0 && (
+            <div className="rounded-xl border border-dashed border-border bg-card p-5 text-sm text-muted-foreground 2xl:col-span-2">
+              <p className="flex items-center gap-2 font-semibold text-foreground"><ListFilter className="size-4" aria-hidden /> {filterType || filterBranch || filterCourt ? "Không có lớp phù hợp" : "Chưa có lớp học"}</p>
+              <p className="mt-1">{filterType || filterBranch || filterCourt ? "Thay đổi bộ lọc để xem các lớp khác." : "Tạo lớp học mới để bắt đầu xếp lịch."}</p>
+            </div>
+          )}
+        </div>
+        {classPager.totalItems > 0 && (
+          <div className="overflow-hidden rounded-xl border border-border bg-card">
+            <TrainingPagination
+              page={classPager.page}
+              totalPages={classPager.totalPages}
+              totalItems={classPager.totalItems}
+              pageSize={classPager.pageSize}
+              onPageChange={classPager.setPage}
+              onPageSizeChange={classPager.setPageSize}
+              itemLabel="lớp học"
+              pageSizeOptions={[6, 10, 20, 50]}
+            />
+          </div>
+        )}
+      </section>
 
       {/* Modal Tạo / Sửa lớp */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center training-modal-backdrop p-3 sm:p-4">
-          <div className="w-full min-w-0 max-w-[92rem] max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white px-4 pt-4 sm:px-6 sm:pt-6 shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold text-zinc-900">
+      <Dialog open={modalOpen} onOpenChange={(open) => { if (!open && !saving && !savingSession) setModalOpen(false) }}>
+        {modalOpen && (
+          <DialogContent showCloseButton={false} aria-describedby={undefined}
+            className="min-w-0 scroll-pb-28 bg-card pb-0 sm:max-w-[min(92rem,calc(100%-2rem))] sm:pb-0"
+            onInteractOutside={(event) => event.preventDefault()}
+            onOpenAutoFocus={(event) => { event.preventDefault(); modalHeadingRef.current?.focus({ preventScroll: true }) }}
+            onCloseAutoFocus={restoreDialogFocus}>
+            <DialogHeader className="flex-row items-start justify-between text-left">
+              <DialogTitle ref={modalHeadingRef} tabIndex={-1} className="min-w-0 self-center text-xl leading-snug wrap-break-word">
                 {editing ? `Sửa ca học · ${editing.name}` : addingTo ? `Thêm khung giờ · ${categoryName}` : "Tạo lớp học mới"}
-              </h2>
-              <button onClick={() => setModalOpen(false)} disabled={savingSession} type="button" aria-label="Đóng" className="grid size-11 shrink-0 place-items-center rounded-lg text-zinc-500 hover:bg-muted">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
+              </DialogTitle>
+              <Button onClick={() => setModalOpen(false)} disabled={saving || savingSession} type="button" variant="ghost" size="icon" aria-label="Đóng" className="size-11 shrink-0">
+                <X aria-hidden />
+              </Button>
+            </DialogHeader>
 
-            <form onSubmit={handleSaveClass} className="space-y-4">
+            {editing?.isActive && hasCourtsForWeek && validHours && (
+              <Button type="button" variant="outline" className="h-auto min-h-11 justify-self-start whitespace-normal text-left" onClick={() => {
+                timetableRef.current?.focus({ preventScroll: true })
+                timetableRef.current?.scrollIntoView({ block: "start", inline: "nearest" })
+              }}>
+                <CalendarDays aria-hidden /> Đến thời khóa biểu sân tập
+              </Button>
+            )}
+
+            <form onSubmit={handleSaveClass} autoComplete="off" className="min-w-0 space-y-4">
+              <section aria-labelledby="class-details-heading" className="space-y-3 rounded-xl border border-border p-3 sm:p-4">
+              <h3 id="class-details-heading" className="font-bold text-foreground">Thông tin ca học</h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="training-class-type" className="block text-xs font-semibold text-zinc-700 mb-1">Loại hình lớp *</label>
                   <select
                     id="training-class-type"
+                    name="classType"
                     value={classType}
                     disabled={Boolean(addingTo)}
                     onChange={(e) => {
@@ -931,7 +997,7 @@ export default function AdminTrainingClassesPage() {
                         applySchedulePreset(next === "monthly" ? audienceChoice : "private")
                       }
                     }}
-                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-base sm:text-sm font-medium"
+                    className={filterClassName}
                   >
                     <option value="monthly">Lớp chung</option>
                     <option value="private">Lớp riêng</option>
@@ -941,6 +1007,7 @@ export default function AdminTrainingClassesPage() {
                   <label htmlFor="training-class-audience" className="block text-xs font-semibold text-zinc-700 mb-1">Nhóm đối tượng *</label>
                   <select
                     id="training-class-audience"
+                    name="audience"
                     value={classType === "private" ? groupType ?? "" : audienceChoice}
                     disabled={Boolean(addingTo)}
                     onChange={(e) => {
@@ -958,7 +1025,7 @@ export default function AdminTrainingClassesPage() {
                         }
                       }
                     }}
-                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-base sm:text-sm font-medium"
+                    className={filterClassName}
                   >
                     {classType === "private" ? (
                       <>
@@ -982,59 +1049,73 @@ export default function AdminTrainingClassesPage() {
                 <label htmlFor="training-class-name" className="block text-xs font-semibold text-zinc-700 mb-1">Tên ca học *</label>
                 <input
                   id="training-class-name"
+                  name="className"
                   type="text"
                   required
                   placeholder={
                     classType === "monthly"
-                      ? `VD: ${categoryName} Vin`
-                      : "VD: Kèm riêng kỹ thuật nâng cao (HLV Tuấn)"
+                      ? `Ví dụ ${categoryName} Vin…`
+                      : "Ví dụ Kèm riêng kỹ thuật nâng cao…"
                   }
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm"
+                  className={filterClassName}
                 />
               </div>
+              </section>
 
+              <section aria-labelledby="class-fees-heading" className="space-y-3 rounded-xl border border-border p-3 sm:p-4">
+                <h3 id="class-fees-heading" className="font-bold text-foreground">Đơn giá học phí</h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                  <label htmlFor="training-class-price" className="block text-sm font-semibold text-zinc-700 mb-1">
                     Đơn giá mặc định / buổi (VNĐ) *
                   </label>
                   <input
+                    id="training-class-price"
+                    name="pricePerSession"
                     type="number"
                     min={0}
                     step={5000}
                     required
                     value={pricePerSession}
                     onChange={(e) => setPricePerSession(e.target.value)}
-                    className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm font-semibold"
+                    aria-describedby="training-class-price-help"
+                    className="min-h-11 w-full rounded-lg border border-border px-3 py-2 text-base font-semibold tabular-nums sm:text-sm"
                   />
-                  <p className="text-[11px] text-zinc-500 mt-1">
+                  <p id="training-class-price-help" className="mt-1 text-xs text-muted-foreground">
                     VD 150.000đ/buổi → 8 buổi/tháng = 1.200.000đ
                   </p>
                 </div>
                 {classType === "monthly" && (
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                    <label htmlFor="training-class-extra-fee" className="block text-sm font-semibold text-zinc-700 mb-1">
                       Phí buổi học lẻ phát sinh (VNĐ)
                     </label>
                     <input
+                      id="training-class-extra-fee"
+                      name="extraSessionFee"
                       type="number"
                       min={0}
                       step={5000}
                       value={extraSessionFee}
                       onChange={(e) => setExtraSessionFee(e.target.value)}
-                      className="w-full rounded-xl border border-border px-3 py-2 text-base sm:text-sm font-semibold"
+                      aria-describedby="training-class-extra-fee-help"
+                      className="min-h-11 w-full rounded-lg border border-border px-3 py-2 text-base font-semibold tabular-nums sm:text-sm"
                     />
-                    <p className="text-[11px] text-zinc-500 mt-1">Mặc định 150.000đ/buổi thu cuối giờ</p>
+                    <p id="training-class-extra-fee-help" className="mt-1 text-xs text-muted-foreground">Mặc định 150.000đ/buổi thu cuối giờ</p>
                   </div>
                 )}
               </div>
+              </section>
 
-              <div className="space-y-3">
+              <section aria-labelledby="class-assignments-heading" className="space-y-3 rounded-xl border border-border p-3 sm:p-4">
+                <h3 id="class-assignments-heading" className="font-bold text-foreground">Sân tập và huấn luyện viên</h3>
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">Cơ sở *</label>
+                  <label htmlFor="training-class-branch" className="block text-sm font-semibold text-zinc-700 mb-1">Cơ sở *</label>
                   <select
+                    id="training-class-branch"
+                    name="branchId"
                     value={branchId}
                     disabled={Boolean(addingTo)}
                     onChange={(e) => {
@@ -1043,7 +1124,7 @@ export default function AdminTrainingClassesPage() {
                       setDayHours((previous) => previous.map((slot) => ({ ...slot, courtId: undefined })))
                       setError("")
                     }}
-                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-base sm:text-sm"
+                    className={filterClassName}
                   >
                     <option value={0} disabled>Chọn cơ sở</option>
                     {branches.map((b) => (
@@ -1056,9 +1137,9 @@ export default function AdminTrainingClassesPage() {
 
                 <div>
                   <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <label className="block text-xs font-semibold text-zinc-700">
+                    <p id="training-class-coaches" className="block text-sm font-semibold text-zinc-700">
                       Huấn luyện viên của lớp <span className="font-normal text-zinc-500">(dùng cho ngày chưa phân công riêng)</span>
-                    </label>
+                    </p>
                     <span className="text-xs font-semibold text-red-700">
                       Đã chọn {coachIds.length} HLV
                     </span>
@@ -1068,7 +1149,7 @@ export default function AdminTrainingClassesPage() {
                       Chưa có tài khoản Huấn luyện viên nào.
                     </p>
                   ) : (
-                    <div className="flex flex-wrap gap-2 rounded-xl border border-border bg-zinc-50/70 p-2.5">
+                    <div role="group" aria-labelledby="training-class-coaches" className="flex flex-wrap gap-2 rounded-xl border border-border bg-muted/35 p-2.5">
                       {coaches.map((c) => {
                         const selected = coachIds.includes(c.id)
                         return (
@@ -1077,23 +1158,21 @@ export default function AdminTrainingClassesPage() {
                             type="button"
                             aria-pressed={selected}
                             onClick={() => toggleClassCoach(c.id)}
-                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-                              selected
-                                ? "border-red-600 bg-red-50 text-red-800 shadow-xs"
-                                : "border-border bg-white text-zinc-700 hover:border-zinc-400"
-                            }`}
+                            className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${selected
+                              ? "border-red-600 bg-red-50 text-red-800 shadow-xs"
+                              : "border-border bg-white text-zinc-700 hover:border-zinc-400"
+                              }`}
                           >
                             <span
-                              className={`flex h-4 w-4 items-center justify-center rounded border ${
-                                selected
-                                  ? "border-red-600 bg-red-600 text-white"
-                                  : "border-zinc-300 bg-white"
-                              }`}
+                              className={`flex h-4 w-4 items-center justify-center rounded border ${selected
+                                ? "border-red-600 bg-red-600 text-white"
+                                : "border-zinc-300 bg-white"
+                                }`}
                             >
                               {selected && <Check className="h-3 w-3" />}
                             </span>
                             <span>{c.fullName}</span>
-                            <span className="text-[11px] text-zinc-400">@{c.username}</span>
+                            <span className="text-xs text-muted-foreground">@{c.username}</span>
                           </button>
                         )
                       })}
@@ -1103,13 +1182,13 @@ export default function AdminTrainingClassesPage() {
 
                 <div>
                   <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                    <label className="block text-xs font-semibold text-zinc-700">
+                    <p id="training-class-courts" className="block text-sm font-semibold text-zinc-700">
                       Sân mặc định <span className="font-normal text-zinc-500">(cho các ngày chưa chọn sân riêng)</span>
-                    </label>
+                    </p>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-semibold text-red-700">Đã chọn {courtIds.length} sân</span>
                       {editing?.isActive && (
-                        <Button type="button" size="sm" variant="outline" aria-expanded={Boolean(courtPickerDate)}
+                        <Button type="button" variant="outline" aria-expanded={Boolean(courtPickerDate)}
                           aria-controls="class-court-picker" disabled={saving || savingSession} onClick={toggleCourtPicker}>
                           <CalendarDays className="size-4" aria-hidden /> Đặt sân theo ngày
                         </Button>
@@ -1125,13 +1204,14 @@ export default function AdminTrainingClassesPage() {
                       Cơ sở này chưa có sân nào.
                     </p>
                   ) : (
-                    <div className="flex flex-wrap gap-2 rounded-xl border border-border bg-zinc-50/70 p-2.5">
+                    <div role="group" aria-labelledby="training-class-courts" className="flex flex-wrap gap-2 rounded-xl border border-border bg-muted/35 p-2.5">
                       {branchCourts.map((ct) => {
                         const selected = courtIds.includes(ct.id)
                         return (
                           <button
                             key={ct.id}
                             type="button"
+                            aria-pressed={selected}
                             onClick={() => {
                               setCourtIds((prev) =>
                                 prev.includes(ct.id)
@@ -1140,18 +1220,16 @@ export default function AdminTrainingClassesPage() {
                               )
                               setError("")
                             }}
-                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-                              selected
-                                ? "border-red-600 bg-red-50 text-red-800 shadow-xs"
-                                : "border-border bg-white text-zinc-700 hover:border-zinc-400"
-                            }`}
+                            className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${selected
+                              ? "border-red-600 bg-red-50 text-red-800 shadow-xs"
+                              : "border-border bg-white text-zinc-700 hover:border-zinc-400"
+                              }`}
                           >
                             <span
-                              className={`flex h-4 w-4 items-center justify-center rounded border ${
-                                selected
-                                  ? "border-red-600 bg-red-600 text-white"
-                                  : "border-zinc-300 bg-white"
-                              }`}
+                              className={`flex h-4 w-4 items-center justify-center rounded border ${selected
+                                ? "border-red-600 bg-red-600 text-white"
+                                : "border-zinc-300 bg-white"
+                                }`}
                             >
                               {selected && <Check className="h-3 w-3" />}
                             </span>
@@ -1162,12 +1240,12 @@ export default function AdminTrainingClassesPage() {
                     </div>
                   )}
                   {courtPickerDate && (
-                    <section id="class-court-picker" aria-label="Đặt sân theo ngày" className="mt-2 space-y-3 rounded-xl border border-blue-200 bg-blue-50/40 p-3 sm:p-4">
+                    <section id="class-court-picker" aria-label="Đặt sân theo ngày" className="mt-2 min-w-0 space-y-3 rounded-xl border border-border bg-muted/45 p-3 sm:p-4">
                       <label className="flex flex-wrap items-center gap-2 text-sm font-semibold text-zinc-900">
                         Ngày cần đặt sân
-                        <input ref={courtPickerRef} type="date" value={courtPickerDate} disabled={savingSession}
+                        <input ref={courtPickerRef} type="date" name="courtSessionDate" value={courtPickerDate} disabled={savingSession}
                           onChange={(event) => { if (event.target.value) goToDate(event.target.value, true) }}
-                          className="min-h-10 rounded-lg border border-border bg-white px-2 tabular-nums" />
+                          className="min-h-11 min-w-0 rounded-lg border border-border bg-card px-2 text-base tabular-nums" />
                       </label>
                       {schedule.loading ? <p role="status" className="text-sm text-zinc-600">Đang tải lịch buổi học…</p>
                         : schedule.error ? (
@@ -1180,7 +1258,7 @@ export default function AdminTrainingClassesPage() {
                     </section>
                   )}
                 </div>
-              </div>
+              </section>
 
               <section aria-labelledby="class-weekdays-heading" className="space-y-4 rounded-2xl border border-border bg-muted/35 p-3 sm:p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1188,7 +1266,7 @@ export default function AdminTrainingClassesPage() {
                     <h3 id="class-weekdays-heading" className="text-base font-bold text-zinc-900">Lịch học trong tuần</h3>
                     <p className="mt-1 text-sm text-zinc-600">Chọn giờ học, sân tập và huấn luyện viên cho từng ngày mở lớp.</p>
                   </div>
-                  <Button type="button" size="sm" variant="outline" disabled={weekdays.length === ORDERED_DAYS.length}
+                  <Button type="button" variant="outline" disabled={weekdays.length === ORDERED_DAYS.length}
                     onClick={() => changeWeekdays(ORDERED_DAYS)}>
                     Chọn cả tuần
                   </Button>
@@ -1209,9 +1287,8 @@ export default function AdminTrainingClassesPage() {
                           aria-pressed={active}
                           disabled={savingSession}
                           onClick={() => changeWeekdays(active ? weekdays.filter((d) => d !== day) : [...weekdays, day])}
-                          className={`flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm font-bold transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-700 ${
-                            active ? "bg-red-50 text-red-900" : "text-zinc-700 hover:bg-muted"
-                          }`}
+                          className={`flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm font-bold transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-700 ${active ? "bg-red-50 text-red-900" : "text-zinc-700 hover:bg-muted"
+                            }`}
                         >
                           <span aria-hidden className={`grid size-4 shrink-0 place-items-center rounded border ${active ? "border-red-700 bg-red-700 text-white" : "border-zinc-400"}`}>
                             {active && <Check className="size-3" />}
@@ -1248,7 +1325,7 @@ export default function AdminTrainingClassesPage() {
                                 disabled={branchCourts.length === 0 || saving || savingSession}
                                 required={courtIds.length === 0}
                                 onChange={(e) => updateDaySlot(day, { courtId: Number(e.target.value) || undefined })}
-                                className="block min-h-10 w-full rounded-lg border border-border bg-white px-2 text-base">
+                                className="block min-h-11 w-full min-w-0 rounded-lg border border-border bg-card px-2 text-base">
                                 <option value="">{!branchId ? "Chọn cơ sở trước" : courtIds.length ? "Dùng sân mặc định" : "Chọn sân"}</option>
                                 {branchCourts.map((court) => <option key={court.id} value={court.id}>{court.name}</option>)}
                               </select>
@@ -1256,13 +1333,13 @@ export default function AdminTrainingClassesPage() {
                             <fieldset className="col-span-2 min-w-0 space-y-1.5" aria-label={`Huấn luyện viên ${label}`} disabled={saving || savingSession}>
                               <legend className="text-xs font-medium text-zinc-600">Huấn luyện viên</legend>
                               {coaches.length > 0 && (
-                                <div className="flex flex-wrap gap-1.5">
+                                <div className="flex flex-wrap gap-2">
                                   {coaches.map((coach) => {
                                     const selected = dayCoachIds.includes(coach.id)
                                     return (
                                       <button key={coach.id} type="button" aria-pressed={selected}
                                         onClick={() => toggleDayCoach(day, coach.id, dayCoachIds)}
-                                        className={`inline-flex min-h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold ${selected
+                                        className={`inline-flex min-h-11 items-center gap-1 rounded-lg border px-2 text-xs font-semibold ${selected
                                           ? "border-red-600 bg-red-50 text-red-800" : "border-border bg-white text-zinc-700 hover:bg-muted"}`}>
                                         {selected && <Check className="size-3" aria-hidden />}
                                         {coach.fullName}
@@ -1272,7 +1349,7 @@ export default function AdminTrainingClassesPage() {
                                 </div>
                               )}
                               {dayCoachIds.length > 0 ? (
-                                <button type="button" className="text-xs text-zinc-600 underline" onClick={() => updateDaySlot(day, { coachIds: undefined })}>
+                                <button type="button" className="min-h-11 text-xs text-zinc-600 underline" onClick={() => updateDaySlot(day, { coachIds: undefined })}>
                                   Dùng HLV của lớp
                                 </button>
                               ) : (
@@ -1304,7 +1381,7 @@ export default function AdminTrainingClassesPage() {
                         {hoursGroups.map((group) => (
                           <Button key={group.weekdays[0]} type="button" variant="outline" size="sm"
                             aria-label={`Chỉnh giờ ${formatWeekdays(group.weekdays)} ${group.timeStart}–${group.timeEnd}`}
-                            onClick={() => setHoursDraft(group)} className="h-auto min-h-9 flex-wrap gap-x-2 whitespace-normal tabular-nums">
+                            onClick={() => setHoursDraft(group)} className="h-auto min-h-11 max-w-full flex-wrap gap-x-2 whitespace-normal px-2 py-1.5 tabular-nums">
                             {formatWeekdays(group.weekdays)}
                             <strong className="whitespace-nowrap">{group.timeStart}–{group.timeEnd}</strong>
                             <Edit3 aria-hidden className="size-3.5" />
@@ -1319,7 +1396,7 @@ export default function AdminTrainingClassesPage() {
                     <legend className="px-1 text-sm font-bold text-zinc-900">Đặt giờ chung</legend>
                     <div className="flex flex-wrap gap-2">
                       {ORDERED_DAYS.filter((day) => weekdays.includes(day)).map((day) => (
-                        <label key={day} className="flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-sm">
+                        <label key={day} className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-sm">
                           <input type="checkbox" className="size-4 accent-red-700" checked={hoursDraft.weekdays.includes(day)}
                             onChange={(e) => setHoursDraft({
                               ...hoursDraft,
@@ -1363,6 +1440,7 @@ export default function AdminTrainingClassesPage() {
                 <p className="text-sm text-zinc-600">Chọn sân cho mỗi ngày học hoặc chọn sân mặc định để kiểm tra lịch trống.</p>
               )}
               {weekdays.length > 0 || sessionDraft ? (
+                <div ref={timetableRef} tabIndex={-1} className="min-w-0 scroll-mt-4">
                 <ClassScheduleTimeline
                   weekStart={timetableWeek} currentWeekStart={currentWeekStart} today={today}
                   timeStart={sessionDraft?.timeStart ?? timeStart} timeEnd={sessionDraft?.timeEnd ?? timeEnd}
@@ -1397,6 +1475,7 @@ export default function AdminTrainingClassesPage() {
                   allowPastWeeks={Boolean(editing)}
                   onDateJump={editing ? goToDate : undefined}
                 />
+                </div>
               ) : (
                 <p className="rounded-xl border border-border bg-zinc-50 p-3 text-sm text-zinc-600">
                   Chọn ít nhất một ngày mở lớp.
@@ -1404,32 +1483,31 @@ export default function AdminTrainingClassesPage() {
               )}
 
               {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">{error}</p>}
-              <div className="sticky bottom-0 z-20 -mx-4 flex justify-end gap-2 border-t border-border bg-white px-4 py-3 sm:-mx-6 sm:px-6">
-                <Button type="button" variant="outline" disabled={savingSession} onClick={() => setModalOpen(false)}>
+              <div className="sticky bottom-0 z-20 -mx-4 flex flex-wrap justify-end gap-2 border-t border-border bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6">
+                <Button type="button" variant="outline" disabled={saving || savingSession} onClick={() => setModalOpen(false)}>
                   Hủy
                 </Button>
-                <Button type="submit" disabled={saving || savingSession || Boolean(sessionDraft || cancelSessionDate) || scheduleBlocked || !validHours || !hasCourtsForWeek} className="bg-red-600 hover:bg-red-700 text-white">
-                  {saving ? "Đang lưu..." : editing || addingTo ? "Lưu ca học" : "Tạo lớp học"}
+                <Button type="submit" disabled={saving || savingSession || Boolean(sessionDraft || cancelSessionDate) || scheduleBlocked || !validHours || !hasCourtsForWeek}>
+                  {saving ? "Đang lưu…" : editing || addingTo ? "Lưu ca học" : "Tạo lớp học"}
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </DialogContent>
+        )}
+      </Dialog>
 
       {/* Modal Xác nhận Xóa Lớp học */}
-      {deleteClassTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center training-modal-backdrop p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-zinc-900">Xác nhận xóa ca học</h3>
-              <button
+      <Dialog open={Boolean(deleteClassTarget)} onOpenChange={(open) => { if (!open && !deletingClass) setDeleteClassTarget(null) }}>
+        {deleteClassTarget && (
+          <DialogContent showCloseButton={false} className="bg-card sm:max-w-md" onInteractOutside={(event) => event.preventDefault()} onCloseAutoFocus={restoreDialogFocus}>
+            <DialogHeader className="flex-row items-center justify-between text-left">
+              <DialogTitle>Xác nhận xóa ca học</DialogTitle>
+              <Button type="button" variant="ghost" size="icon" aria-label="Đóng" disabled={deletingClass}
                 onClick={() => setDeleteClassTarget(null)}
-                className="text-zinc-400 hover:text-zinc-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
+                className="size-11 shrink-0">
+                <X aria-hidden />
+              </Button>
+            </DialogHeader>
             <div className="rounded-xl border border-red-200 bg-red-50/70 p-4 text-xs text-zinc-800 space-y-1.5">
               <p>
                 Mã lớp: <strong className="font-mono text-red-700">{deleteClassTarget.code}</strong>
@@ -1440,53 +1518,52 @@ export default function AdminTrainingClassesPage() {
               <p>
                 Sĩ số hiện tại: <strong>{deleteClassTarget.enrolledCount} học viên</strong>
               </p>
-              <p className="text-red-700 font-semibold pt-1">
-                ⚠️ Khi xóa ca, danh sách ghi danh và các buổi điểm danh của ca này sẽ bị xóa vĩnh
+              <DialogDescription className="pt-1 text-sm font-semibold text-red-800">
+                Khi xóa ca, danh sách ghi danh và các buổi điểm danh của ca này sẽ bị xóa vĩnh
                 viễn (tài khoản của các học viên vẫn được giữ nguyên).
-              </p>
+              </DialogDescription>
             </div>
             {deleteClassErr && (
-              <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">
+              <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
                 {deleteClassErr}
               </p>
             )}
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setDeleteClassTarget(null)}>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="outline" disabled={deletingClass} onClick={() => setDeleteClassTarget(null)}>
                 Hủy
               </Button>
               <Button
-                disabled={deletingClass}
+                type="button" variant="destructive" disabled={deletingClass}
                 onClick={handleConfirmDeleteClass}
-                className="bg-red-600 hover:bg-red-700 text-white font-bold"
               >
-                <Trash2 className="h-4 w-4 mr-1.5" />
-                {deletingClass ? "Đang xóa..." : "Xác nhận xóa ca"}
+                <Trash2 aria-hidden />
+                {deletingClass ? "Đang xóa…" : "Xác nhận xóa ca"}
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+          </DialogContent>
+        )}
+      </Dialog>
 
       {/* Modal Xếp học viên & Chọn lịch thứ cố định */}
-      {enrollClass && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center training-modal-backdrop p-4">
-          <div className="w-full max-w-2xl max-h-[90svh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl space-y-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-bold text-zinc-900">
+      <Dialog open={Boolean(enrollClass)} onOpenChange={(open) => { if (!open && !enrolling) setEnrollClass(null) }}>
+        {enrollClass && (
+          <DialogContent showCloseButton={false} className="bg-card sm:max-w-2xl" onInteractOutside={(event) => event.preventDefault()} onCloseAutoFocus={restoreDialogFocus}>
+            <DialogHeader className="flex-row items-start justify-between text-left">
+              <div className="min-w-0 space-y-1.5">
+                <DialogTitle className="leading-snug wrap-break-word">
                   Xếp lịch học viên — {enrollClass.name}
-                </h2>
-                <p className="text-xs text-zinc-500 mt-0.5">
+                </DialogTitle>
+                <DialogDescription>
                   Lịch hoạt động của lớp: <strong>{formatClassHours(enrollClass)}</strong>
-                </p>
+                </DialogDescription>
               </div>
-              <button onClick={() => setEnrollClass(null)} className="p-1 text-zinc-400 hover:text-zinc-600">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
+              <Button type="button" variant="ghost" size="icon" aria-label="Đóng" disabled={enrolling} onClick={() => setEnrollClass(null)} className="size-11 shrink-0">
+                <X aria-hidden />
+              </Button>
+            </DialogHeader>
 
             {enrollError && (
-              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">
+              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
                 {enrollError}
               </div>
             )}
@@ -1509,7 +1586,7 @@ export default function AdminTrainingClassesPage() {
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
-                            <span className="font-mono text-xs font-bold text-red-600">
+                            <span translate="no" className="text-xs font-bold tabular-nums text-primary">
                               {st.studentCode}
                             </span>{" "}
                             <strong className="text-sm text-zinc-900">{st.fullName}</strong>
@@ -1530,7 +1607,7 @@ export default function AdminTrainingClassesPage() {
                               )}
                             </p>
                           </div>
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
                             {enrollClass.classType === "monthly" && (
                               <Button
                                 size="sm"
@@ -1545,16 +1622,17 @@ export default function AdminTrainingClassesPage() {
                                   }
                                 }}
                               >
-                                <Edit3 className="h-3.5 w-3.5 mr-1" />
+                                <Edit3 aria-hidden />
                                 Đổi thứ / ngày học
                               </Button>
                             )}
                             <button
                               onClick={() => handleRemoveStudent(st.userId)}
-                              className="p-1.5 text-zinc-400 hover:text-red-600"
+                              aria-label={`Bớt học viên ${st.fullName} khỏi lớp`}
+                              className="grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-red-50 hover:text-red-700"
                               title="Bớt học viên khỏi lớp"
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 className="h-4 w-4" aria-hidden />
                             </button>
                           </div>
                         </div>
@@ -1564,7 +1642,7 @@ export default function AdminTrainingClassesPage() {
                             <p className="text-xs font-semibold text-zinc-700">
                               Chọn các thứ đi học cố định của {st.fullName}:
                             </p>
-                            <div className="flex flex-wrap gap-1.5">
+                            <div className="flex flex-wrap gap-2">
                               {enrollClass.weekdays.map((d) => {
                                 const on = editingStudentDays.includes(d)
                                 return (
@@ -1576,11 +1654,11 @@ export default function AdminTrainingClassesPage() {
                                         prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d],
                                       )
                                     }
-                                    className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
-                                      on
-                                        ? "border-red-600 bg-red-600 text-white"
-                                        : "border-border bg-white text-zinc-600"
-                                    }`}
+                                    aria-pressed={on}
+                                    className={`min-h-11 rounded-lg border px-2.5 py-1 text-xs font-bold ${on
+                                      ? "border-red-600 bg-red-600 text-white"
+                                      : "border-border bg-white text-zinc-600"
+                                      }`}
                                   >
                                     {WEEKDAY_LABELS[d]}
                                   </button>
@@ -1592,9 +1670,11 @@ export default function AdminTrainingClassesPage() {
                                 <span>Ngày bắt đầu tính phí:</span>
                                 <input
                                   type="date"
+                                  aria-label="Ngày bắt đầu học"
+                                  name="studentStartDate"
                                   value={editingStudentStart}
                                   onChange={(e) => setEditingStudentStart(e.target.value)}
-                                  className="rounded-lg border border-border px-2 py-1 text-xs"
+                                  className="min-h-11 min-w-0 rounded-lg border border-border px-2 py-1 text-base"
                                 />
                               </div>
                               <Button
@@ -1632,11 +1712,11 @@ export default function AdminTrainingClassesPage() {
                             key={d}
                             type="button"
                             onClick={() => toggleEnrollWeekday(d)}
-                            className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
-                              active
-                                ? "border-red-600 bg-red-600 text-white"
-                                : "border-border bg-white text-zinc-600"
-                            }`}
+                            aria-pressed={active}
+                            className={`min-h-11 rounded-lg border px-3 py-1.5 text-xs font-bold ${active
+                              ? "border-red-600 bg-red-600 text-white"
+                              : "border-border bg-white text-zinc-600"
+                              }`}
                           >
                             {formatClassHours(enrollClass, [d])}
                           </button>
@@ -1645,7 +1725,7 @@ export default function AdminTrainingClassesPage() {
                     </div>
                     {enrollClass.weekdays.filter((d) => !enrollWeekdays.includes(d)).length > 0 && (
                       <p className="text-xs text-red-700 mt-2">
-                        ➜ Ngày học bù tương ứng trong lớp:{" "}
+                        Ngày học bù tương ứng trong lớp:{" "}
                         <strong>
                           {formatWeekdays(
                             enrollClass.weekdays.filter((d) => !enrollWeekdays.includes(d)),
@@ -1657,18 +1737,20 @@ export default function AdminTrainingClassesPage() {
 
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-zinc-800 mb-1">
+                      <label htmlFor="training-enroll-start-date" className="mb-1 block text-sm font-semibold text-zinc-800">
                         2. Ngày thứ đầu tiên bắt đầu đi học (tính phí giữa tháng nếu vào sau mùng 1):
                       </label>
                       <input
+                        id="training-enroll-start-date"
+                        name="enrollStartDate"
                         type="date"
                         value={enrollStartDate}
                         onChange={(e) => setEnrollStartDate(e.target.value)}
-                        className="rounded-xl border border-border bg-white px-3 py-1.5 text-xs font-semibold"
+                        className="min-h-11 max-w-full rounded-lg border border-border bg-card px-3 py-1.5 text-base font-semibold tabular-nums"
                       />
                     </div>
                     {previewMonthlyCalc && (
-                      <div className="rounded-xl bg-white border border-red-200 px-3.5 py-2 text-xs">
+                      <div role="status" className="rounded-lg border border-border bg-card px-3.5 py-2 text-sm tabular-nums">
                         <span className="text-zinc-500">Kỳ {currentMonth}:</span>{" "}
                         <strong className="text-red-700">{previewMonthlyCalc.count} buổi thực tế</strong>{" "}
                         (~
@@ -1693,7 +1775,7 @@ export default function AdminTrainingClassesPage() {
                     return (
                       <label
                         key={s.userId}
-                        className="flex items-center justify-between rounded-lg px-2.5 py-2 hover:bg-muted cursor-pointer text-xs"
+                        className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm hover:bg-muted"
                       >
                         <span className="flex items-center gap-2">
                           <input
@@ -1706,10 +1788,10 @@ export default function AdminTrainingClassesPage() {
                             }
                             className="accent-red-600"
                           />
-                          <strong className="font-mono text-red-600">{s.studentCode}</strong>
+                          <strong translate="no" className="tabular-nums text-primary">{s.studentCode}</strong>
                           <span className="font-semibold text-zinc-900">{s.fullName}</span>
                         </span>
-                        <span className="text-zinc-500">
+                        <span className="tabular-nums text-muted-foreground">
                           {formatCurrencyVND(s.lockedPricePerSession)}/buổi
                         </span>
                       </label>
@@ -1718,22 +1800,21 @@ export default function AdminTrainingClassesPage() {
                 </div>
               )}
 
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setEnrollClass(null)}>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button type="button" variant="outline" disabled={enrolling} onClick={() => setEnrollClass(null)}>
                   Đóng
                 </Button>
                 <Button
-                  disabled={enrolling || selectedStudentIds.length === 0}
+                  type="button" disabled={enrolling || selectedStudentIds.length === 0}
                   onClick={handleEnroll}
-                  className="bg-red-600 hover:bg-red-700 text-white"
                 >
-                  {enrolling ? "Đang xếp lớp..." : `Xếp ${selectedStudentIds.length} học viên vào lớp`}
+                  {enrolling ? "Đang xếp lớp…" : `Xếp ${selectedStudentIds.length} học viên vào lớp`}
                 </Button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   )
 }

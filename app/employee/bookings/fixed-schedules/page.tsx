@@ -885,8 +885,9 @@ export default function EmployeeFixedSchedulesPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filtered.map(schedule => (
-                    <TableRow
+                  {filtered.map(schedule => {
+                    const proofUrl = resolveMediaUrl(schedule.paymentProofUrl)
+                    return <TableRow
                       key={schedule.id}
                       className="cursor-pointer"
                       onClick={() => openDetail(schedule)}
@@ -938,13 +939,13 @@ export default function EmployeeFixedSchedulesPage() {
                         {formatVND(schedule.totalAmountSnapshot || Number(schedule.invoice?.totalSnapshot || 0))}
                       </TableCell>
                       <TableCell onClick={(event) => event.stopPropagation()}>
-                        {schedule.paymentProofUrl ? (
+                        {proofUrl ? (
                           <button
                             type="button"
                             onClick={(event) => {
                               event.stopPropagation()
                               setBillPreview({
-                                url: resolveMediaUrl(schedule.paymentProofUrl!),
+                                url: proofUrl,
                                 code: scheduleCode(schedule),
                                 customerName: schedule.customerName,
                                 amount: Number(schedule.invoice?.totalSnapshot || schedule.totalAmountSnapshot || 0),
@@ -954,8 +955,10 @@ export default function EmployeeFixedSchedulesPage() {
                             title="Bấm để xem ảnh bill thanh toán"
                           >
                             <img
-                              src={resolveMediaUrl(schedule.paymentProofUrl)}
+                              src={proofUrl}
                               alt={`Bill ${scheduleCode(schedule)}`}
+                              width={36}
+                              height={36}
                               className="h-9 w-9 rounded-md border border-emerald-200 bg-white object-cover shrink-0"
                             />
                             <span className="text-xs font-semibold text-emerald-800 group-hover:underline whitespace-nowrap">
@@ -1000,7 +1003,7 @@ export default function EmployeeFixedSchedulesPage() {
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))}
+                  })}
                 </TableBody>
               </Table>
             </div>

@@ -10,13 +10,12 @@ import {
 } from "lucide-react"
 import { formatVND } from "@/lib/utils"
 import { cn } from "@/lib/utils"
-import { useAuth } from "@/lib/auth-context"
+import { PageHeading } from "@/components/ui/page-heading"
 import { useInventory } from "@/lib/inventory-context"
 
 const BRANCH_WAREHOUSES = ["Kho Cầu Giấy", "Kho Thanh Xuân", "Kho Long Biên"]
 
 export default function HubDashboard() {
-  const { user } = useAuth()
   const { inventory, transferRequests } = useInventory()
 
   const hubItems = useMemo(() => inventory.filter(i => i.warehouse === "Kho Hub"), [inventory])
@@ -56,21 +55,16 @@ export default function HubDashboard() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="font-serif text-2xl font-extrabold text-foreground">
-            Kho Hub — Trung tâm phân phối
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Xin chào, {user?.fullName}! Tổng giá trị kho Hub: {formatVND(hubTotalValue)}
-          </p>
-        </div>
-      </div>
+      <PageHeading
+        title="Kho Hub"
+        description={<>Tổng giá trị tồn kho <strong className="tabular-nums text-foreground">{formatVND(hubTotalValue)}</strong></>}
+        className="mb-6"
+      />
 
       {/* Stats */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
         {stats.map((stat, i) => (
-          <Card key={i} className={cn("hover:-translate-y-0.5 transition-all", stat.alert && "border-red-200")}>
+          <Card key={i} className={cn("tabular-nums", stat.alert && "border-red-200")}>
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <span className={cn("p-2 rounded-lg", stat.color)}>{stat.icon}</span>

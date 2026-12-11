@@ -4,12 +4,13 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #d6c8cd;
-  --foreground: #27272a;
+  color-scheme: light;
+  --background: #f5f5f4;
+  --foreground: #242529;
   --card: #ffffff;
-  --card-foreground: #27272a;
+  --card-foreground: var(--foreground);
   --popover: #ffffff;
-  --popover-foreground: #27272a;
+  --popover-foreground: var(--foreground);
   --primary: #bc1823;
   --primary-hover: #a9151e;
   --brand-surface: #991b1b;
@@ -18,14 +19,14 @@
   --primary-foreground: #ffffff;
   --secondary: #a9151e;
   --secondary-foreground: #ffffff;
-  --muted: #eee5e8;
-  --muted-foreground: #5b5055;
+  --muted: #edeced;
+  --muted-foreground: #575760;
   --accent: #fff1f2;
   --accent-foreground: #a9151e;
-  --destructive: #ef4444;
+  --destructive: #b91c1c;
   --destructive-foreground: #ffffff;
-  --border: #d9c5cc;
-  --input: #cbb4bd;
+  --border: #dedcda;
+  --input: #8b8588;
   --ring: #c91d26;
   --chart-1: #c91d26;
   --chart-2: #71717a;
@@ -33,13 +34,14 @@
   --chart-4: #fda4af;
   --chart-5: #7f1d1d;
   --radius: 0.625rem;
+  --card-gutter: clamp(1rem, 3vw, 1.5rem);
   --sidebar: #ffffff;
   --sidebar-foreground: #52525b;
   --sidebar-primary: #c91d26;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #fff1f2;
   --sidebar-accent-foreground: #a9151e;
-  --sidebar-border: #eee4e5;
+  --sidebar-border: var(--border);
   --sidebar-ring: #c91d26;
   --court-available: #ffffff;
   --court-booked: #fecaca;
@@ -47,8 +49,8 @@
 }
 
 @theme inline {
-  --color-gray-500: #62565c;
-  --color-zinc-500: #62565c;
+  --color-gray-500: #575760;
+  --color-zinc-500: #575760;
   --color-red-50: #fff1f2;
   --color-red-100: #ffe4e6;
   --color-red-200: #fecdd3;
@@ -113,7 +115,7 @@
   * {
     @apply border-border outline-ring/50;
     scrollbar-width: thin;
-    scrollbar-color: hsl(var(--muted-foreground) / 0.2) transparent;
+    scrollbar-color: color-mix(in srgb, var(--muted-foreground) 40%, transparent) transparent;
   }
   
   *::-webkit-scrollbar {
@@ -124,16 +126,38 @@
     background: transparent;
   }
   *::-webkit-scrollbar-thumb {
-    background: hsl(var(--muted-foreground) / 0.2);
+    background: color-mix(in srgb, var(--muted-foreground) 40%, transparent);
     border-radius: 9999px;
   }
   *::-webkit-scrollbar-thumb:hover {
-    background: hsl(var(--muted-foreground) / 0.4);
+    background: color-mix(in srgb, var(--muted-foreground) 65%, transparent);
   }
 
   html, body {
     @apply bg-background text-foreground overflow-x-hidden w-full;
-    scroll-behavior: smooth;
+  }
+
+  html {
+    scroll-padding-top: calc(4.5rem + env(safe-area-inset-top));
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  :where(a, button, summary, input[type='checkbox'], input[type='radio']) {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: rgb(188 24 35 / 15%);
+  }
+
+  :where(select) {
+    background-color: var(--card);
+    color: var(--foreground);
   }
 
   body {
@@ -147,11 +171,24 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 .mobile-action-bar {
   padding: 0.75rem max(1rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
 }
 
 @media (max-width: 1023px) {
+  html:has([data-mobile-action-bar]) {
+    scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+  }
+
   body:has([data-mobile-action-bar]) :is(.ai-chatbox-trigger, .tutorial-trigger) {
     visibility: hidden;
   }
@@ -229,13 +266,13 @@
 .stagger-6 { animation-delay: 0.6s; }
 
 .community-zone {
-  --cm-paper: #d6c8cd;
+  --cm-paper: #f5f5f4;
   --cm-paper-2: #ffffff;
-  --cm-ink: #27272a;
-  --cm-ink-soft: #5b5055;
+  --cm-ink: #242529;
+  --cm-ink-soft: #575760;
   --cm-brick: #bc1823;
   --cm-lime: #ffe4e6;
-  --cm-line: #d9c5cc;
+  --cm-line: #dedcda;
   --background: var(--cm-paper);
   --foreground: var(--cm-ink);
   --card: var(--cm-paper-2);
@@ -253,7 +290,7 @@
   --destructive: oklch(0.55 0.2 27);
   --destructive-foreground: oklch(0.98 0.01 95);
   --border: var(--cm-line);
-  --input: var(--cm-line);
+  --input: #8b8588;
   --ring: var(--cm-brick);
   --radius: 1rem;
   background-color: var(--background);
@@ -300,35 +337,46 @@
 
 .training-modal-backdrop,
 .modal-backdrop {
-  background-color: rgb(18 8 12 / 82%);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background-color: rgb(25 25 29 / 64%);
+}
+
+@layer components {
+  [data-slot='dialog-content']:has(> [data-slot='dialog-close']) > [data-slot='dialog-header'] {
+    padding-inline-end: 2.5rem;
+  }
+
+  .workspace-topbar {
+    box-shadow: 0 1px 3px rgb(36 37 41 / 6%);
+  }
+
+  .workspace-sidebar nav a {
+    min-height: 2.75rem;
+    border-inline-start: 3px solid transparent;
+    color: var(--sidebar-foreground);
+  }
+
+  .workspace-sidebar nav a:hover,
+  .workspace-sidebar nav a[aria-current='page'] {
+    background: var(--sidebar-accent);
+    color: var(--sidebar-accent-foreground);
+  }
+
+  .workspace-sidebar nav a[aria-current='page'] {
+    border-inline-start-color: var(--primary);
+    font-weight: 700;
+  }
 }
 
 .brand-logo {
   display: block;
   object-fit: contain;
-  border-radius: 1rem;
-  outline: 2px solid rgb(255 255 255 / 85%);
-  box-shadow: 0 8px 24px -6px rgb(92 8 21 / 35%);
+  border-radius: 0.75rem;
 }
 
 .brand-wordmark {
   font-family: var(--font-montserrat), sans-serif;
 }
 
-.brand-nav-particles {
-  background-image:
-    radial-gradient(circle at 21% 29%, rgb(225 29 72 / 16%) 0 1px, transparent 2px),
-    radial-gradient(circle at 76% 71%, rgb(251 113 133 / 16%) 0 1px, transparent 2px),
-    radial-gradient(circle at 36% 83%, rgb(251 113 133 / 12%) 0 1px, transparent 2px);
-  background-size: 101px 47px, 137px 61px, 83px 53px;
-  background-position: 17px 0, 42px 12px, 0 5px;
-}
-
-[data-slot="card"] {
-  box-shadow: 0 8px 28px -14px rgb(62 14 30 / 30%);
-}
 [data-notification-focused],
 [id^="notification-"]:target {
   outline: 2px solid var(--primary);

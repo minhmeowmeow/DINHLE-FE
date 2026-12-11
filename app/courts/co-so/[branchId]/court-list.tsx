@@ -7,8 +7,9 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { Slider } from "@/components/ui/slider"
-import { Star, MapPin, Grid3X3, List, Filter, X, Sun, Home, ChevronRight } from "lucide-react"
+import { Star, MapPin, Grid3X3, List, Filter, Sun, Home, ChevronRight } from "lucide-react"
 import Link from "next/link"
 import { useState, useMemo, useEffect } from "react"
 import { formatVND } from "@/lib/utils"
@@ -32,12 +33,10 @@ const DEFAULT_FILTERS: FilterState = {
 }
 
 function FilterSidebar({
-  open,
   onClose,
   filters,
   onFiltersChange,
 }: {
-  open: boolean
   onClose: () => void
   filters: FilterState
   onFiltersChange: (f: FilterState) => void
@@ -66,30 +65,13 @@ function FilterSidebar({
     onFiltersChange(DEFAULT_FILTERS)
   }
 
-  return (
+  const fields = (
     <>
-      {/* Overlay mobile */}
-      {open && (
-        <div
-          className="fixed inset-0 z-40 modal-backdrop lg:hidden"
-          onClick={onClose}
-        />
-      )}
-
-      <aside className={cn(
-        "w-72 max-w-[90vw] shrink-0 space-y-6",
-        "max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-50 max-lg:bg-card max-lg:p-6 max-lg:shadow-xl max-lg:overflow-y-auto max-lg:transition-transform max-lg:duration-300",
-        open ? "max-lg:translate-x-0" : "max-lg:invisible max-lg:-translate-x-full"
-      )}>
-        <div className="flex items-center justify-between lg:hidden">
-          <h3 className="font-serif font-bold text-lg">Bộ lọc</h3>
-          <button type="button" aria-label="Đóng bộ lọc" className="inline-flex size-11 items-center justify-center" onClick={onClose}><X className="h-5 w-5" /></button>
-        </div>
-
         {/* Loại sân */}
         <div>
-          <h4 className="font-semibold text-sm mb-3">Loại sân</h4>
+          <h3 className="mb-2 text-sm font-semibold">Loại sân</h3>
           <RadioGroup
+            aria-label="Loại sân"
             value={localFilters.courtType}
             onValueChange={(v) => setLocalFilters(prev => ({ ...prev, courtType: v }))}
             className="flex flex-col gap-2"
@@ -100,7 +82,7 @@ function FilterSidebar({
               { value: "premium", label: "Premium" },
               { value: "vip", label: "VIP" },
             ].map(t => (
-              <label key={t.value} className="flex items-center gap-2 text-sm cursor-pointer">
+              <label key={t.value} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm lg:min-h-7">
                 <RadioGroupItem value={t.value} /> {t.label}
               </label>
             ))}
@@ -109,8 +91,9 @@ function FilterSidebar({
 
         {/* Trong nhà / Ngoài trời */}
         <div>
-          <h4 className="font-semibold text-sm mb-3">Trong nhà / Ngoài trời</h4>
+          <h3 className="mb-2 text-sm font-semibold">Vị trí sân</h3>
           <RadioGroup
+            aria-label="Vị trí sân"
             value={localFilters.indoorFilter}
             onValueChange={(v) => setLocalFilters(prev => ({ ...prev, indoorFilter: v }))}
             className="flex flex-col gap-2"
@@ -120,7 +103,7 @@ function FilterSidebar({
               { value: "indoor", label: "Trong nhà" },
               { value: "outdoor", label: "Ngoài trời" },
             ].map(t => (
-              <label key={t.value} className="flex items-center gap-2 text-sm cursor-pointer">
+              <label key={t.value} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm lg:min-h-7">
                 <RadioGroupItem value={t.value} /> {t.label}
               </label>
             ))}
@@ -129,8 +112,9 @@ function FilterSidebar({
 
         {/* Giá */}
         <div>
-          <h4 className="font-semibold text-sm mb-3">Giá (VND/h)</h4>
+          <h3 className="mb-2 text-sm font-semibold">Giá mỗi giờ</h3>
           <Slider
+            aria-label="Khoảng giá mỗi giờ"
             value={localFilters.priceRange}
             onValueChange={(v) => setLocalFilters(prev => ({ ...prev, priceRange: v as [number, number] }))}
             min={50000}
@@ -138,7 +122,7 @@ function FilterSidebar({
             step={10000}
             className="mb-2"
           />
-          <div className="flex justify-between text-xs text-muted-foreground">
+          <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
             <span>{formatVND(localFilters.priceRange[0])}</span>
             <span>{formatVND(localFilters.priceRange[1])}</span>
           </div>
@@ -146,10 +130,10 @@ function FilterSidebar({
 
         {/* Tiện ích */}
         <div>
-          <h4 className="font-semibold text-sm mb-3">Tiện ích</h4>
+          <h3 className="mb-2 text-sm font-semibold">Tiện ích</h3>
           <div className="flex flex-col gap-2">
             {["Điều hòa", "Sàn gỗ", "Wi-Fi", "Phòng thay đồ", "Camera"].map(a => (
-              <label key={a} className="flex items-center gap-2 text-sm cursor-pointer">
+              <label key={a} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm lg:min-h-7">
                 <Checkbox
                   checked={localFilters.amenities.includes(a)}
                   onCheckedChange={() => toggleAmenity(a)}
@@ -162,22 +146,24 @@ function FilterSidebar({
 
         {/* Đánh giá */}
         <div>
-          <h4 className="font-semibold text-sm mb-3">Đánh giá</h4>
+          <h3 className="mb-2 text-sm font-semibold">Đánh giá</h3>
           <RadioGroup
+            aria-label="Đánh giá"
             value={localFilters.minRating.toString()}
             onValueChange={(v) => setLocalFilters(prev => ({ ...prev, minRating: parseInt(v) }))}
             className="flex flex-col gap-2"
           >
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm lg:min-h-7">
               <RadioGroupItem value="0" /> Tất cả
             </label>
             {[4, 3, 2].map(r => (
-              <label key={r} className="flex items-center gap-2 text-sm cursor-pointer">
+              <label key={r} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm lg:min-h-7">
                 <RadioGroupItem value={r.toString()} />
                 <span className="flex items-center gap-0.5">
                   {Array.from({ length: r }).map((_, i) => (
-                    <Star key={i} className="h-3 w-3 fill-red-400 text-red-400" />
+                    <Star key={i} className="size-3 fill-amber-300 text-amber-700" aria-hidden />
                   ))}
+                  <span className="sr-only">{r} sao</span>
                   <span className="ml-1">trở lên</span>
                 </span>
               </label>
@@ -193,12 +179,25 @@ function FilterSidebar({
             Xóa bộ lọc
           </Button>
         </div>
+    </>
+  )
+
+  return (
+    <>
+      <aside aria-label="Bộ lọc sân" className="hidden w-64 shrink-0 space-y-6 self-start rounded-xl border bg-card p-4 lg:block">
+        <h2 className="font-heading text-base font-bold">Bộ lọc</h2>
+        {fields}
       </aside>
+      <SheetContent side="left" className="w-80 max-w-[90vw] overflow-y-auto overscroll-contain bg-card p-4 pt-5 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <SheetTitle className="mr-11 font-heading text-base font-bold">Bộ lọc sân</SheetTitle>
+        <SheetDescription className="sr-only">Chọn tiêu chí để lọc danh sách sân.</SheetDescription>
+        <div className="mt-3 space-y-4">{fields}</div>
+      </SheetContent>
     </>
   )
 }
 
-function CourtCard({ court, sizes }: { court: ApiCourt; sizes: string }) {
+function CourtCard({ court, list }: { court: ApiCourt; list: boolean }) {
   if (!court.available) {
     return (
       <Card className="px-4 py-3">
@@ -207,7 +206,7 @@ function CourtCard({ court, sizes }: { court: ApiCourt; sizes: string }) {
             <span aria-hidden>
               <BrandLogo className="h-8 w-8" sizes="32px" />
             </span>
-            <h3 className="font-semibold">{court.name}</h3>
+            <h2 className="break-words font-semibold">{court.name}</h2>
           </div>
           <span className="text-xs text-muted-foreground">Chưa mở đặt sân</span>
         </div>
@@ -216,55 +215,39 @@ function CourtCard({ court, sizes }: { court: ApiCourt; sizes: string }) {
   }
 
   return (
-    <Link href={`/courts/${court.id}`} prefetch={false} className="block min-w-0">
-      <Card className="group gap-0 overflow-hidden py-0 hover:-translate-y-1.5 transition-all duration-300 hover:shadow-xl cursor-pointer">
-        <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-brand-surface via-brand-surface to-primary">
-          <CourtPhoto court={court} sizes={sizes} />
-          {/* Hover overlay */}
-          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors duration-300 flex items-center justify-center">
-            <span className="flex items-center gap-2 text-white font-semibold opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-2 group-hover:translate-y-0 bg-primary/80 px-4 py-2 rounded-full text-sm">
-              Xem lịch <ChevronRight className="h-4 w-4" />
-            </span>
-          </div>
-          {/* Badges */}
-          <div className="absolute top-3 left-3 flex gap-1.5">
-            <span className="inline-flex items-center rounded-md bg-card/90 backdrop-blur-sm px-2 py-1 text-xs font-medium capitalize">
-              {court.type}
-            </span>
-            <span className={cn(
-              "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium backdrop-blur-sm",
-              court.indoor
-                ? "bg-red-100/90 text-red-700 dark:bg-red-900/60 dark:text-red-300"
-                : "bg-red-100/90 text-red-700 dark:bg-red-900/60 dark:text-red-300"
-            )}>
-              {court.indoor ? <Home className="h-3 w-3" /> : <Sun className="h-3 w-3" />}
-              {court.indoor ? "Trong nhà" : "Ngoài trời"}
-            </span>
-          </div>
+    <Link href={`/courts/${court.id}`} prefetch={false} className="group block h-full min-w-0 rounded-xl">
+      <Card className={cn("h-full gap-0 overflow-hidden py-0 transition-colors group-hover:border-primary", list && "sm:grid sm:grid-cols-[minmax(0,0.65fr)_minmax(0,1fr)]")}>
+        <div className={cn("relative aspect-video overflow-hidden bg-muted", list && "sm:aspect-auto sm:min-h-44")}>
+          <CourtPhoto court={court} sizes="(min-width: 1024px) 36vw, (min-width: 640px) 50vw, 100vw" />
         </div>
-        <CardContent className="p-4">
-          <div className="flex items-start justify-between">
-            <div className="min-w-0 flex-1 pr-2">
-              <h3 className="font-serif font-bold text-foreground truncate">{court.name}</h3>
-              <p className="mt-1 flex items-start gap-1 text-sm text-muted-foreground">
-                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        <CardContent className="flex min-w-0 flex-1 flex-col gap-3 p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline" className="capitalize">{court.type}</Badge>
+            <Badge variant="outline">
+              {court.indoor ? <Home className="size-3" aria-hidden /> : <Sun className="size-3" aria-hidden />}
+              {court.indoor ? "Trong nhà" : "Ngoài trời"}
+            </Badge>
+          </div>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <h2 className="break-words font-heading text-base font-bold">{court.name}</h2>
+              <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
+                <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span className="min-w-0 break-words">{court.address || court.branch}</span>
               </p>
             </div>
-            <div className="flex items-center gap-1 text-sm shrink-0">
-              <Star className="h-3.5 w-3.5 fill-red-400 text-red-400" />
-              <span className="font-semibold">{court.rating}</span>
+            <div className="flex shrink-0 items-center gap-1 text-sm">
+              <Star className="size-3.5 fill-amber-300 text-amber-700" aria-hidden />
+              <span className="font-semibold tabular-nums">{court.rating}<span className="sr-only"> sao</span></span>
             </div>
           </div>
-
-          <div className="mt-3 flex items-center justify-between">
-            <span className="font-serif font-bold text-primary">
-              {formatVND(court.price)}<span className="text-xs text-muted-foreground font-normal">/h</span>
+          <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 border-t pt-3">
+            <span className="font-heading font-bold text-foreground tabular-nums">
+              {formatVND(court.price)}<span className="font-sans text-xs font-normal text-muted-foreground">/giờ</span>
             </span>
-          </div>
-          <div className="mt-3">
-            <span className="inline-flex min-h-11 items-center w-full justify-center rounded-lg bg-primary/5 border border-primary/20 text-primary text-sm font-semibold py-1.5 group-hover:bg-primary group-hover:text-primary-foreground transition-colors duration-200">
+            <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary group-hover:underline">
               Xem lịch &amp; đặt sân
+              <ChevronRight className="size-4 shrink-0" aria-hidden />
             </span>
           </div>
         </CardContent>
@@ -285,6 +268,16 @@ export default function CourtList({ courts }: { courts: ApiCourt[] }) {
   const [sortBy, setSortBy] = useState<(typeof SORT_OPTIONS)[number]["value"]>("rating")
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS)
   const hasPriceFilter = filters.priceRange.some((price, index) => price !== DEFAULT_FILTERS.priceRange[index])
+
+  useEffect(() => {
+    if (!filterOpen) return
+    const desktop = window.matchMedia("(min-width: 1024px)")
+    const closeOnDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) setFilterOpen(false)
+    }
+    desktop.addEventListener("change", closeOnDesktop)
+    return () => desktop.removeEventListener("change", closeOnDesktop)
+  }, [filterOpen])
 
   const filteredCourts = useMemo(() => {
     const result = courts.filter((court) => {
@@ -317,9 +310,9 @@ export default function CourtList({ courts }: { courts: ApiCourt[] }) {
   }
 
   return (
+    <Sheet open={filterOpen} onOpenChange={setFilterOpen}>
     <div className="flex gap-6">
       <FilterSidebar
-        open={filterOpen}
         onClose={() => setFilterOpen(false)}
         filters={filters}
         onFiltersChange={setFilters}
@@ -328,10 +321,12 @@ export default function CourtList({ courts }: { courts: ApiCourt[] }) {
       <section aria-label="Danh sách sân" className="min-w-0 flex-1">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" className="h-11 gap-1.5 lg:hidden" onClick={() => setFilterOpen(true)}>
-              <Filter className="h-4 w-4" /> Bộ lọc
-              {activeFilterCount > 0 && <span className="text-primary">({activeFilterCount})</span>}
-            </Button>
+            <SheetTrigger asChild>
+              <Button variant="outline" size="sm" className="h-11 gap-1.5 lg:hidden">
+                <Filter className="size-4" aria-hidden /> Bộ lọc
+                {activeFilterCount > 0 && <span className="text-primary">({activeFilterCount})</span>}
+              </Button>
+            </SheetTrigger>
             <span role="status" className="text-sm text-muted-foreground">{filteredCourts.length} sân</span>
             {activeFilterCount > 0 && (
               <Button variant="ghost" size="sm" onClick={() => setFilters(DEFAULT_FILTERS)}>Xóa bộ lọc</Button>
@@ -379,7 +374,7 @@ export default function CourtList({ courts }: { courts: ApiCourt[] }) {
               <CourtCard
                 key={court.id}
                 court={court}
-                sizes={viewMode === "grid" ? "(min-width: 1024px) 37vw, (min-width: 640px) 50vw, 100vw" : "(min-width: 1024px) 75vw, 100vw"}
+                list={viewMode === "list"}
               />
             ))}
           </div>
@@ -391,5 +386,6 @@ export default function CourtList({ courts }: { courts: ApiCourt[] }) {
         )}
       </section>
     </div>
+    </Sheet>
   )
 }

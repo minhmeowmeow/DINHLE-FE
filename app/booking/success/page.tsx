@@ -78,30 +78,25 @@ function submitPaymentForm(checkoutUrl: string, formFields: Record<string, unkno
 // ─── Regular Booking Success ──────────────────────────────────────────────────
 function RegularSuccess({ data }: { data: RegularBookingData }) {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-red-50/40 via-white to-red-50/30 py-10 px-4">
+    <div className="min-h-screen bg-background px-4 py-6 sm:py-10">
       <div className="max-w-xl mx-auto space-y-4">
 
         {/* Success header */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center">
-          <div className="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4 animate-bounce">
-            <CheckCircle2 className="h-11 w-11 text-red-600" />
+        <div className="rounded-xl border bg-card p-5 text-center sm:p-8">
+          <div className="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-emerald-50">
+            <CheckCircle2 className="size-8 text-emerald-700" aria-hidden />
           </div>
-          <div className="flex items-center justify-center gap-2 mb-1">
-            <div className="h-1 w-8 rounded bg-red-200" />
-            <span className="text-xs text-red-600 font-semibold uppercase tracking-widest">Thành công</span>
-            <div className="h-1 w-8 rounded bg-red-200" />
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-1">Đặt sân thành công!</h1>
-          <p className="text-gray-500 text-sm mb-4">
+          <h1 className="mb-1 text-balance font-heading text-2xl font-extrabold">Đặt sân thành công!</h1>
+          <p className="mb-4 text-sm text-muted-foreground">
             Cảm ơn bạn đã đặt sân tại ĐĨNH LÊ BADMINTON
           </p>
 
           {/* Booking ID */}
-          <div className="inline-flex flex-col items-center gap-1.5 px-5 py-3 bg-gray-50 rounded-xl border border-gray-100">
+          <div className="inline-flex max-w-full flex-col items-center gap-1.5 rounded-md border bg-muted/50 px-4 py-3">
             <div className="flex items-center gap-2 text-sm">
               <Receipt className="h-4 w-4 text-gray-400" />
               <span className="text-gray-500">Mã đặt sân:</span>
-              <span className="font-mono font-bold text-red-600">{data.bookingCode || formatBookingReference(data.id, data.createdAt)}</span>
+              <span translate="no" className="min-w-0 break-all font-bold text-foreground tabular-nums">{data.bookingCode || formatBookingReference(data.id, data.createdAt)}</span>
             </div>
           </div>
         </div>
@@ -313,30 +308,30 @@ function FixedSuccess({ data }: { data: FixedScheduleCheckout }) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-red-50/40 via-white to-red-50/30 py-10 px-4">
+    <div className="min-h-screen bg-background px-4 py-6 sm:py-10">
       <div className="max-w-xl mx-auto space-y-4">
 
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center">
+        <div className="rounded-xl border bg-card p-5 text-center sm:p-8">
           <div className={cn(
-            "w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4",
-            isPaid ? "bg-red-100" : isFailed ? "bg-red-100" : "bg-red-100",
+            "mx-auto mb-4 grid size-14 place-items-center rounded-full",
+            isPaid ? "bg-emerald-50 text-emerald-700" : isFailed ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800",
           )}>
             {isPaid ? (
-              <CheckCircle2 className="h-11 w-11 text-red-600" />
+              <CheckCircle2 className="size-8" aria-hidden />
             ) : isFailed ? (
-              <AlertCircle className="h-11 w-11 text-red-600" />
+              <AlertCircle className="size-8" aria-hidden />
             ) : (
-              <Clock className="h-11 w-11 text-red-600" />
+              <Clock className="size-8" aria-hidden />
             )}
           </div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-1">
+          <h1 className="mb-1 text-balance font-heading text-2xl font-extrabold">
             {isPaid
               ? 'Thanh toán thành công!'
               : isFailed
                 ? 'Thanh toán chưa thành công'
                 : 'Lịch đã được giữ chỗ'}
           </h1>
-          <p className="text-gray-500 text-sm mb-4">
+          <p className="mb-4 text-sm text-muted-foreground">
             {isFailed
               ? 'Bạn có thể thử lại trong lịch sử đặt sân trước khi giữ chỗ hết hạn.'
               : isManualPending
@@ -600,13 +595,16 @@ function BookingSuccessContent() {
 
 export default function BookingSuccessPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="w-10 h-10 rounded-full border-2 border-red-600 border-t-transparent animate-spin" />
-      </div>
-    }>
-      <BookingSuccessContent />
-    </Suspense>
+    <main>
+      <Suspense fallback={
+        <div role="status" className="flex min-h-screen items-center justify-center bg-background">
+          <div className="size-10 rounded-full border-2 border-primary border-t-transparent motion-safe:animate-spin" aria-hidden />
+          <span className="sr-only">Đang tải thông tin đặt sân…</span>
+        </div>
+      }>
+        <BookingSuccessContent />
+      </Suspense>
+    </main>
   );
 }
 

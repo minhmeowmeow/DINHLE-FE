@@ -1,6 +1,7 @@
 "use client"
 
 import { Navbar } from "@/components/navbar"
+import { PageHeading } from "@/components/ui/page-heading"
 import { Footer } from "@/components/footer"
 import { CatalogProductImage } from "@/components/catalog-product-image"
 import { Button } from "@/components/ui/button"
@@ -569,15 +570,13 @@ export default function ShopPage() {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <Navbar />
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         <div className="mx-auto max-w-7xl px-4 py-8">
-          {/* Page Header */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-            <div>
-              <h1 className="font-serif text-3xl font-extrabold text-foreground lg:text-4xl">Cửa hàng</h1>
-              <p className="text-muted-foreground mt-1">Phụ kiện cầu lông chính hãng — Đầy đủ thương hiệu hàng đầu</p>
-            </div>
-            <div className="flex items-center gap-3">
+          <PageHeading
+            title="Cửa hàng"
+            description="Dụng cụ và phụ kiện cầu lông chính hãng."
+            className="mb-6"
+            actions={<>
               <Button variant="outline" className="h-11 gap-2 lg:hidden" onClick={() => setFilterOpen(true)}>
                 <Filter className="h-4 w-4" /> Bộ lọc
               </Button>
@@ -597,22 +596,26 @@ export default function ShopPage() {
                   </span>
                 )}
               </Button>
-            </div>
-          </div>
+            </>}
+          />
 
           {/* Search + Sort Bar */}
           <div className="flex flex-col sm:flex-row gap-3 mb-6">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Tìm kiếm sản phẩm..."
+                type="search"
+                name="productSearch"
+                autoComplete="off"
+                aria-label="Tìm sản phẩm"
+                placeholder="Tên sản phẩm…"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 className="h-11 bg-white pl-10"
               />
             </div>
             <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="h-11 w-full bg-white sm:w-52">
+              <SelectTrigger aria-label="Sắp xếp sản phẩm" className="data-[size=default]:h-11 w-full bg-card sm:w-52">
                 <SlidersHorizontal className="h-4 w-4 mr-2 text-muted-foreground" />
                 <SelectValue placeholder="Sắp xếp" />
               </SelectTrigger>
@@ -631,12 +634,14 @@ export default function ShopPage() {
             {categoryNames.map(cat => (
               <button
                 key={cat}
+                type="button"
+                aria-pressed={filters.category === cat}
                 onClick={() => { handleFiltersChange({ ...filters, category: cat }); setCurrentPage(1) }}
                 className={cn(
-                  "min-h-11 shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-all duration-200",
+                  "min-h-11 shrink-0 cursor-pointer rounded-md px-4 py-1.5 text-sm font-semibold transition-colors",
                   filters.category === cat
-                    ? "bg-primary text-primary-foreground shadow-sm shadow-primary/25 scale-[1.04]"
-                    : "bg-muted text-muted-foreground hover:bg-muted/70 hover:scale-[1.02]"
+                    ? "bg-primary text-primary-foreground"
+                    : "border border-border bg-card text-muted-foreground hover:bg-accent hover:text-primary"
                 )}
               >
                 {cat}
@@ -662,8 +667,8 @@ export default function ShopPage() {
             <div className="flex-1 min-w-0">
               {/* Results count */}
               <div className="flex items-center justify-between mb-4">
-                <p className="text-sm text-muted-foreground">
-                  {loading ? "Đang tải sản phẩm..." : (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {loading ? "Đang tải sản phẩm…" : filteredProducts.length === 0 ? "0 sản phẩm" : (
                     <>Hiển thị <strong className="text-foreground">{(safePage - 1) * SHOP_PAGE_SIZE + 1}–{Math.min(safePage * SHOP_PAGE_SIZE, filteredProducts.length)}</strong> / <strong className="text-foreground">{filteredProducts.length}</strong> sản phẩm
                     {filters.category !== "Tất cả" && <> trong <strong className="text-foreground">{filters.category}</strong></>}</>
                   )}

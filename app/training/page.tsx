@@ -193,7 +193,7 @@ export default function TrainingRegistrationPage() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <Navbar />
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         <div className="mx-auto grid max-w-[1440px] items-start gap-5 px-4 pt-5 sm:gap-7 sm:px-8 sm:pt-8 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-8">
           <section
             id="training-contact"

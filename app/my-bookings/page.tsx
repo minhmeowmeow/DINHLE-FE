@@ -5,6 +5,7 @@ import { AccountAvatar } from "@/components/account-avatar"
 import { useSearchParams } from "next/navigation"
 import { Footer } from "@/components/footer"
 import { Button } from "@/components/ui/button"
+import { PageHeading } from "@/components/ui/page-heading"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
@@ -44,10 +45,10 @@ const sidebarNavItems = [
 function AccountSidebar({ activePage, onPageChange }: { activePage: SidebarPage; onPageChange: (p: SidebarPage) => void }) {
   const { user } = useAuth()
   return (
-    <aside className="w-64 shrink-0 hidden lg:block">
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex flex-col items-center text-center">
+    <aside className="shrink-0 lg:w-60">
+      <Card className="py-1.5 lg:py-5">
+        <CardContent className="px-1.5 lg:px-4">
+          <div className="hidden flex-col items-center text-center lg:flex">
             <div className="h-16 w-16 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xl font-bold font-serif">
               {user?.fullName?.charAt(0)?.toUpperCase() || "U"}
             </div>
@@ -56,19 +57,21 @@ function AccountSidebar({ activePage, onPageChange }: { activePage: SidebarPage;
               <Award className="h-3 w-3 mr-1" /> Thành viên Vàng
             </Badge>
           </div>
-          <nav className="mt-6 flex flex-col gap-1">
+          <nav aria-label="Tài khoản" className="grid grid-cols-5 gap-1 lg:mt-5 lg:flex lg:flex-col">
             {sidebarNavItems.map(item => (
               <button
                 key={item.label}
+                type="button"
+                aria-current={item.page === activePage ? "page" : undefined}
                 onClick={() => onPageChange(item.page)}
                 className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors text-left",
+                  "flex min-h-11 min-w-0 flex-col items-center justify-center gap-1.5 rounded-md px-0.5 py-2 text-center text-xs transition-colors lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-left lg:text-sm",
                   item.page === activePage
                     ? "bg-primary/10 text-primary font-semibold"
                     : "text-muted-foreground hover:bg-muted"
                 )}
               >
-                {item.icon}
+                <span aria-hidden>{item.icon}</span>
                 {item.label}
               </button>
             ))}
@@ -1598,22 +1601,22 @@ function MyBookings() {
         <Navbar />
         <main className="flex-1">
           <div className="mx-auto max-w-7xl px-4 py-6">
-            <div className="flex gap-6">
+            <div className="flex flex-col gap-5 lg:flex-row lg:gap-6">
               <AccountSidebar activePage={activePage} onPageChange={setActivePage} />
               <div className="flex-1 min-w-0">
                 {activePage === "bookings" ? (
                   <>
-                    <h1 className="font-serif text-2xl font-extrabold">Lịch đặt của tôi</h1>
+                    <PageHeading title="Lịch đặt của tôi" />
 
                     {/* ✨ Tabs: Booking thường + Lịch cố định */}
                     <Tabs value={bookingTab} onValueChange={setBookingTab} className="mt-6">
-                      <TabsList>
-                        <TabsTrigger value="regular" className="gap-1.5">
-                          <Calendar className="h-3.5 w-3.5" />
+                      <TabsList className="grid h-auto w-full grid-cols-2 sm:w-fit">
+                        <TabsTrigger value="regular" className="min-h-11 min-w-0 gap-1.5 whitespace-normal">
+                          <Calendar className="size-3.5 shrink-0" aria-hidden />
                           Đặt lẻ ({regularBookings.length})
                         </TabsTrigger>
-                        <TabsTrigger value="fixed" className="gap-1.5">
-                          <RefreshCw className="h-3.5 w-3.5" />
+                        <TabsTrigger value="fixed" className="min-h-11 min-w-0 gap-1.5 whitespace-normal">
+                          <RefreshCw className="size-3.5 shrink-0" aria-hidden />
                           Lịch cố định
                         </TabsTrigger>
                       </TabsList>
@@ -1621,10 +1624,10 @@ function MyBookings() {
                       {/* Tab booking thường - giữ nguyên code cũ */}
                       <TabsContent value="regular" className="mt-4">
                         <Tabs value={regularTab} onValueChange={setRegularTab}>
-                          <TabsList>
-                            <TabsTrigger value="upcoming">Sắp tới ({upcoming.length})</TabsTrigger>
-                            <TabsTrigger value="completed">Hoàn thành ({completed.length})</TabsTrigger>
-                            <TabsTrigger value="cancelled">Đã huỷ ({cancelled.length})</TabsTrigger>
+                          <TabsList className="grid h-auto w-full grid-cols-3 sm:w-fit">
+                            <TabsTrigger value="upcoming" className="min-h-11 min-w-0 px-1 whitespace-normal">Sắp tới ({upcoming.length})</TabsTrigger>
+                            <TabsTrigger value="completed" className="min-h-11 min-w-0 px-1 whitespace-normal">Hoàn thành ({completed.length})</TabsTrigger>
+                            <TabsTrigger value="cancelled" className="min-h-11 min-w-0 px-1 whitespace-normal">Đã huỷ ({cancelled.length})</TabsTrigger>
                           </TabsList>
 
                           <TabsContent value="upcoming" className="mt-4 flex flex-col gap-4">
@@ -1669,7 +1672,7 @@ function MyBookings() {
                 ) : activePage === "orders" ? <OrderHistoryView />
                   : activePage === "favorites" ? (
                     <div>
-                      <h1 className="font-serif text-2xl font-extrabold">Yêu thích</h1>
+                      <PageHeading title="Yêu thích" />
                       <Card className="mt-6"><CardContent className="p-8 text-center text-muted-foreground">
                         <Heart className="h-12 w-12 mx-auto mb-3 text-muted-foreground/40" />
                         <p className="font-semibold text-foreground">Chưa có mục yêu thích</p>
@@ -1677,7 +1680,7 @@ function MyBookings() {
                     </div>
                   ) : activePage === "rewards" ? (
                     <div>
-                      <h1 className="font-serif text-2xl font-extrabold">Điểm thưởng</h1>
+                      <PageHeading title="Điểm thưởng" />
                       <Card className="mt-6"><CardContent className="p-8 text-center text-muted-foreground">
                         <Gift className="h-12 w-12 mx-auto mb-3 text-muted-foreground/40" />
                         <p className="font-semibold text-foreground">0 điểm</p>

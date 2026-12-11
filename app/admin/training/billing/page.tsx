@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react"
 import dynamic from "next/dynamic"
 import {
   ArrowRight,
@@ -22,7 +22,10 @@ import {
   ImageIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { PageHeading } from "@/components/ui/page-heading"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { TrainingPagination, useTrainingPagination } from "@/components/training/training-pagination"
 import {
@@ -39,6 +42,7 @@ import {
 
 import { useBusinessDate, useLiveRefresh } from "@/hooks/use-live-refresh"
 import { getBusinessNowParts } from "@/lib/utils"
+import styles from "./billing-table.module.css"
 
 type BillingRow = BillingPreviewResponse["items"][number]
 type BillingStatement = NonNullable<BillingRow["statement"]>
@@ -48,6 +52,15 @@ const NOVEMBER_PERIOD = "2026-11"
 const DECEMBER_PERIOD = "2026-12"
 const BILLING_MONTH_KEY = "training-billing-selected-month"
 const ROLLOVER_UNAVAILABLE = "Máy chủ chưa cập nhật chức năng chuyển tháng. Vui lòng thử lại sau khi máy chủ được cập nhật."
+
+function BillingCell({ label, className, children }: { label: string; className: string; children: ReactNode }) {
+  return (
+    <td role="cell" className={className}>
+      <span className={styles.label} aria-hidden="true">{label}</span>
+      {children}
+    </td>
+  )
+}
 
 function getNextPeriod(period: string): string {
   const [y, m] = period.split("-").map(Number)
@@ -83,30 +96,30 @@ function BillingMonthPicker({ month, currentMonth, disabled, onSelect }: {
     }}>
       <PopoverTrigger asChild>
         <Button type="button" variant="outline" aria-label={`Tháng học phí, tháng ${monthNumber} năm ${year}`}
-          className="h-10 w-full justify-center gap-1.5 rounded-xl bg-white px-3 text-xs sm:text-sm font-semibold whitespace-nowrap" disabled={disabled}>
+          className="w-full justify-center tabular-nums" disabled={disabled}>
           <CalendarDays aria-hidden="true" className="h-4 w-4 shrink-0" />
           Tháng {monthNumber} / {year}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" aria-label="Chọn tháng học phí" className="w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-white p-3">
         <div className="mb-2 flex items-center justify-between">
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Năm trước"
+          <Button type="button" variant="ghost" size="icon" aria-label="Năm trước"
             disabled={pickerYear <= 1} onClick={() => setPickerYear((value) => value - 1)}>
             <ChevronLeft aria-hidden="true" />
           </Button>
           <span aria-live="polite" className="text-sm font-bold">Năm {pickerYear}</span>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Năm sau"
+          <Button type="button" variant="ghost" size="icon" aria-label="Năm sau"
             disabled={pickerYear >= 9999} onClick={() => setPickerYear((value) => value + 1)}>
             <ChevronRight aria-hidden="true" />
           </Button>
         </div>
-        <div className="grid grid-cols-3 gap-1">
+        <div className="grid grid-cols-3 gap-2">
           {Array.from({ length: 12 }, (_, index) => {
             const number = index + 1
             const period = `${String(pickerYear).padStart(4, "0")}-${String(number).padStart(2, "0")}`
             const selected = period === month
             return (
-              <Button key={period} type="button" size="sm" variant={selected ? "default" : "ghost"}
+              <Button key={period} type="button" variant={selected ? "default" : "ghost"}
                 aria-pressed={selected} onClick={() => selectPeriod(period)}>
                 Tháng {number}
               </Button>
@@ -457,6 +470,10 @@ export default function AdminTrainingBillingPage() {
   const [paymentTarget, setPaymentTarget] = useState<BillingRow | null>(null)
   const [receiptTarget, setReceiptTarget] = useState<BillingStatement | null>(null)
   const [extraTarget, setExtraTarget] = useState<BillingRow | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<BillingStatement | null>(null)
+  const [cancelling, setCancelling] = useState(false)
+  const cancelOpener = useRef<HTMLButtonElement | null>(null)
+  const billingResults = useRef<HTMLDivElement>(null)
   const [actionError, setActionError] = useState("")
   const [copiedStudent, setCopiedStudent] = useState("")
   const [filterPaidStatus, setFilterPaidStatus] = useState<"all" | "paid" | "unpaid">("all")
@@ -644,31 +661,47 @@ export default function AdminTrainingBillingPage() {
   }
 
   const handleCancelStatement = async (st: BillingStatement) => {
-    const res = await trainingApi.cancelStatement(st.id)
-    setActionError(res.success ? "" : res.message || "Không thể hủy bảng học phí.")
-    void load(st.periodMonth, true)
+    setCancelling(true)
+    try {
+      const res = await trainingApi.cancelStatement(st.id)
+      setActionError(res.success ? "" : res.message || "Không thể hủy bảng học phí.")
+      if (res.success) cancelOpener.current = null
+      void load(st.periodMonth, true)
+    } finally {
+      setCancelling(false)
+      setCancelTarget(null)
+    }
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold text-zinc-900">Tính &amp; Chốt Học phí theo Lịch dương</h1>
-          <p className="text-sm text-zinc-500 mt-1">
+      <PageHeading
+        title="Tính và chốt học phí"
+        description={(
+          <p>
             <strong>Lớp theo tháng:</strong> Đếm số ngày thực tế trong tháng của các thứ học viên đăng ký + buổi phát sinh tính theo <strong>đúng đơn giá gói của học viên</strong> (có thể cộng thêm trực tiếp kể cả tháng đã qua).{" "}
             <strong>Lớp riêng:</strong> Tính theo gói 5 · 10 · 15 · 20 buổi.
           </p>
-        </div>
+        )}
+      />
 
-        <div className="flex shrink-0 flex-col gap-2 xl:items-end">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:min-w-[585px]">
+      <section aria-label="Kỳ học phí" className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:p-4">
+          <div className="flex min-w-0 flex-wrap items-stretch gap-2">
+            <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+              <div className="min-w-0">
+                <BillingMonthPicker
+                  month={month}
+                  currentMonth={today.slice(0, 7)}
+                  disabled={generating || rolloverFinishing}
+                  onSelect={selectMonth}
+                />
+              </div>
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => openRolloverSetup(month)}
                 disabled={generating}
-                className="h-10 w-full justify-center gap-1.5 rounded-xl bg-white px-3 text-xs sm:text-sm font-semibold whitespace-nowrap"
+                className="h-auto min-h-11 whitespace-normal py-2 text-left"
               >
                 <FileSpreadsheet className="h-4 w-4 shrink-0" />
                 Cấu hình chốt tháng {Number(monthNumber)}
@@ -678,51 +711,46 @@ export default function AdminTrainingBillingPage() {
                 variant="outline"
                 onClick={() => openRolloverSetup(month)}
                 disabled={generating || rolloverFinishing}
-                className="h-10 w-full justify-center gap-1.5 rounded-xl bg-white px-3 text-xs sm:text-sm font-semibold whitespace-nowrap"
+                className="h-auto min-h-11 whitespace-normal py-2 text-left"
               >
                 Chuyển sang tháng {Number(nextMonthNumber)}{nextYear !== year ? `/${nextYear}` : ""}
                 <ArrowRight className="h-4 w-4 shrink-0" />
               </Button>
-              <BillingMonthPicker
-                month={month}
-                currentMonth={today.slice(0, 7)}
-                disabled={generating || rolloverFinishing}
-                onSelect={selectMonth}
-              />
             </div>
             <Button
               variant="outline"
+              size="icon"
               aria-label="Làm mới bảng học phí"
               onClick={() => void load(month, true)}
               disabled={pending}
-              className="h-10 w-10 shrink-0 rounded-xl bg-white p-0"
+              className="self-start"
             >
               <RefreshCw className={`h-4 w-4 ${pending ? "animate-spin" : ""}`} />
             </Button>
           </div>
           {month >= today.slice(0, 7) && (
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-white px-3 text-xs font-medium cursor-pointer">
+            <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-medium">
                 <input
                   type="checkbox"
+                  name="applyReserved"
                   checked={applyReserved}
                   onChange={(e) => setApplyReserved(e.target.checked)}
-                  className="accent-red-600"
+                  className="size-4 shrink-0 accent-primary"
                 />
                 Tự cấn trừ buổi bảo lưu
               </label>
               <Button
                 onClick={() => void generateBilling(month, applyReserved)}
                 disabled={generating}
-                className="h-10 rounded-xl bg-red-600 hover:bg-red-700 text-white"
+                className="h-auto min-h-11 whitespace-normal py-2 text-left"
               >
                 <FileSpreadsheet className="h-4 w-4 mr-2" />
-                {generating ? "Đang chốt bảng..." : `Chốt bảng học phí ${month}`}
+                {generating ? "Đang chốt bảng…" : `Chốt bảng học phí ${month}`}
               </Button>
             </div>
           )}
-        </div>
-      </div>
+      </section>
 
       {rolloverNotice && (
         <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
@@ -807,7 +835,7 @@ export default function AdminTrainingBillingPage() {
 
       {/* KPI Summary */}
       {data && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 tabular-nums sm:gap-4 xl:grid-cols-4">
           <div className="rounded-2xl border border-border bg-white p-4">
             <p className="text-xs font-semibold text-zinc-500">
               Học viên có học phí ({month})
@@ -856,87 +884,91 @@ export default function AdminTrainingBillingPage() {
       )}
 
       {/* Filters */}
-      <div className="rounded-2xl border border-border bg-white p-4 flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="h-4 w-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Tìm mã HV hoặc họ tên..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-xl border border-border pl-9 pr-3 py-2 text-sm"
-          />
-        </div>
-        <select
-          aria-label="Lọc trạng thái đóng học phí"
+      <section aria-label="Bộ lọc học phí" className="grid min-w-0 gap-3 rounded-xl border border-border bg-card p-3 sm:grid-cols-2 sm:p-4 xl:grid-cols-[minmax(0,1fr)_auto_auto]">
+        <label className="grid min-w-0 gap-1.5 text-sm font-semibold sm:col-span-2 xl:col-span-1">
+          Học viên
+          <span className="relative">
+            <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input type="search" name="studentSearch" autoComplete="off" placeholder="Tìm mã HV hoặc họ tên…" value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
+          </span>
+        </label>
+        <label className="grid min-w-0 gap-1.5 text-sm font-semibold">
+          Trạng thái học phí
+          <select
+          name="paymentStatus"
           value={filterPaidStatus}
           onChange={(e) => setFilterPaidStatus(e.target.value as "all" | "paid" | "unpaid")}
-          className="rounded-xl border border-border bg-white px-3 py-2 text-sm font-medium"
+          className="h-11 min-w-0 rounded-md border border-input bg-card px-3 text-sm font-medium"
         >
           <option value="all">Tất cả (Đã đóng &amp; Chưa đóng)</option>
           <option value="paid">Đã đóng</option>
           <option value="unpaid">Chưa đóng</option>
-        </select>
-        <select
-          aria-label="Lọc nhóm lớp"
+          </select>
+        </label>
+        <label className="grid min-w-0 gap-1.5 text-sm font-semibold">
+          Nhóm lớp
+          <select
+          name="trainingGroup"
           value={filterGroup}
           onChange={(e) => setFilterGroup(e.target.value as typeof filterGroup)}
-          className="rounded-xl border border-border bg-white px-3 py-2 text-sm font-medium"
+          className="h-11 min-w-0 rounded-md border border-input bg-card px-3 text-sm font-medium"
         >
           <option value="all">Tất cả nhóm lớp</option>
           {Object.entries(TRAINING_CATEGORY_LABELS).map(([value, label]) => (
             <option key={value} value={value}>{label}</option>
           ))}
-        </select>
-      </div>
+          </select>
+        </label>
+      </section>
 
       {actionError && <p role="alert" className="text-sm text-red-700">{actionError}</p>}
       {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
       <div className="rounded-2xl border border-border bg-white overflow-hidden shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-muted text-zinc-600 text-xs uppercase border-b border-border">
-              <tr>
-                <th className="px-4 py-3 text-left">Mã HV / Họ tên</th>
-                <th className="px-4 py-3 text-left">Hình thức &amp; Lịch đăng ký</th>
-                <th className="px-4 py-3 text-center">Số buổi lịch dương</th>
-                <th className="px-4 py-3 text-right">Đơn giá</th>
-                <th className="px-4 py-3 text-center">Điểm danh / Phát sinh</th>
-                <th className="px-4 py-3 text-right">Thành tiền</th>
-                <th className="px-4 py-3 text-center">Trạng thái</th>
-                <th className="px-4 py-3 text-left">Nội dung chuyển khoản</th>
-                <th className="px-4 py-3 text-left">Thời gian thanh toán</th>
-                <th className="px-4 py-3 text-center">Ảnh bill</th>
-                <th className="px-4 py-3 text-right">Thao tác</th>
+        <div ref={billingResults} className="overflow-x-auto overscroll-x-contain" tabIndex={0} role="region" aria-label={`Bảng học phí ${monthLabel}`}>
+          <table className={`${styles.table} w-full text-sm tabular-nums`} role="table">
+            <thead role="rowgroup" className="border-b border-border bg-muted text-xs text-muted-foreground">
+              <tr role="row">
+                <th scope="col" className="px-4 py-3 text-left">Mã HV / Họ tên</th>
+                <th scope="col" className="px-4 py-3 text-left">Hình thức và lịch đăng ký</th>
+                <th scope="col" className="px-4 py-3 text-center">Số buổi lịch dương</th>
+                <th scope="col" className="px-4 py-3 text-right">Đơn giá</th>
+                <th scope="col" className="px-4 py-3 text-center">Điểm danh / Phát sinh</th>
+                <th scope="col" className="px-4 py-3 text-right">Thành tiền</th>
+                <th scope="col" className="px-4 py-3 text-center">Trạng thái</th>
+                <th scope="col" className="px-4 py-3 text-left">Nội dung chuyển khoản</th>
+                <th scope="col" className="px-4 py-3 text-left">Thời gian thanh toán</th>
+                <th scope="col" className="px-4 py-3 text-center">Ảnh thanh toán</th>
+                <th scope="col" className="px-4 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody role="rowgroup" className="divide-y divide-border">
               {loading ? (
-                <tr>
-                  <td colSpan={11} className="py-10 text-center text-zinc-400">
-                    Đang tính học phí {monthLabel}…
+                <tr role="row" className={styles.feedback}>
+                  <td role="cell" colSpan={11} className="p-6 text-center text-muted-foreground">
+                    <span role="status">Đang tính học phí {monthLabel}…</span>
                   </td>
                 </tr>
               ) : !data ? (
-                <tr>
-                  <td colSpan={11} className="py-10 text-center text-zinc-500">Bảng học phí chưa được tải.</td>
+                <tr role="row" className={styles.feedback}>
+                  <td role="cell" colSpan={11} className="p-6 text-center text-muted-foreground">Bảng học phí chưa được tải.</td>
                 </tr>
               ) : filteredItems.length === 0 ? (
-                <tr>
-                  <td colSpan={11} className="py-10 text-center text-zinc-400">
-                    Chưa có học viên nào có học phí phát sinh trong {monthLabel}.
+                <tr role="row" className={styles.feedback}>
+                  <td role="cell" colSpan={11} className="p-6 text-center text-muted-foreground">
+                    {data.items.length ? "Không tìm thấy học viên phù hợp với bộ lọc." : `Chưa có học viên nào có học phí phát sinh trong ${monthLabel}.`}
                   </td>
                 </tr>
               ) : (
                 billingPager.paginatedItems.map((row) => {
                   const st = row.statement
                   return (
-                    <tr key={row.studentId} className="hover:bg-muted/70">
-                      <td className="px-4 py-3">
+                    <tr key={row.studentId} role="row" className={`${styles.item} hover:bg-muted/50`}>
+                      <td role="cell" className="px-4 py-3">
                         <p className="font-mono text-xs font-bold text-red-600">{row.studentCode}</p>
                         <p className="font-semibold text-zinc-900">{row.fullName}</p>
                       </td>
-                      <td className="px-4 py-3 text-xs">
+                      <BillingCell label="Lịch đăng ký" className="px-4 py-3 text-xs">
                         <p className={row.isGaChien ? "font-bold text-violet-900" : "font-bold text-zinc-800"}>{row.packageName}</p>
                         {row.trainingMode === "private" && row.effectiveStartDate && (
                           <p className="mt-0.5 text-zinc-500">Ngày bắt đầu gói {row.effectiveStartDate}</p>
@@ -951,8 +983,8 @@ export default function AdminTrainingBillingPage() {
                             Giữa tháng: tính từ {row.effectiveStartDate}
                           </span>
                         )}
-                      </td>
-                      <td className="px-4 py-3 text-center">
+                      </BillingCell>
+                      <BillingCell label="Số buổi" className="px-4 py-3 text-center">
                         <span className="font-extrabold text-zinc-900">
                           {row.scheduledSessions} buổi
                         </span>
@@ -966,14 +998,14 @@ export default function AdminTrainingBillingPage() {
                             −{formatCurrencyVND(row.tuitionCreditApplied ?? 0)} ghi có
                           </p>
                         )}
-                      </td>
-                      <td className="px-4 py-3 text-right">
+                      </BillingCell>
+                      <BillingCell label="Đơn giá" className="px-4 py-3 text-right">
                         <span className="inline-flex items-center gap-1 font-semibold text-red-700">
                           <Lock className="h-3 w-3" />
                           {formatCurrencyVND(row.lockedPricePerSession)}
                         </span>
-                      </td>
-                      <td className="px-4 py-3 text-center text-xs">
+                      </BillingCell>
+                      <BillingCell label="Điểm danh / Phát sinh" className="px-4 py-3 text-center text-xs">
                         <div>
                           Đi học: <strong>{row.attendedCount}</strong>
                           {row.makeupCount > 0 ? ` (${row.makeupCount} bù)` : ""} · Vắng:{" "}
@@ -988,11 +1020,11 @@ export default function AdminTrainingBillingPage() {
                             )
                           </div>
                         )}
-                      </td>
-                      <td className="px-4 py-3 text-right font-extrabold text-red-600">
+                      </BillingCell>
+                      <BillingCell label="Thành tiền" className="px-4 py-3 text-right font-extrabold text-red-600">
                         {formatCurrencyVND(st ? st.totalAmount : row.estimatedTotal)}
-                      </td>
-                      <td className="px-4 py-3 text-center">
+                      </BillingCell>
+                      <BillingCell label="Trạng thái" className="px-4 py-3 text-center">
                         {!st ? (
                           <span className="rounded-full bg-muted text-zinc-600 px-2.5 py-0.5 text-xs font-medium">
                             Dự tính
@@ -1017,12 +1049,12 @@ export default function AdminTrainingBillingPage() {
                             )}
                           </div>
                         )}
-                      </td>
-                      <td className="min-w-44 px-4 py-3 text-xs text-zinc-700">
+                      </BillingCell>
+                      <BillingCell label="Nội dung chuyển khoản" className="min-w-44 px-4 py-3 text-xs text-zinc-700">
                         <div className="flex items-start gap-1.5">
                           <span className="min-w-0 break-words">{st?.transferContent ?? row.transferContent}</span>
                           <button type="button" aria-label={`Sao chép nội dung chuyển khoản của ${row.fullName}`}
-                            className="shrink-0 rounded p-1 text-zinc-500 hover:bg-muted"
+                            className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-muted md:size-8"
                             onClick={async () => {
                               try {
                                 await navigator.clipboard.writeText(st?.transferContent ?? row.transferContent)
@@ -1035,28 +1067,28 @@ export default function AdminTrainingBillingPage() {
                             {copiedStudent === row.studentId ? <CheckCircle2 className="h-4 w-4 text-emerald-700" /> : <Copy className="h-4 w-4" />}
                           </button>
                         </div>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-xs text-zinc-700">
+                      </BillingCell>
+                      <BillingCell label="Thời gian thanh toán" className="whitespace-nowrap px-4 py-3 text-xs text-zinc-700">
                         {st?.status === "paid" && !st.paidAt ? (
                           <Button size="sm" variant="outline" onClick={() => setPaymentTarget(row)}>Bổ sung</Button>
                         ) : formatTuitionPaidAt(st?.paidAt ?? null)}
-                      </td>
-                      <td className="px-4 py-3 text-center">
+                      </BillingCell>
+                      <BillingCell label="Ảnh thanh toán" className="px-4 py-3 text-center">
                         {st ? (
-                          <Button size="sm" variant="outline" onClick={() => setReceiptTarget(st)}>
+                          <Button variant="outline" onClick={() => setReceiptTarget(st)}>
                             <ImageIcon className="h-3.5 w-3.5" />
                             {st.hasReceipt ? "Xem ảnh" : "Thêm ảnh"}
                           </Button>
                         ) : <span className="text-zinc-400">—</span>}
-                      </td>
-                      <td className="px-4 py-3 text-right align-middle">
+                      </BillingCell>
+                      <BillingCell label="Thao tác" className="px-4 py-3 text-right align-middle">
                         {st && st.status === "issued" ? (
-                          <div className="ml-auto flex w-[196px] flex-col gap-1.5">
+                          <div className="flex min-w-0 flex-col gap-2 md:ml-auto md:w-[196px]">
                             <div className={st.invoice ? "grid grid-cols-2 gap-1.5" : "flex"}>
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="h-8 w-full justify-center px-2 text-xs font-semibold bg-white"
+                                className="h-11 w-full justify-center px-2 text-xs md:h-8"
                                 onClick={() => setExtraTarget(row)}
                                 title="Cộng hoặc trừ buổi học theo đơn giá gói hiện tại của học viên"
                               >
@@ -1067,7 +1099,7 @@ export default function AdminTrainingBillingPage() {
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  className="h-8 w-full justify-center px-2 text-xs font-semibold bg-white"
+                                  className="h-11 w-full justify-center px-2 text-xs md:h-8"
                                   onClick={() => setSepayTarget(st)}
                                   title="Mở mã QR SePay"
                                 >
@@ -1078,8 +1110,7 @@ export default function AdminTrainingBillingPage() {
                             </div>
                             <div className="flex items-center gap-1.5">
                               <Button
-                                size="sm"
-                                className="h-8 flex-1 justify-center bg-red-600 hover:bg-red-700 text-xs font-semibold text-white"
+                                className="h-11 flex-1 justify-center text-xs md:h-8"
                                 onClick={() => setPaymentTarget(row)}
                               >
                                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
@@ -1089,8 +1120,11 @@ export default function AdminTrainingBillingPage() {
                                 type="button"
                                 size="sm"
                                 variant="outline"
-                                onClick={() => handleCancelStatement(st)}
-                                className="h-8 w-8 shrink-0 p-0 bg-white text-zinc-500 hover:text-red-600 hover:border-red-200"
+                                onClick={(event) => {
+                                  cancelOpener.current = event.currentTarget
+                                  setCancelTarget(st)
+                                }}
+                                className="size-11 shrink-0 p-0 text-zinc-500 hover:border-red-200 hover:text-primary md:size-8"
                                 title="Hủy bảng chốt"
                                 aria-label="Hủy bảng chốt"
                               >
@@ -1099,11 +1133,11 @@ export default function AdminTrainingBillingPage() {
                             </div>
                           </div>
                         ) : (
-                          <div className="ml-auto flex w-[196px] justify-end">
+                          <div className="flex md:ml-auto md:w-[196px] md:justify-end">
                             <Button
                               size="sm"
                               variant="outline"
-                              className="h-8 px-3 text-xs font-semibold bg-white"
+                              className="h-11 px-3 text-xs md:h-8"
                               onClick={() => setExtraTarget(row)}
                               title="Cộng hoặc trừ buổi học theo đơn giá gói hiện tại của học viên"
                             >
@@ -1112,7 +1146,7 @@ export default function AdminTrainingBillingPage() {
                             </Button>
                           </div>
                         )}
-                      </td>
+                      </BillingCell>
                     </tr>
                   )
                 })
@@ -1130,6 +1164,28 @@ export default function AdminTrainingBillingPage() {
           itemLabel="học viên"
         />
       </div>
+
+      <AlertDialog open={cancelTarget !== null} onOpenChange={(open) => { if (!open && !cancelling) setCancelTarget(null) }}>
+        <AlertDialogContent onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          const opener = cancelOpener.current
+          if (opener?.isConnected) opener.focus()
+          else billingResults.current?.focus()
+        }}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hủy bảng chốt học phí?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Bảng học phí kỳ {cancelTarget?.periodMonth} của {cancelTarget?.studentName} sẽ chuyển sang trạng thái đã hủy.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={cancelling}>Giữ bảng học phí</AlertDialogCancel>
+            <Button type="button" variant="destructive" disabled={cancelling} onClick={() => { if (cancelTarget) void handleCancelStatement(cancelTarget) }}>
+              {cancelling ? "Đang hủy…" : "Hủy bảng chốt"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {extraTarget && (
         <AddExtraSessionsDialog

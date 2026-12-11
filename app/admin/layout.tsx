@@ -1,5 +1,6 @@
 "use client"
 import { BrandLogo, BrandWordmark } from "@/components/brand"
+import { WorkspaceSidebar, workspaceNavigationId } from "@/components/ui/workspace-sidebar"
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
@@ -97,22 +98,9 @@ function AdminSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { coll
     .filter((g) => g.items.length > 0)
 
   return (
-    <>
-      {/* Mobile Backdrop */}
-      {mobileOpen && (
-        <div 
-          className="fixed inset-0 z-40 modal-backdrop lg:hidden"
-          onClick={onMobileClose}
-        />
-      )}
-
-      <aside className={cn(
-        "fixed inset-y-0 left-0 z-50 max-w-[85vw] bg-sidebar pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] border-r border-sidebar-border text-sidebar-foreground flex flex-col shadow-2xl shadow-red-950/5 transition-all duration-300",
-        collapsed ? "lg:w-16" : "lg:w-72",
-        mobileOpen ? "translate-x-0 w-72" : "-translate-x-full max-lg:invisible lg:translate-x-0"
-      )}>
+    <WorkspaceSidebar open={mobileOpen} onClose={onMobileClose} className={cn("w-72", collapsed ? "lg:w-16" : "lg:w-72")}>
       {/* Logo */}
-      <div className={cn("flex h-24 items-center border-b border-border", collapsed ? "justify-center px-1" : "gap-3 px-3")}>
+      <div className={cn("flex h-20 shrink-0 items-center border-b border-border", collapsed ? "justify-center px-1" : "gap-3 px-3")}>
         <BrandLogo className={collapsed ? "h-12 w-12" : "h-16 w-16"} />
         {!collapsed && <BrandWordmark className="h-11 w-auto min-w-0 max-w-full text-primary" />}
       </div>
@@ -135,7 +123,7 @@ function AdminSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { coll
       )}
 
       {/* Nav Groups */}
-      <nav className="flex-1 overflow-y-auto px-2 py-4">
+      <nav aria-label="Điều hướng quản trị" className="flex-1 overflow-y-auto overscroll-contain px-2 py-4">
         {(() => {
           const activeHref = visibleNavGroups
             .flatMap(g => g.items.map(i => i.href))
@@ -143,7 +131,7 @@ function AdminSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { coll
             .find(href => pathname === href || (href !== '/admin' && pathname.startsWith(`${href}/`)))
           return visibleNavGroups.map(group => (
           <div key={group.label} className="mb-4">
-            {!collapsed && <p className="px-3 mb-2 text-sm font-extrabold text-sidebar-foreground uppercase tracking-wide">{group.label}</p>}
+            {!collapsed && <p className="mb-2 px-3 text-xs font-bold text-muted-foreground">{group.label}</p>}
             <div className="flex flex-col gap-0.5">
               {group.items.map(item => {
                 const isActive = activeHref === item.href
@@ -153,15 +141,10 @@ function AdminSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { coll
                     aria-current={isActive ? "page" : undefined}
                     aria-label={collapsed ? item.label : undefined}
                     title={collapsed ? item.label : undefined}
-                    className={cn(
-                      "flex min-h-11 items-center gap-3 px-3 py-2.5 rounded-lg text-base font-bold leading-snug transition-all duration-200 [&>svg]:shrink-0",
-                      isActive
-                        ? "bg-primary text-primary-foreground shadow-md shadow-red-950/10 ring-1 ring-primary/10"
-                        : "text-sidebar-foreground hover:bg-accent hover:text-primary"
-                    )}
+                    className="flex items-center gap-3 rounded-md px-2.5 py-2 text-sm font-semibold leading-snug transition-colors [&>svg]:shrink-0"
                   >
                     {item.icon}
-                    {!collapsed && <span>{item.label}</span>}
+                    <span className={collapsed ? "lg:sr-only" : undefined}>{item.label}</span>
                   </Link>
                 )
               })}
@@ -188,12 +171,11 @@ function AdminSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { coll
           {collapsed ? <ChevronRight className="h-5 w-5" /> : <><ChevronLeft className="h-5 w-5" /> <span>Thu gọn</span></>}
         </button>
       </div>
-    </aside>
-    </>
+    </WorkspaceSidebar>
   )
 }
 
-function AdminTopbar({ collapsed, onMobileMenu }: { collapsed: boolean; onMobileMenu: () => void }) {
+function AdminTopbar({ collapsed, mobileOpen, onMobileMenu }: { collapsed: boolean; mobileOpen: boolean; onMobileMenu: () => void }) {
   const pathname = usePathname()
   const { user } = useAuth()
 
@@ -223,11 +205,11 @@ function AdminTopbar({ collapsed, onMobileMenu }: { collapsed: boolean; onMobile
 
   return (
     <header className={cn(
-      "fixed top-0 right-0 left-0 z-30 h-[calc(4rem+env(safe-area-inset-top))] bg-card border-b flex items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] sm:px-4 transition-all duration-300",
+      "workspace-topbar fixed top-0 right-0 left-0 z-30 flex h-[calc(4rem+env(safe-area-inset-top))] items-center justify-between gap-2 border-b bg-card px-3 pt-[env(safe-area-inset-top)] transition-[left] duration-200 sm:px-4",
       collapsed ? "lg:left-16" : "lg:left-72"
     )}>
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-        <button type="button" aria-label="Mở menu" className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-accent lg:hidden" onClick={onMobileMenu}>
+        <button type="button" aria-label="Mở menu" aria-controls={workspaceNavigationId} aria-expanded={mobileOpen} className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-accent lg:hidden" onClick={onMobileMenu}>
           <Menu className="h-5 w-5" />
         </button>
         {user && (
@@ -275,9 +257,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             mobileOpen={mobileOpen}
             onMobileClose={() => setMobileOpen(false)}
           />
-          <AdminTopbar collapsed={collapsed} onMobileMenu={() => setMobileOpen(true)} />
-          <main className={cn(
-            "min-h-screen min-w-0 pt-[calc(4rem+env(safe-area-inset-top))] transition-all duration-300",
+          <AdminTopbar collapsed={collapsed} mobileOpen={mobileOpen} onMobileMenu={() => setMobileOpen(true)} />
+          <main id="main-content" className={cn(
+            "min-h-screen min-w-0 pt-[calc(4rem+env(safe-area-inset-top))] transition-[margin-left] duration-200",
             collapsed ? "ml-0 lg:ml-16" : "ml-0 lg:ml-72"
           )}>
             <div className="min-w-0 p-3 sm:p-6">

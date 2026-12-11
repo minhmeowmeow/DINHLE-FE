@@ -62,7 +62,7 @@ export default function CoachLayout({ children }: { children: React.ReactNode })
           </div>
         </header>
 
-        <main className="mx-auto max-w-6xl px-4 sm:px-6 py-6">{children}</main>
+        <main id="main-content" className="mx-auto min-w-0 max-w-6xl px-4 py-6 sm:px-6">{children}</main>
       </div>
     </RouteGuard>
   )

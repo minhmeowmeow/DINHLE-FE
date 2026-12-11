@@ -18,7 +18,8 @@ const styles = {
 }
 const conflictStyle = "border-red-600 bg-red-100 text-red-950"
 const overrideStyle = "border-blue-600 bg-blue-100 text-blue-950"
-const laneHeight = 36
+const laneHeight = 48
+const fullDate = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })
 
 function minutes(time: string) {
   const [hour, minute] = time.split(":").map(Number)
@@ -26,8 +27,7 @@ function minutes(time: string) {
 }
 
 function dateLabel(date: string) {
-  const [year, month, day] = date.split("-")
-  return `${day}/${month}/${year}`
+  return fullDate.format(calendarDateFromKey(date))
 }
 
 function isLesson(entry: TimelineEntry) {
@@ -109,7 +109,7 @@ export function useTrainingSchedulePreview(request: TrainingScheduleRequest | nu
 
 export function ClassScheduleTimeline({
   weekStart, currentWeekStart, today, timeStart, timeEnd, weekdays, weekdayHours, date, preview, loading, error,
-  onWeekChange, onRetry, enforceConflicts, focusRequest, onFocusDay, sessionOverrides, renderDayActions, proposedCourtName, navigationDisabled, allowPastWeeks, onDateJump, focusProposedDate,
+  onWeekChange, onRetry, enforceConflicts, focusRequest, onFocusDay, sessionOverrides, renderDayActions, proposedCourtName, weekdayCourtNames, navigationDisabled, allowPastWeeks, onDateJump, focusProposedDate,
 }: {
   weekStart: string
   currentWeekStart: string
@@ -130,6 +130,7 @@ export function ClassScheduleTimeline({
   sessionOverrides?: TrainingSessionSchedule[]
   renderDayActions?: (date: string, override?: TrainingSessionSchedule) => ReactNode
   proposedCourtName?: string
+  weekdayCourtNames?: Partial<Record<number, string>>
   navigationDisabled?: boolean
   allowPastWeeks?: boolean
   onDateJump?: (date: string) => void
@@ -144,10 +145,12 @@ export function ClassScheduleTimeline({
     const key = calendarDateKey(day.date)
     const override = sessionOverrides?.find((session) => session.date === key)
     const inactive = override?.status === "cancelled" || override?.status === "moved" ? override.status : undefined
-    const isScheduledDay = date ? key === date : key >= today && weekdays.includes(day.date.getDay())
-    const hours = weekdayHours?.find((slot) => slot.weekday === day.date.getDay()) ?? { timeStart, timeEnd }
+    const weekday = day.date.getDay()
+    const isScheduledDay = date ? key === date : key >= today && weekdays.includes(weekday)
+    const hours = weekdayHours?.find((slot) => slot.weekday === weekday) ?? { timeStart, timeEnd }
+    const courtName = date ? proposedCourtName : weekdayCourtNames?.[weekday] ?? proposedCourtName
     const proposed: TimelineEntry[] = isScheduledDay && (!override || key === date) && hours.timeStart && hours.timeEnd && hours.timeStart < hours.timeEnd
-      ? [{ date: key, timeStart: hours.timeStart, timeEnd: hours.timeEnd, label: "Giờ đang chọn", kind: "proposed", resource: "court", courtName: proposedCourtName }]
+      ? [{ date: key, timeStart: hours.timeStart, timeEnd: hours.timeEnd, label: "Giờ đang chọn", kind: "proposed", resource: "court", courtName }]
       : []
     const saved: TimelineEntry[] = override && !inactive && key !== date
       ? [{ ...override, label: override.isClassMakeup ? "Lịch học bù của lớp" : "Lịch riêng của buổi học", kind: "override", resource: "court" }]
@@ -209,28 +212,28 @@ export function ClassScheduleTimeline({
   )
 
   return (
-    <section aria-label="Thời khóa biểu sân tập" className="@container min-w-0 space-y-4 rounded-2xl border border-border bg-zinc-50 p-3 sm:p-5">
+    <section aria-label="Thời khóa biểu sân tập" className="@container min-w-0 space-y-4 rounded-xl border border-border bg-muted/35 p-3 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-lg font-bold text-zinc-900 sm:text-xl">Thời khóa biểu sân tập</h3>
+        <h3 className="text-balance text-lg font-bold text-foreground sm:text-xl">Thời khóa biểu sân tập</h3>
         {onDateJump && (
-          <label className="flex flex-wrap items-center gap-2 text-sm font-medium text-zinc-700">
+          <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-medium text-foreground">
             Chọn ngày
-            <input type="date" value={focusedDay.key} disabled={navigationDisabled || Boolean(date)}
+            <input type="date" name="timelineDate" value={focusedDay.key} disabled={navigationDisabled || Boolean(date)}
               onChange={(event) => { if (event.target.value) onDateJump(event.target.value) }}
-              className="min-h-10 rounded-lg border border-border bg-white px-2 tabular-nums" />
+              className="min-h-11 min-w-0 rounded-lg border border-border bg-card px-2 text-base tabular-nums" />
           </label>
         )}
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 @min-[31rem]:w-auto sm:gap-3">
           <Button type="button" variant="outline" size="icon" className="size-11" aria-label="Xem tuần trước" disabled={navigationDisabled || (!allowPastWeeks && weekStart <= currentWeekStart)} onClick={() => onWeekChange(trainingWeekStart(weekStart, -1))}>
             <ChevronLeft aria-hidden />
           </Button>
-          <span className="text-sm font-bold tabular-nums text-zinc-900 sm:text-base">Tuần {days[0].label} – {days[6].label}</span>
+          <span aria-live="polite" className="text-center text-sm font-bold tabular-nums text-foreground sm:text-base">Tuần {days[0].label}–{days[6].label}</span>
           <Button type="button" variant="outline" size="icon" className="size-11" aria-label="Xem tuần sau" disabled={navigationDisabled} onClick={() => onWeekChange(trainingWeekStart(weekStart, 1))}>
             <ChevronRight aria-hidden />
           </Button>
         </div>
       </div>
-      <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium text-zinc-700">
+      <div className="hidden flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-muted-foreground @min-[44rem]:flex">
         {Object.values(styles).map(({ label, className }) => (
           <span key={label} className="inline-flex items-center gap-1.5">
             <span aria-hidden className={cn("size-3.5 rounded-sm border", className)} />
@@ -266,7 +269,20 @@ export function ClassScheduleTimeline({
         </div>
       )}
 
-      <div ref={trackRef} tabIndex={0} className="overflow-x-auto rounded-lg border border-border bg-white focus-visible:outline-2 focus-visible:outline-ring" role="region" aria-label="Trục giờ theo ngày">
+      <div role="group" aria-label="Các ngày trong tuần" className="grid grid-cols-4 gap-2 @min-[28rem]:grid-cols-7 @min-[44rem]:hidden">
+        {days.map((day) => (
+          <Button key={day.key} type="button" variant={focusedDay === day ? "default" : "outline"}
+            aria-pressed={focusedDay === day} aria-label={`Xem ${day.dayName}, ngày ${dateLabel(day.key)}`}
+            disabled={navigationDisabled} onClick={() => selectDay(day.key)}
+            className="h-auto min-h-11 min-w-0 flex-col gap-0.5 px-1 py-1.5 leading-tight tabular-nums">
+            <span>{day.dayName}</span>
+            <span className="text-xs font-medium">{day.label}</span>
+            {day.inactive && <span className="whitespace-normal text-xs">{day.inactive === "moved" ? "Đã dời" : "Đã hủy"}</span>}
+          </Button>
+        ))}
+      </div>
+
+      <div ref={trackRef} tabIndex={0} className="hidden overflow-x-auto overscroll-x-contain rounded-lg border border-border bg-card focus-visible:outline-2 focus-visible:outline-ring @min-[44rem]:block" role="region" aria-label="Trục giờ theo ngày">
         <div className="min-w-[64rem]">
           <div className="grid grid-cols-[5.75rem_1fr] items-stretch bg-zinc-100 pr-3 text-sm font-bold text-zinc-700" aria-hidden>
             <span className="sticky left-0 z-20 flex items-center border-r border-zinc-200 bg-zinc-100 pl-3">Ngày</span>
@@ -283,10 +299,10 @@ export function ClassScheduleTimeline({
             const laneCount = Math.max(1, ...lanes.map(({ lane }) => lane + 1))
             const selected = focusedDay === day
             return (
-              <div key={day.key} className={cn("grid grid-cols-[5.75rem_1fr] items-stretch border-t border-zinc-200 pr-3", selected ? "bg-blue-50/65" : day.key < today && "bg-zinc-50/70")}>
+              <div key={day.key} className={cn("grid grid-cols-[5.75rem_1fr] items-stretch border-t border-border pr-3", selected ? "bg-accent" : day.key < today && "bg-muted/45")}>
                 <button type="button" disabled={navigationDisabled} aria-pressed={selected} aria-label={`Xem ${day.dayName}, ngày ${dateLabel(day.key)}`}
                   onClick={() => selectDay(day.key)}
-                  className={cn("sticky left-0 z-20 flex flex-col items-start justify-center border-r border-zinc-200 px-3 text-sm leading-snug hover:bg-blue-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring", selected ? "bg-blue-100 font-bold text-blue-950" : "bg-white text-zinc-700")}>
+                  className={cn("sticky left-0 z-20 flex flex-col items-start justify-center border-r border-border px-3 text-sm leading-snug hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring", selected ? "bg-accent font-bold text-accent-foreground" : "bg-card text-foreground")}>
                   <span className="font-bold">{day.dayName}</span>
                   <span className="text-xs tabular-nums">{day.label}</span>
                   {day.inactive && <span className="text-xs text-red-700">{day.inactive === "moved" ? "Đã dời" : "Đã hủy"}</span>}
@@ -301,7 +317,7 @@ export function ClassScheduleTimeline({
                     return (
                       <button type="button" disabled={navigationDisabled} key={index} title={label} aria-label={`${dateLabel(day.key)} · ${label}`}
                         onClick={() => selectDay(day.key, entry)}
-                        className={cn("@container absolute flex h-8 min-w-[3px] items-center justify-center rounded-md border text-sm font-semibold tabular-nums hover:brightness-95 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-ring", entry.kind === "override" ? overrideStyle : styles[entry.kind].className, conflict && conflictStyle)}
+                        className={cn("@container absolute flex h-11 min-w-6 items-center justify-center rounded-md border text-sm font-semibold tabular-nums hover:brightness-95 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-ring", entry.kind === "override" ? overrideStyle : styles[entry.kind].className, conflict && conflictStyle)}
                         style={{ left: position(minutes(entry.timeStart)), right: `${100 - ((minutes(entry.timeEnd) - start) / (end - start)) * 100}%`, top: lane * laneHeight + 10 }}>
                         <span aria-hidden className="invisible max-w-full truncate whitespace-nowrap @min-[3rem]:visible">
                           {entry.timeStart}<span className="hidden @min-[5.5rem]:inline">–{entry.timeEnd}</span>
@@ -315,9 +331,9 @@ export function ClassScheduleTimeline({
           })}
         </div>
       </div>
-      <p className="text-xs text-zinc-600 @min-[64rem]:hidden">Kéo ngang để xem các giờ khác.</p>
+      <p className="hidden text-sm text-muted-foreground @min-[44rem]:block @min-[64rem]:hidden">Cuộn ngang để xem các giờ khác.</p>
 
-      <div className="space-y-2.5 rounded-xl border border-border bg-white p-3 text-sm sm:p-4">
+      <div className="space-y-2.5 rounded-lg border border-border bg-card p-3 text-sm sm:p-4">
         <h4 ref={dayHeadingRef} tabIndex={-1} className="scroll-mt-5 font-bold text-zinc-900">Lịch ngày {dateLabel(focusedDay.key)} · {focusedDay.dayName}</h4>
         {focusedDay.inactive && !date && (
           <p className="font-semibold text-red-800">
@@ -338,9 +354,12 @@ export function ClassScheduleTimeline({
           {visibleEntries.length > 0 && (
             <ul className="grid gap-2 @min-[40rem]:grid-cols-2">
               {visibleEntries.map((entry, index) => (
-                <li key={index} className={cn("rounded-lg border px-3 py-2", entry.kind === "override" ? overrideStyle : styles[entry.kind].className, overlapsProposed(entry, focusedDay.proposed) && conflictStyle)}>
+                <li key={index} className={cn("min-w-0 wrap-break-word rounded-lg border px-3 py-2", entry.kind === "override" ? overrideStyle : styles[entry.kind].className, overlapsProposed(entry, focusedDay.proposed) && conflictStyle)}>
                   <span className="block text-base font-bold tabular-nums">{entry.timeStart}–{entry.timeEnd}</span>
                   <span>{entryTitle(entry)}</span>
+                  {entry.kind !== "training" && entry.kind !== "trial" && entry.kind !== "override" && entry.kind !== "proposed" && (
+                    <span className="block text-xs font-medium">{styles[entry.kind].label}</span>
+                  )}
                   {entry.kind === "proposed" || entry.kind === "override" ? (
                     entry.courtName && <p>{entry.courtName}</p>
                   ) : (

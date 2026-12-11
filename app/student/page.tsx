@@ -222,28 +222,27 @@ function StudentPortalContent() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 sm:px-6 py-6 space-y-6">
+      <main id="main-content" className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
         {loading || !portal ? (
-          <div className="rounded-2xl border bg-white p-12 text-center text-zinc-400">
-            Đang tải hồ sơ học viên...
+          <div role="status" className="rounded-xl border bg-card p-10 text-center text-muted-foreground">
+            Đang tải hồ sơ học viên…
           </div>
         ) : (
           <>
             {/* Profile & Locked Price Hero */}
-            <div className="rounded-3xl bg-gradient-to-br from-brand-surface to-primary text-white p-6 sm:p-8 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="flex flex-col justify-between gap-6 rounded-xl border border-brand-surface-dark bg-brand-surface p-5 text-white sm:p-8 md:flex-row md:items-center">
               <div className="flex flex-col sm:flex-row sm:items-center gap-5 min-w-0">
                 <AccountAvatar
                   size="hero"
                   variant="hero"
                   fallbackName={portal.profile.fullName}
-                  srcOverride={user?.avatarUrl ?? portal.profile.avatarUrl}
                 />
                 <div className="space-y-2 min-w-0">
                   <div className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-xs font-mono font-bold text-brand-highlight">
                     <GraduationCap className="h-4 w-4" />
                     Mã học viên: {portal.profile.studentCode}
                   </div>
-                  <h1 className="text-2xl sm:text-3xl font-extrabold">{portal.profile.fullName}</h1>
+                  <h1 className="break-words font-heading text-2xl font-extrabold sm:text-3xl">{portal.profile.fullName}</h1>
                   <p className="text-sm text-white/85">
                     Hình thức: <strong>{portal.profile.programLabel}</strong>
                     {portal.profile.guardianName

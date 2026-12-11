@@ -1384,6 +1384,11 @@ export const trainingApi = {
   // Student Portal
   getMyPortal: async () =>
     apiFetch<{
+      renewalStatus?: {
+        isExpired: boolean
+        currentMonth: string
+        nextSuggestedMonth: string
+      }
       profile: {
         userId: string
         studentCode: string

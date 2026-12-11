@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { PageHeading } from "@/components/ui/page-heading"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -1895,26 +1896,22 @@ export default function EmployeeBookings() {
 
   return (
     <div>
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="font-serif text-2xl font-extrabold">Quản lý đặt sân</h1>
-          <p className="text-sm text-muted-foreground">
-            {employeeBranch ? `Chi nhánh: ${employeeBranch}` : "Quản lý booking tại chi nhánh"}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={refreshData}>
-            <RefreshCw className="h-4 w-4 mr-1" /> Làm mới
+      <PageHeading
+        title="Quản lý đặt sân"
+        description={employeeBranch || "Theo dõi lịch sân tại chi nhánh."}
+        className="mb-6"
+        actions={<>
+          <Button variant="outline" onClick={refreshData}>
+            <RefreshCw aria-hidden /> Làm mới
           </Button>
-          <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={handleOpenCreate}>
-            <Plus className="h-4 w-4 mr-2" /> Đặt sân
+          <Button onClick={handleOpenCreate}>
+            <Plus aria-hidden /> Đặt sân
           </Button>
-        </div>
-      </div>
+        </>}
+      />
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className="mb-6 grid grid-cols-2 gap-2 tabular-nums sm:gap-4 lg:grid-cols-4">
         <Card className="hover:-translate-y-0.5 transition-all">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">

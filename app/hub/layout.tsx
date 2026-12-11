@@ -1,5 +1,6 @@
 "use client"
 import { BrandLogo, BrandWordmark } from "@/components/brand"
+import { WorkspaceSidebar, workspaceNavigationId } from "@/components/ui/workspace-sidebar"
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
@@ -44,20 +45,7 @@ function HubSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { collap
   const { user, logout } = useAuth()
 
   return (
-    <>
-      {/* Mobile Backdrop */}
-      {mobileOpen && (
-        <div 
-          className="fixed inset-0 z-40 modal-backdrop lg:hidden" 
-          onClick={onMobileClose}
-        />
-      )}
-
-      <aside className={cn(
-        "fixed inset-y-0 left-0 z-50 bg-sidebar text-sidebar-foreground border-r border-sidebar-border flex flex-col transition-all duration-300",
-        collapsed ? "lg:w-16" : "lg:w-64",
-        mobileOpen ? "translate-x-0 w-64" : "-translate-x-full lg:translate-x-0"
-      )}>
+    <WorkspaceSidebar open={mobileOpen} onClose={onMobileClose} className={cn("w-64", collapsed ? "lg:w-16" : "lg:w-64")}>
       {/* Logo */}
       <div className={cn("flex h-24 items-center border-b border-sidebar-border", collapsed ? "justify-center px-1" : "gap-3 px-3")}>
         <BrandLogo className={collapsed ? "h-12 w-12" : "h-16 w-16"} />
@@ -69,7 +57,7 @@ function HubSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { collap
         <div className="px-4 py-3 border-b border-sidebar-border">
           <div className="flex items-center gap-2">
             <AccountAvatar />
-            <div>
+            <div className="min-w-0 break-words">
               <p className="text-sm font-medium text-foreground">{user.fullName}</p>
               <p className="text-xs text-muted-foreground">{user.email}</p>
             </div>
@@ -82,25 +70,23 @@ function HubSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { collap
       )}
 
       {/* Nav Groups */}
-      <nav className="flex-1 overflow-y-auto px-2 py-4">
+      <nav aria-label="Điều hướng kho" className="flex-1 overflow-y-auto overscroll-contain px-2 py-4">
         {navGroups.map(group => (
           <div key={group.label} className="mb-4">
-            {!collapsed && <p className="px-3 mb-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{group.label}</p>}
+            {!collapsed && <p className="mb-2 px-3 text-xs font-bold text-muted-foreground">{group.label}</p>}
             <div className="flex flex-col gap-0.5">
               {group.items.map(item => {
                 const isActive = pathname === item.href || (item.href !== '/hub' && pathname.startsWith(item.href))
                 return (
                   <Link key={item.href} href={item.href}
                     onClick={onMobileClose}
-                    className={cn(
-                      "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors",
-                      isActive
-                        ? "bg-primary text-primary-foreground font-semibold border-l-2 border-primary"
-                        : "text-muted-foreground hover:bg-accent hover:text-primary"
-                    )}
+                    aria-current={isActive ? "page" : undefined}
+                    aria-label={collapsed ? item.label : undefined}
+                    title={collapsed ? item.label : undefined}
+                    className="flex items-center gap-3 rounded-md px-2.5 py-2 text-sm font-semibold leading-snug transition-colors [&>svg]:shrink-0"
                   >
                     {item.icon}
-                    {!collapsed && <span>{item.label}</span>}
+                    <span className={collapsed ? "lg:sr-only" : undefined}>{item.label}</span>
                   </Link>
                 )
               })}
@@ -112,26 +98,26 @@ function HubSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: { collap
       {/* Collapse Toggle + Logout */}
       <div className="px-2 pb-4 flex flex-col gap-1">
         <button
+          aria-label="Đăng xuất"
           onClick={() => { logout(); router.push("/") }}
           className="flex items-center gap-3 px-3 py-2.5 rounded-md text-sm text-primary hover:bg-accent hover:text-primary-hover transition-colors w-full"
         >
           {collapsed ? <LogOut className="h-5 w-5" /> : <><LogOut className="h-5 w-5" /> <span>Đăng xuất</span></>}
         </button>
         <button
+          aria-label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
           onClick={onToggle}
           className="hidden lg:flex items-center gap-3 px-3 py-2.5 rounded-md text-sm text-primary hover:bg-accent hover:text-primary transition-colors w-full"
         >
           {collapsed ? <ChevronRight className="h-5 w-5" /> : <><ChevronLeft className="h-5 w-5" /> <span>Thu gọn</span></>}
         </button>
       </div>
-    </aside>
-    </>
+    </WorkspaceSidebar>
   )
 }
 
-function HubTopbar({ collapsed, onMobileMenu }: { collapsed: boolean; onMobileMenu: () => void }) {
+function HubTopbar({ collapsed, mobileOpen, onMobileMenu }: { collapsed: boolean; mobileOpen: boolean; onMobileMenu: () => void }) {
   const pathname = usePathname()
-  const { user } = useAuth()
 
   const breadcrumbMap: Record<string, string> = {
     '/hub': 'Dashboard',
@@ -142,14 +128,14 @@ function HubTopbar({ collapsed, onMobileMenu }: { collapsed: boolean; onMobileMe
 
   return (
     <header className={cn(
-      "fixed top-0 right-0 left-0 z-30 h-16 bg-card border-b flex items-center justify-between px-4 transition-all duration-300",
+      "workspace-topbar fixed top-0 right-0 left-0 z-30 flex h-[calc(4rem+env(safe-area-inset-top))] items-center justify-between gap-2 border-b bg-card px-3 pt-[env(safe-area-inset-top)] transition-[left] duration-200 sm:px-4",
       collapsed ? "lg:left-16" : "lg:left-64"
     )}>
-      <div className="flex items-center gap-3">
-        <button className="lg:hidden" onClick={onMobileMenu}>
-          <Menu className="h-5 w-5" />
+      <div className="flex min-w-0 items-center gap-2">
+        <button type="button" aria-label="Mở menu" aria-controls={workspaceNavigationId} aria-expanded={mobileOpen} className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-accent lg:hidden" onClick={onMobileMenu}>
+          <Menu aria-hidden className="h-5 w-5" />
         </button>
-        <nav className="text-sm text-muted-foreground">
+        <nav aria-label="Vị trí hiện tại" className="min-w-0 break-words text-xs text-muted-foreground sm:text-sm">
           <span>Kho Hub</span>
           <span className="mx-2">/</span>
           <span className="text-foreground font-medium">{breadcrumbMap[pathname] || 'Dashboard'}</span>
@@ -179,12 +165,12 @@ export default function HubLayout({ children }: { children: React.ReactNode }) {
             mobileOpen={mobileOpen}
             onMobileClose={() => setMobileOpen(false)}
           />
-          <HubTopbar collapsed={collapsed} onMobileMenu={() => setMobileOpen(true)} />
-          <main className={cn(
-            "pt-16 min-h-screen transition-all duration-300",
+          <HubTopbar collapsed={collapsed} mobileOpen={mobileOpen} onMobileMenu={() => setMobileOpen(true)} />
+          <main id="main-content" className={cn(
+            "min-h-screen min-w-0 pt-[calc(4rem+env(safe-area-inset-top))] transition-[margin-left] duration-200",
             collapsed ? "ml-0 lg:ml-16" : "ml-0 lg:ml-64"
           )}>
-            <div className="p-6">
+            <div className="min-w-0 p-3 sm:p-6">
               {children}
             </div>
           </main>

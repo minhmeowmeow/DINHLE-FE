@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { CalendarCheck, Edit3, Plus, Trash2, UserPlus } from "lucide-react"
+import { CalendarCheck, Clock3, Edit3, MapPin, Plus, Trash2, UserPlus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { displayBranchName } from "@/lib/brand"
 import {
@@ -20,6 +20,8 @@ type ClassGroup = {
   categoryLabel: string
   classes: TrainingClassItem[]
 }
+
+type ClassAction = (cls: TrainingClassItem, opener: HTMLButtonElement) => void
 
 function formatClassDisplayTitle(categoryLabel: string, rawClassName?: string | null) {
   const cat = categoryLabel.trim()
@@ -72,15 +74,15 @@ function formatShortHours({ weekdays, timeStart, timeEnd }: ClassHours) {
   if (dayNums.length > 0) parts.push(`T${dayNums.join("-")}`)
   if (hasSunday) parts.push("CN")
   const dayLabel = parts.join("-") || ordered.map((day) => WEEKDAY_SHORT_LABELS[day]).join("-")
-  return `${dayLabel} ca ${timeStart} - ${timeEnd}`
+  return { dayLabel, timeRange: `${timeStart}–${timeEnd}` }
 }
 
 export function TrainingClassCard({ group, onAdd, onEdit, onEnroll, onDelete }: {
   group: ClassGroup
-  onAdd: (cls: TrainingClassItem) => void
-  onEdit: (cls: TrainingClassItem) => void
-  onEnroll: (cls: TrainingClassItem) => void
-  onDelete: (cls: TrainingClassItem) => void
+  onAdd: ClassAction
+  onEdit: ClassAction
+  onEnroll: ClassAction
+  onDelete: ClassAction
 }) {
   const representative = group.classes.find((cls) => cls.isActive) ?? group.classes[0]
   const slots = group.classes.map((cls) => ({ cls, hours: groupClassHours(cls) }))
@@ -88,33 +90,33 @@ export function TrainingClassCard({ group, onAdd, onEdit, onEnroll, onDelete }: 
 
   return (
     <section
-      className="flex min-w-0 flex-col rounded-2xl border border-border bg-white p-4 shadow-sm sm:p-5"
+      className="flex min-w-0 flex-col rounded-xl border border-border bg-card"
       aria-labelledby={`training-class-${group.id}`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-border/70">
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border p-4 sm:px-5">
         <div className="min-w-0">
-          <h2 id={`training-class-${group.id}`} className="text-lg font-bold leading-snug text-zinc-900">
+          <h3 id={`training-class-${group.id}`} className="text-balance wrap-break-word text-lg font-bold leading-snug text-foreground">
             {group.name}
-          </h2>
-          <p className="mt-1 text-xs text-zinc-600">
-            Loại lớp học: <strong className="text-zinc-900">{group.categoryLabel}</strong>
+          </h3>
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            {branchName && <span className="inline-flex min-w-0 items-center gap-1.5"><MapPin className="size-3.5 shrink-0" aria-hidden />{branchName}</span>}
+            <span className="tabular-nums">{slots.length} ca học</span>
           </p>
         </div>
         {slots.length === 1 && (
-          <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 font-mono text-xs text-zinc-600">
+          <span translate="no" className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
             {representative.code}
           </span>
         )}
       </div>
 
-      <div className="mt-3 space-y-3">
+      <div className="divide-y divide-border">
         {slots.map(({ cls, hours }) => {
           const categoryLabel = trainingCategoryLabel(cls.classType, cls.audience, cls.groupType, cls.isGaChien)
           const courtNames =
             cls.courts && cls.courts.length > 0
               ? cls.courts.map((c) => c.name).join(", ")
               : cls.court?.name || ""
-          const venueDisplay = [branchName, courtNames].filter(Boolean).join(" · ") || "Chưa gán sân"
           const scheduleLines = (() => {
             const byRange = new Map<string, ClassHours>()
             for (const h of hours) {
@@ -133,87 +135,92 @@ export function TrainingClassCard({ group, onAdd, onEdit, onEnroll, onDelete }: 
           const studentNames = (cls.students || []).map((s) => s.fullName).filter(Boolean)
 
           return (
-            <div key={cls.id} className="rounded-xl border border-border bg-zinc-50/60 p-3.5 space-y-3">
-              <dl className="grid grid-cols-[105px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
-                <dt className="text-xs font-semibold text-zinc-500 self-center">Tên lớp</dt>
-                <dd className="flex flex-wrap items-center justify-between gap-1.5 font-semibold text-zinc-900">
-                  <span>{cls.name}</span>
+            <div key={cls.id} className="min-w-0 space-y-3 px-4 py-4 sm:px-5">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <h4 className="min-w-0 wrap-break-word text-sm font-bold text-foreground">{cls.name}</h4>
+                <div className="flex flex-wrap items-center gap-2">
                   {slots.length > 1 && (
-                    <span className="font-mono text-[11px] font-normal text-zinc-500">{cls.code}</span>
+                    <span translate="no" className="rounded-md bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground">{cls.code}</span>
                   )}
                   {!cls.isActive && (
-                    <span className="rounded-full bg-zinc-200 px-2 py-0.5 text-[10px] font-bold text-zinc-600">
+                    <span className="rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
                       Ngừng mở
                     </span>
                   )}
-                </dd>
+                </div>
+              </div>
 
-                <dt className="text-xs font-semibold text-zinc-500 self-center">Loại lớp học</dt>
-                <dd className="text-zinc-800 font-medium">{categoryLabel}</dd>
-
-                <dt className="text-xs font-semibold text-zinc-500 self-center">Sân</dt>
-                <dd className="text-zinc-800">{venueDisplay}</dd>
-
-                <dt className="text-xs font-semibold text-zinc-500 self-start pt-0.5">Khung giờ</dt>
-                <dd className="font-semibold text-red-700 tabular-nums space-y-0.5">
+              <dl className="grid grid-cols-[5.75rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm sm:grid-cols-[7rem_minmax(0,1fr)]">
+                <dt className="font-semibold text-muted-foreground">Khung giờ</dt>
+                <dd className="space-y-1.5 font-semibold tabular-nums text-foreground">
                   {scheduleLines.length > 0 ? (
-                    scheduleLines.map((line) => <div key={line}>{line}</div>)
+                    scheduleLines.map(({ dayLabel, timeRange }) => (
+                      <div key={`${dayLabel}-${timeRange}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <Clock3 className="size-4 shrink-0 text-primary" aria-hidden />
+                        <span>{timeRange}</span>
+                        <span className="rounded bg-muted px-1.5 text-xs text-muted-foreground">{dayLabel}</span>
+                      </div>
+                    ))
                   ) : (
-                    <span className="text-xs italic font-normal text-zinc-400">Chưa xếp lịch</span>
+                    <span className="font-normal text-muted-foreground">Chưa xếp lịch</span>
                   )}
                 </dd>
 
-                <dt className="text-xs font-semibold text-zinc-500 self-center">HLV</dt>
-                <dd className="text-zinc-800">{coachNames}</dd>
+                <dt className="font-semibold text-muted-foreground">Loại lớp</dt>
+                <dd className="text-foreground">{categoryLabel}</dd>
 
-                <dt className="text-xs font-semibold text-zinc-500 self-start pt-0.5">Tên học viên</dt>
-                <dd className="text-zinc-800">
+                <dt className="font-semibold text-muted-foreground">Sân</dt>
+                <dd className="min-w-0 wrap-break-word text-foreground">{courtNames || "Chưa gán sân"}</dd>
+
+                <dt className="font-semibold text-muted-foreground">HLV</dt>
+                <dd className="min-w-0 wrap-break-word text-foreground">{coachNames}</dd>
+
+                <dt className="font-semibold text-muted-foreground">Học viên</dt>
+                <dd className="min-w-0 text-foreground">
                   {studentNames.length > 0 ? (
                     <div className="flex flex-wrap gap-1">
                       {studentNames.map((name, idx) => (
                         <span
                           key={`${cls.id}-st-${idx}`}
-                          className="inline-flex rounded-md border border-border bg-white px-2 py-0.5 text-xs font-medium text-zinc-800"
+                          className="max-w-full wrap-break-word rounded-md bg-muted px-2 py-0.5 text-xs font-medium"
                         >
                           {name}
                         </span>
                       ))}
                     </div>
                   ) : (
-                    <span className="text-xs italic text-zinc-400">Chưa có học viên</span>
+                    <span className="text-muted-foreground">Chưa có học viên</span>
                   )}
                 </dd>
               </dl>
 
-              <p className="text-xs text-zinc-600 pt-1 border-t border-border/60">
-                Đơn giá <strong className="text-red-700">{formatCurrencyVND(cls.pricePerSession)}/buổi</strong>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-muted/65 px-3 py-2.5 text-sm tabular-nums text-muted-foreground">
+                <span>Đơn giá <strong className="text-foreground">{formatCurrencyVND(cls.pricePerSession)}/buổi</strong></span>
                 {cls.classType === "monthly" && (
-                  <>
-                    {" "}· Buổi lẻ phát sinh <strong>{formatCurrencyVND(cls.extraSessionFee)}</strong>
-                  </>
+                  <span>Buổi lẻ phát sinh <strong className="text-foreground">{formatCurrencyVND(cls.extraSessionFee)}</strong></span>
                 )}
-              </p>
+              </div>
 
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={() => onEnroll(cls)}>
-                  <UserPlus className="h-4 w-4" /> Xếp học viên
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&>[data-slot=button]]:h-auto [&>[data-slot=button]]:min-h-11 [&>[data-slot=button]]:whitespace-normal [&>[data-slot=button]]:has-[>svg]:px-2 sm:[&>[data-slot=button]]:has-[>svg]:px-3">
+                <Button type="button" variant="outline" aria-haspopup="dialog" onClick={(event) => onEdit(cls, event.currentTarget)}>
+                  <Edit3 aria-hidden /> Sửa ca
                 </Button>
-                <Button type="button" variant="outline" size="sm" onClick={() => onEdit(cls)}>
-                  <Edit3 className="h-4 w-4" /> Sửa ca
+                <Button type="button" variant="outline" aria-haspopup="dialog" onClick={(event) => onEnroll(cls, event.currentTarget)}>
+                  <UserPlus aria-hidden /> Xếp học viên
                 </Button>
-                <Button variant="outline" size="sm" asChild>
+                <Button variant="outline" asChild>
                   <Link href={`/coach/classes/${cls.id}`}>
-                    <CalendarCheck className="h-4 w-4" /> Điểm danh
+                    <CalendarCheck aria-hidden /> Điểm danh
                   </Link>
                 </Button>
                 <Button
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  className="text-red-700 hover:text-red-800"
-                  onClick={() => onDelete(cls)}
+                  variant="ghost"
+                  aria-haspopup="dialog"
+                  className="text-destructive hover:bg-red-50 hover:text-destructive"
+                  onClick={(event) => onDelete(cls, event.currentTarget)}
                 >
-                  <Trash2 className="h-4 w-4" /> Xóa ca
+                  <Trash2 aria-hidden /> Xóa ca
                 </Button>
               </div>
             </div>
@@ -221,10 +228,10 @@ export function TrainingClassCard({ group, onAdd, onEdit, onEnroll, onDelete }: 
         })}
       </div>
 
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/35 p-4 sm:px-5">
         <ClassRosterDialog className={group.name} branchName={branchName} classes={group.classes} />
-        <Button type="button" variant="outline" size="sm" onClick={() => onAdd(representative)}>
-          <Plus className="h-4 w-4" /> Thêm khung giờ
+        <Button type="button" variant="outline" aria-haspopup="dialog" onClick={(event) => onAdd(representative, event.currentTarget)}>
+          <Plus aria-hidden /> Thêm khung giờ
         </Button>
       </div>
     </section>

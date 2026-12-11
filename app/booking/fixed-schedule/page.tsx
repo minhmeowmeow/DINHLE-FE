@@ -13,6 +13,7 @@ import { useBusinessDate } from "@/hooks/use-live-refresh";
 
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Calendar,
@@ -33,7 +34,6 @@ import {
   Loader2,
   BadgeCheck,
   XCircle,
-  Sparkles,
   Shield,
   Clock,
   Plus,
@@ -44,6 +44,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PageHeading } from "@/components/ui/page-heading";
 import { displayBranchName } from "@/lib/brand";
 import { cn, formatSlotRange, generateTimeSlots } from "@/lib/utils";
 import { toast } from "sonner";
@@ -1636,33 +1637,35 @@ export default function FixedSchedulePage() {
     <FixedScheduleTutorialDemoController onStepChange={setStep} />
     <div
       data-cycle-label={formatCycleLabel(cycle)}
-      className="min-h-screen bg-gradient-to-br from-zinc-50 via-red-50/20 to-red-50/30"
+      className="min-h-screen bg-background"
     >
       {/* ── Top bar ── */}
-      <div className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-gray-100 shadow-sm">
+      <div className="sticky top-0 z-30 border-b bg-card">
         <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-4 xl:px-6">
-          <button
-            onClick={() => router.push("/")}
-            className="flex items-center gap-2 text-sm text-gray-500 hover:text-red-600 transition-colors group"
+          <Link
+            href="/"
+            aria-label="Trang chủ"
+            className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md text-sm text-muted-foreground transition-colors hover:text-primary"
           >
-            <Home className="h-4 w-4 group-hover:scale-110 transition-transform" />
+            <Home className="size-4" aria-hidden />
             <span className="hidden sm:inline">Trang chủ</span>
-          </button>
+          </Link>
 
           {/* Stepper */}
-          <div className="flex items-center gap-3">
+          <ol className="flex items-center gap-2 sm:gap-3" aria-label="Tiến độ đặt lịch cố định">
             {(["Chọn lịch", "Xác nhận"] as const).map((label, i) => (
-              <div key={i} className="flex items-center gap-2">
-                {i > 0 && <ChevronRight className="h-4 w-4 text-gray-300" />}
+              <li key={label} aria-current={i + 1 === step ? "step" : undefined} className="flex items-center gap-1.5">
+                {i > 0 && <ChevronRight className="size-4 text-muted-foreground" aria-hidden />}
                 <div className="flex items-center gap-1.5">
                   <div
+                    aria-hidden
                     className={cn(
-                      "w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-all",
+                      "grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold tabular-nums",
                       i + 1 === step
-                        ? "bg-red-600 text-white shadow-md shadow-red-600/30"
+                        ? "bg-primary text-primary-foreground"
                         : i + 1 < step
-                          ? "bg-red-100 text-red-600"
-                          : "bg-gray-100 text-gray-400",
+                          ? "bg-accent text-primary"
+                          : "bg-muted text-muted-foreground",
                     )}
                   >
                     {i + 1 < step ? (
@@ -1673,16 +1676,16 @@ export default function FixedSchedulePage() {
                   </div>
                   <span
                     className={cn(
-                      "text-xs font-medium hidden sm:inline",
-                      i + 1 === step ? "text-red-600" : "text-gray-400",
+                      "text-xs font-semibold",
+                      i + 1 === step ? "text-primary" : "text-muted-foreground",
                     )}
                   >
                     {label}
                   </span>
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ol>
 
           {step === 2 ? (
             <button
@@ -1694,37 +1697,18 @@ export default function FixedSchedulePage() {
               <span className="hidden sm:inline">Quay lại</span>
             </button>
           ) : (
-            <button
-              onClick={() => router.push("/courts")}
-              className="min-h-11 min-w-11 text-sm text-gray-600 hover:text-red-500 transition-colors"
+            <Link
+              href="/courts"
+              className="flex min-h-11 min-w-11 items-center justify-center text-sm text-muted-foreground transition-colors hover:text-primary"
             >
               Hủy
-            </button>
+            </Link>
           )}
         </div>
       </div>
 
-      {/* ── Page header ── */}
-      <div className="mx-auto max-w-[1600px] px-4 pb-4 pt-5 sm:pt-8 xl:px-6">
-        <motion.div
-          initial={{ opacity: 0, y: -12 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center"
-        >
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-red-100 text-red-700 rounded-full text-sm font-medium mb-3">
-            <Sparkles className="h-3.5 w-3.5" /> Đặt sân cố định
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">
-            Lịch đặt sân cố định
-          </h1>
-          <p className="text-gray-500 mt-2 text-sm">
-            Đặt sân định kỳ theo tuần — không lo hết chỗ
-          </p>
-        </motion.div>
-      </div>
-
-      {/* ── Main content ── */}
-      <div className="mx-auto max-w-[1600px] px-4 pb-24 xl:px-6">
+      <main className="mx-auto max-w-[1600px] space-y-5 px-4 pt-5 pb-24 sm:space-y-6 sm:pt-7 xl:px-6">
+        <PageHeading title="Lịch đặt sân cố định" description="Chọn sân và khung giờ theo lịch chơi định kỳ." />
         <AnimatePresence mode="wait">
           {/* ════════ STEP 1 ════════ */}
           {step === 1 ? (
@@ -3148,7 +3132,7 @@ export default function FixedSchedulePage() {
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
+      </main>
 
       {/* Loading overlay */}
       {loadingConfirm && (

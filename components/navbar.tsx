@@ -47,7 +47,8 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
   const [mobileOpen, setMobileOpen] = useState(false)
   const mobileMenuId = useId()
   const mobileMenuTrigger = useRef<HTMLButtonElement>(null)
-  const [scrolled, setScrolled] = useState(false)
+  const desktopBookingTrigger = useRef<HTMLButtonElement>(null)
+  const desktopBookingMenuId = useId()
   const [bookingMenuOpen, setBookingMenuOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const pathname = usePathname()
@@ -56,28 +57,17 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
   const { totalItems, openCart } = useCart()
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 20)
-      // Đóng dropdown khi scroll
-      if (bookingMenuOpen && !mobileOpen) {
-        setBookingMenuOpen(false)
-      }
-    }
-    window.addEventListener("scroll", handleScroll, { passive: true })
-    return () => window.removeEventListener("scroll", handleScroll)
-  }, [bookingMenuOpen, mobileOpen])
-
-  useEffect(() => {
-    if (!mobileOpen) return
+    if (!mobileOpen && !bookingMenuOpen) return
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return
       setMobileOpen(false)
       setBookingMenuOpen(false)
-      mobileMenuTrigger.current?.focus()
+      const trigger = mobileOpen ? mobileMenuTrigger : desktopBookingTrigger
+      trigger.current?.focus()
     }
     window.addEventListener("keydown", handleEscape)
     return () => window.removeEventListener("keydown", handleEscape)
-  }, [mobileOpen])
+  }, [mobileOpen, bookingMenuOpen])
 
   // Click outside to close dropdown
   useEffect(() => {
@@ -97,13 +87,13 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
   }, [bookingMenuOpen, mobileOpen])
 
   // Check if current path is in booking submenu
-  const isBookingMenuActive = pathname.startsWith('/courts') || pathname.startsWith('/booking/fixed-schedule')
+  const isBookingMenuActive = pathname.startsWith('/courts') || pathname.startsWith('/booking')
 
   return (
     <>
       {/* Top Bar */}
-      <div className="hidden lg:block bg-brand-surface text-white/80 text-base">
-        <div className="mx-auto max-w-7xl flex items-center gap-6 px-6 py-2.5">
+      <div className="hidden bg-brand-surface text-sm text-white lg:block">
+        <div className="mx-auto flex max-w-7xl items-center gap-6 px-6 py-2">
           <a href={ZALO_URL} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 transition-colors hover:text-white hover:underline">
             <MessageCircle className="h-3 w-3" aria-hidden />
             Số Zalo: <strong className="text-white">{ZALO_PHONE}</strong>
@@ -116,26 +106,17 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
       </div>
 
       {/* Main Navbar */}
-      <header
-        className={cn(
-          "sticky top-0 z-40 overflow-visible pt-[env(safe-area-inset-top)] transition-colors duration-300",
-          scrolled
-            ? "bg-white/95 backdrop-blur-md shadow-sm shadow-red-950/5"
-            : "bg-white border-b border-border"
-        )}
-      >
-        <div aria-hidden="true" className="brand-nav-particles absolute inset-0 pointer-events-none" />
-
-        <div className="relative z-10 h-16 px-3 sm:h-24 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-40 border-b border-border bg-card pt-[env(safe-area-inset-top)] shadow-xs">
+        <div className="relative z-10 mx-auto h-16 max-w-[100rem] px-3 sm:h-[4.5rem] sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-full gap-2 sm:gap-5">
             {/* Logo - Bên trái */}
             <Link prefetch={false} href="/" className="group flex min-w-0 items-center gap-2 sm:gap-3.5 sm:shrink-0">
-              <BrandLogo className="h-10 w-10 min-[375px]:h-12 min-[375px]:w-12 sm:h-[72px] sm:w-[72px]" priority />
-              <BrandWordmark className="h-9 min-w-0 w-auto min-[375px]:h-10 sm:h-[62px] text-foreground" />
+              <BrandLogo className="size-10 min-[375px]:size-11 sm:size-13" priority />
+              <BrandWordmark className="h-9 min-w-0 w-auto min-[375px]:h-10 sm:h-12 text-foreground" />
             </Link>
 
             {/* Desktop Nav - Giữa */}
-            <nav className="hidden 2xl:flex items-center gap-1 flex-1 justify-center">
+            <nav aria-label="Điều hướng chính" className="hidden xl:flex items-center gap-1 flex-1 justify-center">
             {navLinks.map(link => {
               if (link.submenu) {
                 // Dropdown menu item
@@ -146,9 +127,13 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
                     ref={dropdownRef}
                   >
                     <button
+                      ref={desktopBookingTrigger}
+                      type="button"
+                      aria-expanded={bookingMenuOpen}
+                      aria-controls={desktopBookingMenuId}
                       onClick={() => setBookingMenuOpen(!bookingMenuOpen)}
                       className={cn(
-                        "relative flex items-center gap-1.5 min-h-12 px-3 py-3 text-base font-semibold rounded-lg transition-all duration-200 whitespace-nowrap group",
+                        "relative flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-2 text-sm font-semibold transition-colors duration-200 whitespace-nowrap group",
                         isBookingMenuActive
                           ? "text-primary bg-primary/10"
                           : "text-muted-foreground hover:text-primary hover:bg-accent"
@@ -165,13 +150,10 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
                     </button>
 
                     {/* Dropdown Content */}
-                    <div 
-                      className={cn(
-                        "absolute top-full left-0 mt-2 w-80 bg-popover rounded-xl shadow-xl border border-border overflow-hidden transition-all duration-300 origin-top z-50",
-                        bookingMenuOpen 
-                          ? "opacity-100 scale-100 translate-y-0" 
-                          : "opacity-0 scale-95 -translate-y-2 pointer-events-none"
-                      )}
+                    <div
+                      id={desktopBookingMenuId}
+                      hidden={!bookingMenuOpen}
+                      className="absolute top-full left-0 z-50 mt-2 w-80 rounded-xl border border-border bg-popover shadow-xl"
                     >
                       <div className="p-2">
                         {link.submenu.map((item) => {
@@ -181,9 +163,10 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
                               prefetch={false}
                               key={item.href}
                               href={item.href}
+                              aria-current={isActive ? "page" : undefined}
                               onClick={() => setBookingMenuOpen(false)}
                               className={cn(
-                                "flex items-start gap-3 p-3 rounded-lg transition-all duration-200 group/item relative",
+                                "flex items-start gap-3 p-3 rounded-lg transition-colors duration-200 group/item relative",
                                 isActive
                                   ? "bg-primary/10 text-primary"
                                   : "hover:bg-accent text-muted-foreground hover:text-primary"
@@ -193,7 +176,7 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
                                 <div className="flex items-center gap-2">
                                   <span className="font-semibold text-base">{item.label}</span>
                                   {item.badge && (
-                                    <span className="px-1.5 py-0.5 bg-primary text-primary-foreground text-xs font-bold rounded-full animate-pulse">
+                                    <span className="px-1.5 py-0.5 bg-primary text-primary-foreground text-xs font-bold rounded-full">
                                       {item.badge}
                                     </span>
                                   )}
@@ -215,8 +198,9 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
                     prefetch={false}
                     key={link.href}
                     href={link.href}
+                    aria-current={isActive ? "page" : undefined}
                     className={cn(
-                      "relative flex items-center gap-1.5 min-h-12 px-3 py-3 text-base font-semibold rounded-lg transition-all duration-200 whitespace-nowrap",
+                      "relative flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-2 text-sm font-semibold transition-colors duration-200 whitespace-nowrap",
                       isActive
                         ? "text-primary bg-primary/10"
                         : "text-muted-foreground hover:text-primary hover:bg-accent"
@@ -233,7 +217,7 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
           </nav>
 
           {/* Desktop Actions */}
-          <div className="hidden 2xl:flex items-center justify-end gap-2 shrink-0">
+          <div className="hidden xl:flex items-center justify-end gap-2 shrink-0">
             {user ? (
               user.role === "guest" ? (
                 /* Guest user - show register/login options */
@@ -244,24 +228,21 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
                     </div>
                     <span className="text-sm text-primary font-medium">Khách</span>
                   </div>
-                  <Link prefetch={false} href="/login" onClick={() => logout()}>
-                    <Button className="h-12 px-4 text-base font-bold rounded-lg bg-primary text-primary-foreground hover:bg-primary-hover shadow-md shadow-red-950/10 transition-all duration-200 hover:-translate-y-0.5">
-                      <LogIn className="h-4 w-4 mr-1.5" />
-                      Đăng nhập
-                    </Button>
-                  </Link>
-                  <Link prefetch={false} href="/register" onClick={() => logout()}>
-                    <Button variant="outline" className="h-12 px-4 border-border text-foreground bg-transparent hover:bg-accent hover:text-primary text-base font-semibold rounded-lg transition-all duration-200">
-                      Đăng ký
-                    </Button>
-                  </Link>
+                  <Button asChild>
+                    <Link prefetch={false} href="/login" onClick={() => logout()}>
+                      <LogIn aria-hidden /> Đăng nhập
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline">
+                    <Link prefetch={false} href="/register" onClick={() => logout()}>Đăng ký</Link>
+                  </Button>
                 </div>
               ) : (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="ghost"
-                    className="h-12 rounded-lg text-muted-foreground hover:text-primary hover:bg-accent gap-1.5 px-2 transition-all duration-200"
+                    className="h-12 rounded-lg text-muted-foreground hover:text-primary hover:bg-accent gap-1.5 px-2 transition-colors duration-200"
                   >
                     <AccountAvatar editable={false} className="size-7" />
                     <span className="text-base font-semibold max-w-[100px] truncate">{user.fullName}</span>
@@ -321,25 +302,18 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
               )
             ) : (
               <div className="flex items-center gap-2">
-                <Link prefetch={false} href="/login">
-                  <Button
-                    className="h-12 rounded-lg bg-primary text-primary-foreground hover:bg-primary-hover gap-2 px-4 text-base font-bold shadow-md shadow-red-950/10 transition-all duration-200 hover:-translate-y-0.5"
-                  >
-                    <LogIn className="h-4 w-4" />
-                    <span>Đăng nhập</span>
-                  </Button>
-                </Link>
-                <Link prefetch={false} href="/register">
-                  <Button variant="outline" className="h-12 rounded-lg border-border text-foreground bg-transparent hover:bg-accent hover:text-primary px-4 text-base font-semibold transition-all duration-200">
-                    Đăng ký
-                  </Button>
-                </Link>
+                <Button asChild>
+                  <Link prefetch={false} href="/login"><LogIn aria-hidden /> Đăng nhập</Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link prefetch={false} href="/register">Đăng ký</Link>
+                </Button>
               </div>
             )}
           </div>
 
           {(!user || user.role === "guest") && (
-            <Button asChild className="ml-auto h-11 min-w-11 shrink-0 rounded-xl bg-primary px-2.5 text-base font-bold text-primary-foreground shadow-md shadow-red-950/10 hover:bg-primary-hover sm:h-12 sm:px-3 2xl:hidden">
+            <Button asChild className="ml-auto h-11 min-w-11 shrink-0 rounded-xl bg-primary px-2.5 text-base font-bold text-primary-foreground shadow-md shadow-red-950/10 hover:bg-primary-hover sm:h-12 sm:px-3 xl:hidden">
               <Link
                 prefetch={false}
                 href="/login"
@@ -361,7 +335,7 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
             aria-label={mobileOpen ? "Đóng menu" : "Mở menu"}
             aria-expanded={mobileOpen}
             aria-controls={mobileMenuId}
-            className="2xl:hidden flex shrink-0 items-center justify-center h-11 w-11 rounded-xl text-muted-foreground hover:bg-accent transition-all duration-200 active:scale-95 sm:h-12 sm:w-12"
+            className="xl:hidden flex shrink-0 items-center justify-center h-11 w-11 rounded-xl text-muted-foreground hover:bg-accent transition-colors duration-200 active:scale-95 sm:h-12 sm:w-12"
             onClick={() => {
               setMobileOpen(!mobileOpen)
               setBookingMenuOpen(false)
@@ -377,12 +351,12 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
           id={mobileMenuId}
           inert={!mobileOpen}
           className={cn(
-            "absolute inset-x-0 top-full max-h-[calc(100dvh-4rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain border-t border-border bg-white pb-[env(safe-area-inset-bottom)] shadow-lg sm:max-h-[calc(100dvh-6rem-env(safe-area-inset-top))] 2xl:hidden",
+            "absolute inset-x-0 top-full max-h-[calc(100dvh-4rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-lg sm:max-h-[calc(100dvh-4.5rem-env(safe-area-inset-top))] xl:hidden",
             !mobileOpen && "hidden",
           )}
         >
           <div className="px-4 pb-5 pt-3">
-            <nav className="flex flex-col gap-1">
+            <nav aria-label="Điều hướng chính" className="flex flex-col gap-1">
               {navLinks.map(link => {
                 if (link.submenu) {
                   // Mobile dropdown
@@ -394,7 +368,7 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
                         aria-expanded={bookingMenuOpen}
                         onClick={() => setBookingMenuOpen(!bookingMenuOpen)}
                         className={cn(
-                          "w-full flex items-center justify-between gap-3 px-4 py-3 text-base font-semibold rounded-xl transition-all duration-200",
+                          "w-full flex items-center justify-between gap-3 px-4 py-3 text-base font-semibold rounded-xl transition-colors duration-200",
                           anySubmenuActive
                             ? "text-primary bg-primary/10"
                             : "text-muted-foreground hover:text-primary hover:bg-accent"
@@ -417,9 +391,10 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
                                 prefetch={false}
                                 key={item.href}
                                 href={item.href}
+                                aria-current={isActive ? "page" : undefined}
                                 onClick={() => setMobileOpen(false)}
                                 className={cn(
-                                  "flex items-start gap-2 px-4 py-2.5 text-base font-medium rounded-lg transition-all duration-200",
+                                  "flex items-start gap-2 px-4 py-2.5 text-base font-medium rounded-lg transition-colors duration-200",
                                   isActive
                                     ? "text-primary bg-primary/10"
                                     : "text-muted-foreground hover:text-primary hover:bg-accent"
@@ -449,9 +424,10 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
                       prefetch={false}
                       key={link.href}
                       href={link.href}
+                      aria-current={isActive ? "page" : undefined}
                       onClick={() => setMobileOpen(false)}
                       className={cn(
-                        "flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl transition-all duration-200",
+                        "flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl transition-colors duration-200",
                         isActive
                           ? "text-primary bg-primary/10"
                           : "text-muted-foreground hover:text-primary hover:bg-accent"
@@ -492,16 +468,12 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
                     </div>
                   </div>
                   <div className="flex gap-2 px-4">
-                    <Link prefetch={false} href="/login" className="flex-1" onClick={() => { logout(); setMobileOpen(false) }}>
-                      <Button className="w-full h-11 rounded-xl font-bold bg-primary text-primary-foreground hover:bg-primary-hover transition-all duration-200">
-                        Đăng nhập
-                      </Button>
-                    </Link>
-                    <Link prefetch={false} href="/register" className="flex-1" onClick={() => { logout(); setMobileOpen(false) }}>
-                      <Button variant="outline" className="w-full h-11 rounded-xl font-semibold border-border text-foreground bg-transparent hover:bg-accent hover:text-primary transition-all duration-200">
-                        Đăng ký
-                      </Button>
-                    </Link>
+                    <Button asChild className="flex-1">
+                      <Link prefetch={false} href="/login" onClick={() => { logout(); setMobileOpen(false) }}>Đăng nhập</Link>
+                    </Button>
+                    <Button asChild variant="outline" className="flex-1">
+                      <Link prefetch={false} href="/register" onClick={() => { logout(); setMobileOpen(false) }}>Đăng ký</Link>
+                    </Button>
                   </div>
                 </div>
               ) : user ? (
@@ -518,7 +490,7 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
                       prefetch={false}
                       href="/admin"
                       onClick={() => setMobileOpen(false)}
-                      className="flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl text-muted-foreground hover:text-primary hover:bg-accent transition-all duration-200"
+                      className="flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl text-muted-foreground hover:text-primary hover:bg-accent transition-colors duration-200"
                     >
                       <Shield className="h-4 w-4" /> Quản trị
                     </Link>
@@ -528,7 +500,7 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
                       prefetch={false}
                       href="/employee"
                       onClick={() => setMobileOpen(false)}
-                      className="flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl text-muted-foreground hover:text-primary hover:bg-accent transition-all duration-200"
+                      className="flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl text-muted-foreground hover:text-primary hover:bg-accent transition-colors duration-200"
                     >
                       <Shield className="h-4 w-4" /> Nhân viên
                     </Link>
@@ -538,7 +510,7 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
                       prefetch={false}
                       href="/coach"
                       onClick={() => setMobileOpen(false)}
-                      className="flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl text-muted-foreground hover:text-primary hover:bg-accent transition-all duration-200"
+                      className="flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl text-muted-foreground hover:text-primary hover:bg-accent transition-colors duration-200"
                     >
                       <Shield className="h-4 w-4" /> Lớp dạy &amp; Điểm danh
                     </Link>
@@ -548,30 +520,26 @@ export function Navbar({ branchLabel = "Hệ thống cơ sở" }: { branchLabel?
                       prefetch={false}
                       href="/student"
                       onClick={() => setMobileOpen(false)}
-                      className="flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl text-muted-foreground hover:text-primary hover:bg-accent transition-all duration-200"
+                      className="flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl text-muted-foreground hover:text-primary hover:bg-accent transition-colors duration-200"
                     >
                       <Shield className="h-4 w-4" /> Điểm danh &amp; Học phí
                     </Link>
                   )}
                   <button
                     onClick={() => { logout(); setMobileOpen(false); router.push("/") }}
-                    className="flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl text-primary hover:bg-red-500/10 transition-all duration-200 w-full text-left"
+                    className="flex items-center gap-3 px-4 py-3 text-base font-semibold rounded-xl text-primary hover:bg-red-500/10 transition-colors duration-200 w-full text-left"
                   >
                     <LogOut className="h-4 w-4" /> Đăng xuất
                   </button>
                 </>
               ) : (
                 <div className="flex gap-2 px-4">
-                  <Link prefetch={false} href="/login" className="flex-1" onClick={() => setMobileOpen(false)}>
-                    <Button className="w-full h-11 rounded-xl bg-primary text-primary-foreground hover:bg-primary-hover font-bold transition-all duration-200">
-                      Đăng nhập
-                    </Button>
-                  </Link>
-                  <Link prefetch={false} href="/register" className="flex-1" onClick={() => setMobileOpen(false)}>
-                    <Button variant="outline" className="w-full h-11 border-border text-foreground bg-transparent hover:bg-accent hover:text-primary rounded-xl font-semibold transition-all duration-200">
-                      Đăng ký
-                    </Button>
-                  </Link>
+                  <Button asChild className="flex-1">
+                    <Link prefetch={false} href="/login" onClick={() => setMobileOpen(false)}>Đăng nhập</Link>
+                  </Button>
+                  <Button asChild variant="outline" className="flex-1">
+                    <Link prefetch={false} href="/register" onClick={() => setMobileOpen(false)}>Đăng ký</Link>
+                  </Button>
                 </div>
               )}
             </div>

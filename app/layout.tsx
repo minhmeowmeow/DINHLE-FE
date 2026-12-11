@@ -5,6 +5,7 @@ import { AuthProvider } from '@/lib/auth-context'
 import { CartProvider } from '@/lib/cart-context'
 import { AiChatboxLauncher } from '@/components/ai-chatbox-launcher'
 import { NotificationTarget } from '@/components/notification-target'
+import { SkipLink } from '@/components/ui/skip-link'
 import { Toaster } from 'sonner'
 import './globals.css'
 
@@ -29,7 +30,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#bc1823',
+  themeColor: '#f5f5f4',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -43,6 +44,7 @@ export default function RootLayout({
   return (
     <html lang="vi" suppressHydrationWarning>
       <body className={`${_montserrat.variable} ${_plusJakarta.variable} font-sans antialiased`} suppressHydrationWarning>
+        <SkipLink />
         <AuthProvider>
           <CartProvider>
             {children}

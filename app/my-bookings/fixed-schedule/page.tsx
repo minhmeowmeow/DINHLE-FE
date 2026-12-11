@@ -1,13 +1,17 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter, useParams } from 'next/navigation';
+import { Suspense, useState, useEffect } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   ArrowLeft, Clock, MapPin, CheckCircle2,
   XCircle, SkipForward, RefreshCw, Receipt,
   AlertCircle, Loader2, Home, Settings2,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { PageHeading } from '@/components/ui/page-heading';
+import { fixedScheduleApi } from '@/lib/api';
+import { cn, formatVND } from '@/lib/utils';
 
 // ═══════════════════════════════════════════════════════════════
 // TYPES
@@ -43,7 +47,7 @@ interface ScheduleDetail {
   adjustmentLimit: number;
   adjustmentUsed: number;
   pricePerHourSnapshot: number;
-  totalAmountSnapshot: number;
+  totalAmountSnapshot?: number | null;
   courtNames?: string[];
   hasVariableHours?: boolean;
   createdAt: string;
@@ -138,62 +142,54 @@ function canAdjustOccurrence(occurrence: OccurrenceDetail, adjustmentLeft: numbe
   );
 }
 
-export default function ScheduleDetailPage() {
-  const router = useRouter();
-  const params = useParams();
-  const scheduleId = params.scheduleId as string;
+function ScheduleLoading() {
+  return (
+    <main className="grid min-h-screen place-items-center bg-background px-4">
+      <div role="status" className="flex items-center gap-3 text-sm text-muted-foreground">
+        <Loader2 aria-hidden className="size-5 text-primary motion-safe:animate-spin" />
+        Đang tải chi tiết lịch cố định…
+      </div>
+    </main>
+  );
+}
 
+function ScheduleUnavailable({ message }: { message: string }) {
+  return (
+    <main className="grid min-h-screen place-items-center bg-background p-4">
+      <div className="w-full max-w-sm space-y-4 rounded-xl border bg-card p-5 sm:p-6">
+        <AlertCircle aria-hidden className="size-7 text-primary" />
+        <PageHeading title="Không thể mở lịch cố định" description={message} />
+        <Button asChild variant="outline">
+          <Link href="/my-bookings">Về lịch đặt của tôi</Link>
+        </Button>
+      </div>
+    </main>
+  );
+}
+
+function ScheduleDetail({ scheduleId }: { scheduleId: string }) {
   const [schedule, setSchedule] = useState<ScheduleDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [filter, setFilter] = useState<'all' | 'scheduled' | 'completed' | 'skipped'>('all');
 
   useEffect(() => {
-    if (!scheduleId) return;
-    fetchDetail();
+    let active = true;
+    fixedScheduleApi.getScheduleDetail(scheduleId)
+      .then((detail) => {
+        if (active) setSchedule(detail);
+      })
+      .catch((error: unknown) => {
+        if (active) setLoadError(error instanceof Error ? error.message : 'Không thể tải thông tin gói.');
+      })
+      .finally(() => {
+        if (active) setLoaded(true);
+      });
+    return () => { active = false; };
   }, [scheduleId]);
 
-  const fetchDetail = async () => {
-    try {
-      setLoading(true);
-      const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
-      const token = localStorage.getItem('token') || sessionStorage.getItem('token');
-      const res = await fetch(`${API}/bookings/fixed/${scheduleId}`, {
-        headers: { 'Authorization': `Bearer ${token}` },
-      });
-      if (!res.ok) throw new Error('Không thể tải thông tin');
-      setSchedule(await res.json());
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="h-7 w-7 text-red-600 animate-spin" />
-      </div>
-    );
-  }
-
-  if (error || !schedule) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <div className="bg-white rounded-2xl border border-gray-100 p-8 text-center max-w-sm w-full">
-          <AlertCircle className="h-10 w-10 text-red-400 mx-auto mb-3" />
-          <p className="text-sm text-gray-600 mb-4">{error || 'Không tìm thấy gói đặt lịch'}</p>
-          <button
-            onClick={() => router.push('/my-booking')}
-            className="text-sm text-red-600 font-medium hover:underline"
-          >
-            ← Quay về danh sách
-          </button>
-        </div>
-      </div>
-    );
-  }
+  if (!loaded) return <ScheduleLoading />;
+  if (!schedule) return <ScheduleUnavailable message={loadError || 'Mở lại gói từ danh sách lịch đặt hoặc kiểm tra bạn đã đăng nhập đúng tài khoản.'} />;
 
   const filteredOccurrences = filter === 'all'
     ? schedule.occurrences
@@ -206,60 +202,57 @@ export default function ScheduleDetailPage() {
   const rejectedAdjustments = (schedule.adjustments || []).filter((item) =>
     item.note?.startsWith(ADJUST_REJECTED_MARKER),
   );
+  const courtNames = schedule.courtNames?.join(' / ') || schedule.court.name;
+  const totalAmount = schedule.totalAmountSnapshot ?? schedule.invoice?.totalSnapshot;
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* ── Header ── */}
-      <div className="bg-white border-b border-gray-100 sticky top-0 z-20">
-        <div className="max-w-3xl mx-auto px-4 h-14 flex items-center gap-3">
-          <button
-            onClick={() => router.push('/my-booking')}
-            className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100 transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4 text-gray-500" />
-          </button>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-gray-900 truncate">{schedule.courtNames?.join(' / ') || schedule.court.name}</p>
-            <p className="text-xs text-gray-400">Chi tiết gói đặt lịch</p>
-          </div>
-          <span className={cn(
-            'text-xs px-2.5 py-1 rounded-full border font-medium',
-            schedule.status === 'confirmed' ? 'bg-red-50 text-red-700 border-red-200' :
-            schedule.status === 'pending'   ? 'bg-red-50 text-red-700 border-red-200' :
-            'bg-gray-50 text-gray-600 border-gray-200',
-          )}>
-            {schedule.status === 'confirmed' ? 'Đã xác nhận' :
-             schedule.status === 'pending'   ? 'Chờ thanh toán' :
-             schedule.status}
-          </span>
-        </div>
-      </div>
-
-      <div className="max-w-3xl mx-auto px-4 py-5 space-y-4">
+    <main className="mx-auto min-h-screen max-w-3xl space-y-5 bg-background px-4 py-5 sm:py-7">
+        <Button asChild variant="ghost" className="-ms-2 px-2 text-muted-foreground">
+          <Link href="/my-bookings">
+            <ArrowLeft aria-hidden className="size-4" />
+            Lịch đặt của tôi
+          </Link>
+        </Button>
+        <PageHeading
+          title="Chi tiết lịch sân cố định"
+          description={courtNames}
+          actions={
+            <span className={cn(
+              'rounded-md border px-2.5 py-1.5 text-xs font-semibold',
+              schedule.status === 'confirmed' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' :
+              schedule.status === 'pending' ? 'border-amber-200 bg-amber-50 text-amber-900' :
+              'bg-muted text-muted-foreground',
+            )}>
+              {schedule.status === 'confirmed' ? 'Đã xác nhận' :
+               schedule.status === 'pending' ? 'Chờ thanh toán' :
+               schedule.status}
+            </span>
+          }
+        />
         {/* ── Thông tin gói ── */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
+        <div className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 bg-red-100 rounded-xl flex items-center justify-center shrink-0">
-              <MapPin className="h-5 w-5 text-red-600" />
+              <MapPin aria-hidden className="size-5 text-primary" />
             </div>
-            <div>
-              <p className="font-bold text-gray-900">{schedule.courtNames?.join(' / ') || schedule.court.name}</p>
-              <p className="text-xs text-gray-400 mt-0.5">{schedule.court.branch.name} · {schedule.court.type}</p>
+            <div className="min-w-0">
+              <h2 className="font-semibold">Thông tin gói</h2>
+              <p className="mt-0.5 break-words text-sm text-muted-foreground">{schedule.court.branch.name} · {schedule.court.type}</p>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 text-sm">
+          <dl className="grid grid-cols-2 gap-3 text-sm tabular-nums sm:grid-cols-3">
             <InfoRow label="Chu kỳ" value={schedule.cycle === 'weekly' ? 'Hàng tuần' : 'Hàng tháng'} />
             <InfoRow label="Khung giờ" value={schedule.hasVariableHours ? 'Theo từng buổi' : `${schedule.timeStart} – ${schedule.timeEnd}`} />
             <InfoRow label="Từ ngày" value={schedule.startDate} />
             <InfoRow label="Đến ngày" value={schedule.endDate} />
-            <InfoRow label="Tổng tiền" value={`${schedule.totalAmountSnapshot.toLocaleString('vi-VN')}đ`} highlight />
+            <InfoRow label="Tổng tiền" value={totalAmount == null ? 'Chưa có thông tin' : formatVND(totalAmount)} highlight />
             <InfoRow
               label="Điều chỉnh còn lại"
               value={`${adjustmentLeft}/${schedule.adjustmentLimit} lần`}
               highlight={adjustmentLeft > 0}
             />
-          </div>
+          </dl>
         </div>
 
         {rejectedAdjustments.length > 0 && (
@@ -288,88 +281,84 @@ export default function ScheduleDetailPage() {
 
         {/* ── Invoice ── */}
         {schedule.invoice && (
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+          <div className="rounded-xl border bg-card p-4 sm:p-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Receipt className="h-4 w-4 text-gray-400" />
-                <span className="text-sm font-semibold text-gray-700">Hóa đơn</span>
+                <Receipt aria-hidden className="size-4 text-muted-foreground" />
+                <h2 className="text-sm font-semibold">Hóa đơn</h2>
               </div>
               <span className={cn(
                 'text-xs px-2.5 py-1 rounded-full border font-medium',
                 schedule.invoice.status === 'paid'
-                  ? 'bg-red-50 text-red-600 border-red-200'
-                  : schedule.invoice.status === 'deposited'
-                  ? 'bg-red-50 text-red-600 border-red-200'
-                  : 'bg-red-50 text-red-600 border-red-200',
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : 'border-amber-200 bg-amber-50 text-amber-900',
               )}>
                 {schedule.invoice.status === 'paid' ? 'Đã thanh toán' :
                  schedule.invoice.status === 'deposited' ? 'Đã cọc' : 'Chưa thanh toán'}
               </span>
             </div>
-            <p className="text-xs text-gray-400 mt-2 font-mono">{schedule.invoice.code}</p>
+            <p translate="no" className="mt-2 break-words text-sm tabular-nums text-muted-foreground">{schedule.invoice.code}</p>
           </div>
         )}
 
         {/* ── Occurrences ── */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+        <section aria-labelledby="schedule-occurrences" className="overflow-hidden rounded-xl border bg-card">
           {/* Header + filter */}
-          <div className="px-5 pt-4 pb-3 border-b border-gray-50">
-            <h2 className="text-sm font-bold text-gray-800 mb-3">
+          <div className="border-b px-4 pb-3 pt-4 sm:px-5">
+            <h2 className="mb-3 text-base font-bold" id="schedule-occurrences">
               Danh sách buổi ({schedule.occurrences.length} buổi)
             </h2>
-            <div className="flex gap-2 overflow-x-auto pb-1">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc buổi đặt sân">
               {(['all', 'scheduled', 'completed', 'skipped'] as const).map((f) => (
-                <button
+                <Button
                   key={f}
+                  type="button"
+                  aria-pressed={filter === f}
+                  variant={filter === f ? 'default' : 'outline'}
                   onClick={() => setFilter(f)}
-                  className={cn(
-                    'px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors',
-                    filter === f
-                      ? 'bg-red-600 text-white'
-                      : 'bg-gray-100 text-gray-500 hover:bg-gray-200',
-                  )}
+                  className="tabular-nums"
                 >
                   {f === 'all'       ? `Tất cả (${schedule.occurrences.length})` :
                    f === 'scheduled' ? `Sắp tới (${schedule.occurrences.filter(o => o.status === 'scheduled').length})` :
                    f === 'completed' ? `Hoàn thành (${schedule.occurrences.filter(o => o.status === 'completed').length})` :
                    `Bỏ qua (${schedule.occurrences.filter(o => o.status === 'skipped').length})`}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
 
           {/* List */}
-          <div className="divide-y divide-gray-50 max-h-[500px] overflow-y-auto">
+          <div className="divide-y sm:max-h-[500px] sm:overflow-y-auto">
             {filteredOccurrences.length === 0 ? (
-              <div className="py-10 text-center text-sm text-gray-400">
+              <p role="status" className="py-10 text-center text-sm text-muted-foreground">
                 Không có buổi nào
-              </div>
+              </p>
             ) : (
               filteredOccurrences.map((occ, idx) => {
                 const cfg = OCC_STATUS[occ.status] || OCC_STATUS.scheduled;
                 const isOriginalCourt = occ.courtId === schedule.court.id;
                 return (
-                  <div key={occ.id} className={cn('flex items-center gap-4 px-5 py-3.5', cfg.rowClass)}>
+                  <div key={occ.id} className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3.5 sm:px-5', cfg.rowClass)}>
                     {/* Index */}
-                    <div className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center text-xs font-bold text-gray-500 shrink-0">
+                    <div className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-xs font-bold tabular-nums text-muted-foreground">
                       {idx + 1}
                     </div>
 
                     {/* Info */}
-                    <div className="flex-1 min-w-0">
+                    <div className="min-w-0 flex-1 basis-32 tabular-nums">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-sm font-semibold text-gray-800">{occ.dayLabel}</span>
-                        <span className="text-xs text-gray-400">{occ.date}</span>
+                        <span className="text-xs text-muted-foreground">{occ.date}</span>
                         {!isOriginalCourt && (
                           <span className="text-xs px-1.5 py-0.5 bg-red-50 text-red-500 rounded border border-red-100">
                             {occ.courtName}
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-gray-400 mt-0.5">
+                      <p className="mt-0.5 text-xs text-muted-foreground">
                         {occ.timeStart} – {occ.timeEnd}
                         {occ.amountSnapshot > 0 && (
-                          <span className="ml-2">{occ.amountSnapshot.toLocaleString('vi-VN')}đ</span>
+                          <span className="ml-2">{formatVND(occ.amountSnapshot)}</span>
                         )}
                       </p>
                     </div>
@@ -384,47 +373,50 @@ export default function ScheduleDetailPage() {
               })
             )}
           </div>
-        </div>
+        </section>
 
         {/* ── Actions ── */}
-        <div className="flex gap-3 pb-6">
-          <button
-            onClick={() => router.push('/my-booking')}
-            className="flex-1 h-11 flex items-center justify-center gap-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-sm font-semibold hover:bg-gray-50 transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Danh sách
-          </button>
-
+        <div className="flex flex-wrap gap-2 pb-6">
           {/* ✨ Nút điều chỉnh - chỉ hiện khi gói còn active và còn quota */}
           {['pending', 'deposited', 'confirmed'].includes(schedule.status) &&
            adjustmentLeft > 0 && !hasAdjustableOccurrences && (
-            <div className="flex-1 min-h-11 flex items-center justify-center rounded-xl border border-red-200 bg-red-50 px-3 text-center text-xs font-medium text-red-700">
+            <p className="min-h-11 basis-full rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
               Không còn buổi nào đủ điều kiện điều chỉnh trước 3 ngày
-            </div>
+            </p>
           )}
 
           {['pending', 'deposited', 'confirmed'].includes(schedule.status) &&
            hasAdjustableOccurrences && (
-            <button
-              onClick={() => router.push(`/my-bookings/adjust?scheduleId=${scheduleId}`)}
-              className="flex-1 h-11 flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm shadow-red-600/20"
-            >
-              <Settings2 className="h-4 w-4" />
-              Điều chỉnh lịch
-            </button>
+            <Button asChild>
+              <Link href={`/my-bookings/adjust?scheduleId=${encodeURIComponent(scheduleId)}`}>
+                <Settings2 className="size-4" aria-hidden />
+                Điều chỉnh lịch
+              </Link>
+            </Button>
           )}
 
-          <button
-            onClick={() => router.push('/')}
-            className="flex-1 h-11 flex items-center justify-center gap-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-sm font-semibold hover:bg-gray-50 transition-colors"
-          >
-            <Home className="h-4 w-4" />
-            Trang chủ
-          </button>
+          <Button asChild variant="outline">
+            <Link href="/">
+              <Home className="size-4" aria-hidden />
+              Trang chủ
+            </Link>
+          </Button>
         </div>
-      </div>
-    </div>
+    </main>
+  );
+}
+
+function ScheduleDetailRoute() {
+  const scheduleId = useSearchParams().get('scheduleId')?.trim();
+  if (!scheduleId) return <ScheduleUnavailable message="Chọn một gói trong danh sách lịch đặt để xem chi tiết." />;
+  return <ScheduleDetail key={scheduleId} scheduleId={scheduleId} />;
+}
+
+export default function ScheduleDetailPage() {
+  return (
+    <Suspense fallback={<ScheduleLoading />}>
+      <ScheduleDetailRoute />
+    </Suspense>
   );
 }
 
@@ -435,10 +427,10 @@ export default function ScheduleDetailPage() {
 function InfoRow({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
   return (
     <div>
-      <p className="text-xs text-gray-400 mb-0.5">{label}</p>
-      <p className={cn('text-sm font-semibold', highlight ? 'text-red-600' : 'text-gray-800')}>
+      <dt className="mb-0.5 text-xs text-muted-foreground">{label}</dt>
+      <dd className={cn('text-sm font-semibold', highlight ? 'text-primary' : 'text-foreground')}>
         {value}
-      </p>
+      </dd>
     </div>
   );
 }

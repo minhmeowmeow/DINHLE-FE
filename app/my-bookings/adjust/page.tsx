@@ -2,15 +2,18 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import {
   ArrowLeft, Calendar, Clock, MapPin, CheckCircle2,
   XCircle, SkipForward, RefreshCw, AlertTriangle,
-  Loader2, ChevronLeft, ChevronRight, Info, Shield, Lock,
+  Loader2, ChevronLeft, ChevronRight, Info, Shield,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn, formatSlotRange, generateTimeSlots, getBusinessDate } from '@/lib/utils';
 import { useCurrentTime } from '@/hooks/use-live-refresh';
 import { courtApi, fixedScheduleApi, type CourtSlotStatus } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import { PageHeading } from '@/components/ui/page-heading';
 
 // ═══════════════════════════════════════════════════════════════
 // TYPES
@@ -211,6 +214,7 @@ function AvailabilityWeekGrid({
 }) {
   const originalDuration = Math.max(1, timeToHour(selectedOcc.timeEnd) - timeToHour(selectedOcc.timeStart));
   const [weekStart, setWeekStart] = useState(() => getMonday(parseDateKey(newDate || selectedOcc.date)));
+  const [mobileDate, setMobileDate] = useState('');
   const [slotsByDate, setSlotsByDate] = useState<Record<string, Record<string, CourtSlotStatus>>>({});
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -222,16 +226,20 @@ function AvailabilityWeekGrid({
   }), [weekStart]);
   const weekEnd = days[6];
   const timeSlots = generateTimeSlots();
+  const dayKeys = days.map(formatDateKey);
+  const mobileDateKey = dayKeys.includes(mobileDate) ? mobileDate
+    : dayKeys.includes(newDate) ? newDate
+    : dayKeys.includes(selectedOcc.date) ? selectedOcc.date
+    : dayKeys[0];
 
   useEffect(() => {
     if (!newDate) return;
     const selected = parseDateKey(newDate);
-    const currentEnd = new Date(weekStart);
-    currentEnd.setDate(weekStart.getDate() + 6);
-    if (selected < weekStart || selected > currentEnd) {
-      setWeekStart(getMonday(selected));
-    }
-  }, [newDate, weekStart]);
+    setWeekStart((current) => {
+      const selectedWeek = getMonday(selected);
+      return selectedWeek.getTime() === current.getTime() ? current : selectedWeek;
+    });
+  }, [newDate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -318,63 +326,118 @@ function AvailabilityWeekGrid({
     onSelectSlot(dateKey, start, addHours(start, originalDuration));
   };
 
+  const renderSlot = (dateKey: string, time: string, mobile = false) => {
+    const status = slotsByDate[dateKey]?.[time];
+    const original = isOriginalSlot(dateKey, time);
+    const selected = isSelectedSlot(dateKey, time);
+    const selectable = canSelectStart(dateKey, time);
+    const disabled = loading || !selectable;
+    const label = status === 'training' ? 'Lịch học'
+      : selected ? 'Đã chọn'
+      : original ? 'Lịch gốc'
+      : status === 'hold' ? 'Giữ chỗ'
+      : status === 'past' ? 'Đã qua'
+      : status === 'booked' ? 'Đã đặt'
+      : selectable ? 'Trống'
+      : 'Không khả dụng';
+
+    return (
+      <button
+        key={`${dateKey}-${time}`}
+        type="button"
+        disabled={disabled}
+        aria-pressed={selectable ? selected : undefined}
+        aria-label={`${dateKey}, ${formatSlotRange(time)}, ${label}`}
+        onClick={() => handleSelect(dateKey, time)}
+        className={cn(
+          'flex min-h-11 min-w-0 items-center justify-center rounded-md border px-1.5 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed',
+          mobile && 'flex-col gap-1 py-2',
+          status === 'training' ? 'border-teal-300 bg-teal-50 text-teal-900'
+            : selected ? 'border-primary bg-primary text-primary-foreground'
+            : original ? 'border-sky-300 bg-sky-50 text-sky-950'
+            : selectable ? 'border-emerald-200 bg-emerald-50 text-emerald-950 hover:border-emerald-600 hover:bg-emerald-100'
+            : status === 'hold' ? 'border-amber-300 bg-court-hold text-amber-900'
+            : status === 'booked' ? 'border-red-200 bg-red-50 text-red-900'
+            : 'border-border bg-muted text-muted-foreground',
+        )}
+      >
+        {mobile && <span className="text-sm tabular-nums">{formatSlotRange(time)}</span>}
+        <span>{status === undefined && !mobile && !original && !selected ? '—' : label}</span>
+      </button>
+    );
+  };
+
   return (
-    <div className="rounded-2xl border border-red-100 bg-red-50/40 p-3">
+    <div className="min-w-0 rounded-xl border bg-card p-3 sm:p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Lịch trống theo tuần</p>
-          <p className="text-[11px] text-gray-400">{shortDate(weekStart)} - {shortDate(weekEnd)}</p>
+          <h3 className="font-heading text-sm font-bold">Lịch trống theo tuần</h3>
+          <p className="mt-1 text-xs text-muted-foreground tabular-nums">{shortDate(weekStart)} – {shortDate(weekEnd)}</p>
         </div>
-        <div className="flex items-center gap-1">
-          <button
+        <div className="flex items-center gap-2">
+          <Button
             type="button"
+            variant="outline"
+            size="icon"
             onClick={() => setWeekStart((current) => {
               const next = new Date(current);
               next.setDate(current.getDate() - 7);
               return next;
             })}
-            className="h-8 w-8 rounded-lg border border-gray-200 bg-white text-gray-500 hover:bg-gray-50"
             aria-label="Tuần trước"
           >
-            <ChevronLeft className="mx-auto h-4 w-4" />
-          </button>
-          <button
+            <ChevronLeft className="size-4" aria-hidden />
+          </Button>
+          <Button
             type="button"
+            variant="outline"
+            size="icon"
             onClick={() => setWeekStart((current) => {
               const next = new Date(current);
               next.setDate(current.getDate() + 7);
               return next;
             })}
-            className="h-8 w-8 rounded-lg border border-gray-200 bg-white text-gray-500 hover:bg-gray-50"
             aria-label="Tuần sau"
           >
-            <ChevronRight className="mx-auto h-4 w-4" />
-          </button>
+            <ChevronRight className="size-4" aria-hidden />
+          </Button>
         </div>
       </div>
 
-      <div className="mb-3 flex flex-wrap gap-3 text-[11px] text-gray-600 font-medium">
-        <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-court-available ring-1 ring-zinc-900/35" /> Trống</span>
-        <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-court-booked ring-1 ring-red-400" /> Đã đặt</span>
-        <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-court-hold ring-1 ring-amber-400" /> Giữ chỗ</span>
-        <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-teal-100 ring-1 ring-teal-400" /> Lịch học</span>
-        <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-primary" /> Đã chọn</span>
-      </div>
-
       {loadError && (
-        <div className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
+        <div role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
           {loadError}
         </div>
       )}
 
-      <div className="overflow-x-auto">
-        <div className="min-w-[680px]">
-          <div className="mb-1 grid grid-cols-[92px_repeat(7,1fr)] gap-1">
+      <div className="space-y-3 md:hidden">
+        <div role="group" aria-label="Chọn ngày xem lịch điều chỉnh" className="grid grid-cols-4 gap-2 min-[530px]:grid-cols-7">
+          {days.map((day, index) => (
+            <Button
+              key={dayKeys[index]}
+              type="button"
+              variant={mobileDateKey === dayKeys[index] ? 'default' : 'outline'}
+              aria-pressed={mobileDateKey === dayKeys[index]}
+              className="h-auto min-h-11 min-w-0 flex-col gap-0.5 px-1 py-1 text-xs tabular-nums"
+              onClick={() => setMobileDate(dayKeys[index])}
+            >
+              <span>{WEEKDAY_LABELS[(day.getDay() + 6) % 7]}</span>
+              <span>{shortDate(day)}</span>
+            </Button>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {timeSlots.map((time) => renderSlot(mobileDateKey, time, true))}
+        </div>
+      </div>
+      <div className="hidden overflow-x-auto overscroll-x-contain md:block">
+        <div className="min-w-[545px]">
+          <div className="mb-1 grid grid-cols-[5rem_repeat(7,minmax(0,1fr))] gap-1">
             <div />
             {days.map((day) => {
               const dateKey = formatDateKey(day);
               return (
-                <div key={dateKey} className="rounded-lg py-1 text-center text-xs font-semibold text-gray-600">
+                <div key={dateKey} className="rounded-md bg-muted/65 py-1.5 text-center text-xs font-semibold text-muted-foreground tabular-nums">
                   <div>{WEEKDAY_LABELS[(day.getDay() + 6) % 7]}</div>
                   <div className={cn(dateKey === newDate ? 'text-red-700' : 'text-gray-900')}>{shortDate(day)}</div>
                 </div>
@@ -383,77 +446,27 @@ function AvailabilityWeekGrid({
           </div>
 
           {timeSlots.map((time) => (
-            <div key={time} className="mb-1 grid grid-cols-[92px_repeat(7,1fr)] gap-1">
-              <div className="flex items-center justify-end pr-2 font-mono text-[10px] text-gray-500">
+            <div key={time} className="mb-1 grid grid-cols-[5rem_repeat(7,minmax(0,1fr))] gap-1">
+              <div className="flex items-center justify-end pr-1.5 text-xs text-muted-foreground tabular-nums">
                 {formatSlotRange(time)}
               </div>
-              {days.map((day) => {
-                const dateKey = formatDateKey(day);
-                const status = slotsByDate[dateKey]?.[time];
-                const original = isOriginalSlot(dateKey, time);
-                const selected = isSelectedSlot(dateKey, time);
-                const selectable = canSelectStart(dateKey, time);
-                const disabled = loading || !selectable;
-
-                return (
-                  <button
-                    key={`${dateKey}-${time}`}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => handleSelect(dateKey, time)}
-                    className={cn(
-                      'h-8 rounded-md border text-[10px] font-semibold transition-colors',
-                      status === 'training'
-                        ? 'bg-teal-50 border-teal-300 text-teal-900 cursor-not-allowed'
-                        : selected
-                        ? 'bg-primary border-primary-hover text-white shadow-sm'
-                        : original
-                        ? 'bg-sky-100 border-sky-400 text-sky-800'
-                        : status === 'available' && selectable
-                        ? 'bg-court-available border-zinc-900/25 text-foreground hover:bg-red-50 hover:border-primary/60'
-                        : status === 'hold'
-                        ? 'bg-court-hold border-amber-400 text-amber-900'
-                        : status === 'past'
-                        ? 'bg-zinc-200/80 border-zinc-300 text-zinc-500'
-                        : 'bg-court-booked border-red-300 text-red-800',
-                      disabled && !selected && !original && 'cursor-not-allowed',
-                    )}
-                  >
-                    {status === 'training' ? (
-                      'Lịch học'
-                    ) : selected ? (
-                      'Chọn'
-                    ) : original ? (
-                      'Gốc'
-                    ) : status === 'hold' ? (
-                      'Giữ'
-                    ) : status === 'past' ? (
-                      'Qua'
-                    ) : status === 'booked' ? (
-                      <span className="inline-flex items-center justify-center gap-0.5">
-                        <Lock className="h-2.5 w-2.5" />
-                        Khóa
-                      </span>
-                    ) : ''}
-                  </button>
-                );
-              })}
+              {dayKeys.map((dateKey) => renderSlot(dateKey, time))}
             </div>
           ))}
         </div>
       </div>
 
       {loading && (
-        <div className="mt-3 flex items-center gap-2 text-xs font-medium text-red-700">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          Đang tải lịch trống...
+        <div role="status" className="mt-3 flex items-center gap-2 text-xs font-medium text-muted-foreground">
+          <Loader2 className="size-3.5 motion-safe:animate-spin" aria-hidden />
+          Đang tải lịch trống…
         </div>
       )}
 
       {newDate && newTimeStart && newTimeEnd && (
-        <div className="mt-3 rounded-xl border border-red-200 bg-white px-3 py-2 text-xs text-gray-600">
-          <span className="font-semibold uppercase text-gray-500">Đang chọn</span>
-          <span className="ml-2 font-bold text-red-700">{newDate} · {newTimeStart} - {newTimeEnd}</span>
+        <div role="status" className="mt-3 rounded-md border border-red-200 bg-accent px-3 py-2 text-xs text-muted-foreground">
+          <span className="font-semibold">Đang chọn</span>
+          <span className="ml-2 font-bold text-primary tabular-nums">{newDate} · {newTimeStart} – {newTimeEnd}</span>
         </div>
       )}
     </div>
@@ -812,57 +825,32 @@ export default function AdjustSchedulePage() {
   }, new Map<string, OccurrenceDetail[]>());
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* ── Header ── */}
-      <div className="bg-white border-b border-gray-100 sticky top-0 z-20">
-        <div className="max-w-7xl mx-auto px-4 h-14 flex items-center gap-3">
-          <button
-            onClick={() => router.push('/my-bookings')}
-            className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100 transition-colors"
-            aria-label="Về trang lịch đặt"
-          >
-            <ArrowLeft className="h-4 w-4 text-gray-500" />
-          </button>
-          <div className="flex-1">
-            <p className="text-sm font-bold text-gray-900">Điều chỉnh lịch</p>
-            <p className="text-xs text-gray-400">{schedule.courtNames?.join(' / ') || schedule.court.name} · {schedule.court.branch.name}</p>
-          </div>
-          {/* Quota badge */}
-          <div className={cn(
-            'px-3 py-1.5 rounded-xl text-xs font-semibold border',
-            adjustmentLeft > 0
-              ? 'bg-red-50 text-red-700 border-red-200'
-              : 'bg-red-50 text-red-600 border-red-200',
-          )}>
-            {adjustmentLeft > 0
-              ? `Còn ${adjustmentLeft}/${schedule.adjustmentLimit} lần`
-              : 'Hết lượt điều chỉnh'}
-          </div>
-          <button
-            type="button"
-            onClick={() => router.push('/my-bookings')}
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-600 transition-colors hover:bg-gray-50"
-          >
-            <Calendar className="h-3.5 w-3.5" />
-            Về trang lịch đặt
-          </button>
-        </div>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 py-5 space-y-4">
+    <main className="mx-auto min-h-screen max-w-7xl space-y-4 bg-background px-4 py-5 sm:py-7">
+        <PageHeading
+          title="Điều chỉnh lịch"
+          description={`${schedule.courtNames?.join(' / ') || schedule.court.name} · ${schedule.court.branch.name}`}
+          actions={
+            <Button variant="outline" asChild>
+              <Link href="/my-bookings">
+                <ArrowLeft className="size-4" aria-hidden />
+                Về trang lịch đặt
+              </Link>
+            </Button>
+          }
+        />
         {/* ── Quota info ── */}
         <div className={cn(
-          'flex items-start gap-3 p-4 rounded-2xl border text-sm',
+          'flex items-start gap-3 rounded-xl border p-4 text-sm',
           adjustmentLeft > 0
-            ? 'bg-red-50 border-red-100 text-red-700'
-            : 'bg-red-50 border-red-100 text-red-600',
+            ? 'bg-card text-foreground'
+            : 'border-red-200 bg-red-50 text-red-800',
         )}>
-          <Info className="h-4 w-4 mt-0.5 shrink-0" />
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
           <div>
             {adjustmentLeft > 0 ? (
               <>
-                <p className="font-semibold">Bạn còn {adjustmentLeft} lần điều chỉnh</p>
-                <p className="text-xs mt-0.5 opacity-80">
+                <p className="font-semibold tabular-nums">Bạn còn {adjustmentLeft}/{schedule.adjustmentLimit} lượt điều chỉnh</p>
+                <p className="mt-1 text-sm text-muted-foreground">
                   Mỗi lần điều chỉnh (báo nghỉ, đổi ngày, đổi sân) tính 1 lượt.
                   Phải gửi yêu cầu trước buổi chơi ít nhất 3 ngày để nhân viên có thời gian xác nhận.
                 </p>
@@ -917,17 +905,17 @@ export default function AdjustSchedulePage() {
           </div>
         )}
 
-        <div className={cn("grid grid-cols-1 gap-4", directRescheduleMode ? "lg:grid-cols-1" : "lg:grid-cols-12")}>
+        <div className={cn("grid grid-cols-1 items-start gap-4", directRescheduleMode ? "lg:grid-cols-1" : "lg:grid-cols-12")}>
           {/* ── LEFT: Danh sách buổi ── */}
           {!directRescheduleMode && (
-          <div className="lg:col-span-4">
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-              <div className="px-5 py-4 border-b border-gray-50">
-                <h2 className="font-semibold text-gray-800 text-sm flex items-center gap-2">
-                  <Calendar className="h-4 w-4 text-red-600" />
+          <div className="min-w-0 lg:col-span-4">
+            <div className="overflow-hidden rounded-xl border bg-card">
+              <div className="border-b px-4 py-4 sm:px-5">
+                <h2 className="flex items-center gap-2 font-heading text-base font-bold">
+                  <Calendar className="size-4 shrink-0 text-primary" aria-hidden />
                   Chọn buổi muốn điều chỉnh
                 </h2>
-                <p className="text-xs text-gray-400 mt-0.5">
+                <p className="mt-1 text-sm text-muted-foreground">
                   {adjustableOccs.length} buổi có thể điều chỉnh
                 </p>
               </div>
@@ -941,15 +929,17 @@ export default function AdjustSchedulePage() {
                   return (
                     <button
                       key={occ.id}
+                      type="button"
                       disabled={!canAdjustOcc}
+                      aria-pressed={isSelected}
                       onClick={() => canAdjustOcc && handleSelectOccurrence(occ)}
                       className={cn(
-                        'w-full flex items-center gap-4 px-5 py-3.5 text-left transition-all',
+                        'flex w-full items-center gap-3 border-l-2 border-transparent px-4 py-3 text-left transition-colors sm:px-5',
                         isSelected
-                          ? 'bg-red-50 border-l-2 border-red-500'
+                            ? 'border-l-primary bg-accent'
                           : canAdjustOcc
                           ? 'hover:bg-gray-50 cursor-pointer'
-                          : 'opacity-50 cursor-not-allowed',
+                            : 'cursor-not-allowed bg-muted/50',
                       )}
                     >
                       {/* Date badge */}
@@ -974,7 +964,7 @@ export default function AdjustSchedulePage() {
                             {cfg.label}
                           </span>
                         </div>
-                        <p className="text-xs text-gray-400 mt-0.5">
+                        <p className="mt-0.5 break-words text-xs text-muted-foreground tabular-nums">
                           {occ.courtName} · {occ.timeStart}–{occ.timeEnd}
                           {!noticeOk ? ' · Không thể đổi/hủy vì còn dưới 3 ngày' : ''}
                         </p>
@@ -995,22 +985,22 @@ export default function AdjustSchedulePage() {
           )}
 
           {/* ── RIGHT: Form điều chỉnh ── */}
-          <div className={cn(directRescheduleMode ? "lg:col-span-1" : "lg:col-span-8")}>
+          <div className={cn("min-w-0", directRescheduleMode ? "lg:col-span-1" : "lg:col-span-8")}>
             {!selectedOcc ? (
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center">
+              <div className="rounded-xl border bg-card p-8 text-center">
                 <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
                   <Calendar className="h-6 w-6 text-gray-400" />
                 </div>
                 <p className="text-sm text-gray-500">
-                  Chọn buổi bên trái để điều chỉnh
+                  Chọn một buổi trong danh sách để điều chỉnh.
                 </p>
               </div>
             ) : (
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+              <div className="overflow-hidden rounded-xl border bg-card">
                 {/* Selected occ header */}
-                <div className="px-5 py-4 bg-red-50 border-b border-red-100">
-                  <p className="text-xs text-red-600 font-medium">Buổi đã chọn</p>
-                  <p className="font-bold text-gray-900 mt-0.5">
+                <div className="border-b bg-muted/45 px-4 py-4 sm:px-5">
+                  <h2 className="font-heading text-base font-bold">Buổi đã chọn</h2>
+                  <p className="mt-1 font-semibold tabular-nums">
                     {selectedOcc.dayLabel} · {selectedOcc.date}
                   </p>
                   <p className="text-xs text-gray-500 mt-0.5">
@@ -1044,7 +1034,7 @@ export default function AdjustSchedulePage() {
                   )}
                 </div>
 
-                <div className="p-5 space-y-4">
+                <div className="space-y-4 p-4 sm:p-5">
                   {!selectedOccCanAdjust && (
                     <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
                       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -1059,14 +1049,14 @@ export default function AdjustSchedulePage() {
                   {/* Chọn loại điều chỉnh */}
                   {!directRescheduleMode && (
                   <div className="space-y-2">
-                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                    <h3 className="text-sm font-semibold text-foreground">
                       Loại điều chỉnh
-                    </p>
-                    <div className="space-y-2">
+                    </h3>
+                    <div className="grid gap-2 md:grid-cols-3">
                       {[
                         {
                           type: 'skip' as AdjustmentType,
-                          icon: <SkipForward className="h-4 w-4" />,
+                          icon: <SkipForward className="size-4" aria-hidden />,
                           label: 'Báo nghỉ',
                           desc: 'Bỏ buổi này, không cần bù',
                           color: 'border-gray-300 text-gray-700',
@@ -1074,7 +1064,7 @@ export default function AdjustSchedulePage() {
                         },
                         {
                           type: 'reschedule' as AdjustmentType,
-                          icon: <RefreshCw className="h-4 w-4" />,
+                          icon: <RefreshCw className="size-4" aria-hidden />,
                           label: 'Đổi ngày/giờ',
                           desc: 'Chuyển sang ngày hoặc giờ khác',
                           color: 'border-red-200 text-red-700',
@@ -1082,7 +1072,7 @@ export default function AdjustSchedulePage() {
                         },
                         {
                           type: 'change_court' as AdjustmentType,
-                          icon: <MapPin className="h-4 w-4" />,
+                          icon: <MapPin className="size-4" aria-hidden />,
                           label: 'Đổi sân',
                           desc: `Đổi sang sân khác (cùng hạng ${schedule.court.type})`,
                           color: 'border-red-200 text-red-700',
@@ -1091,17 +1081,19 @@ export default function AdjustSchedulePage() {
                       ].map((opt) => (
                         <button
                           key={opt.type}
+                          type="button"
                           disabled={!selectedOccCanAdjust}
+                          aria-pressed={adjustType === opt.type}
                           onClick={() => {
                             if (!selectedOccCanAdjust) return;
                             setAdjustType(opt.type);
                             setSlotAvailable(null);
                           }}
                           className={cn(
-                            'w-full flex items-start gap-3 p-3 rounded-xl border-2 text-left transition-all',
+                            'flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors',
                             !selectedOccCanAdjust
                               ? 'cursor-not-allowed border-gray-100 bg-gray-50 opacity-60'
-                              : adjustType === opt.type ? opt.activeColor : 'border-gray-100 hover:border-gray-200',
+                              : adjustType === opt.type ? opt.activeColor : 'border-border hover:border-primary',
                           )}
                         >
                           <span className={cn(
@@ -1414,15 +1406,17 @@ export default function AdjustSchedulePage() {
                   {/* Lý do (tùy chọn) */}
                   {adjustType && (
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                        Lý do <span className="text-gray-300 font-normal">(tùy chọn)</span>
+                      <label htmlFor="schedule-adjustment-reason" className="text-sm font-semibold">
+                        Lý do <span className="font-normal text-muted-foreground">(tùy chọn)</span>
                       </label>
                       <textarea
+                        id="schedule-adjustment-reason"
+                        name="reason"
                         value={reason}
                         onChange={(e) => setReason(e.target.value)}
-                        placeholder="VD: Bận việc đột xuất, gia đình có việc..."
+                        placeholder="Ví dụ: Bận việc đột xuất…"
                         rows={2}
-                        className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm resize-none focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500"
+                        className="w-full resize-y rounded-md border border-input bg-card px-3 py-2 text-base placeholder:text-muted-foreground sm:text-sm"
                       />
                     </div>
                   )}
@@ -1437,26 +1431,18 @@ export default function AdjustSchedulePage() {
 
                   {/* Submit */}
                   {adjustType && (
-                    <button
+                    <Button
+                      type="button"
                       onClick={handleSubmit}
                       disabled={
                         submitting ||
                         !selectedOccCanAdjust ||
                         (adjustType !== 'skip' && slotAvailable !== true)
                       }
-                      className={cn(
-                        'w-full h-11 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2',
-                        submitting || !selectedOccCanAdjust || (adjustType !== 'skip' && slotAvailable !== true)
-                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                          : adjustType === 'skip'
-                          ? 'bg-gray-600 hover:bg-gray-700 text-white shadow-sm'
-                          : adjustType === 'change_court'
-                          ? 'bg-red-600 hover:bg-red-700 text-white shadow-sm shadow-red-600/20'
-                          : 'bg-red-600 hover:bg-red-700 text-white shadow-sm shadow-red-600/20',
-                      )}
+                      className="w-full"
                     >
                       {submitting ? (
-                        <><Loader2 className="h-4 w-4 animate-spin" /> Đang xử lý...</>
+                        <><Loader2 className="size-4 motion-safe:animate-spin" aria-hidden /> Đang xử lý…</>
                       ) : adjustType === 'skip' ? (
                         <><SkipForward className="h-4 w-4" /> Xác nhận báo nghỉ</>
                       ) : adjustType === 'reschedule' ? (
@@ -1464,14 +1450,13 @@ export default function AdjustSchedulePage() {
                       ) : (
                         <><MapPin className="h-4 w-4" /> Xác nhận đổi sân</>
                       )}
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </main>
   );
 }
