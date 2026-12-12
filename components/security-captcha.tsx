@@ -1,7 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import dynamic from "next/dynamic"
 import { RefreshCw, ShieldCheck } from "lucide-react"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { apiFetch } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
@@ -15,8 +17,13 @@ declare global {
   }
 }
 
+const HCaptcha = dynamic(() => import("@hcaptcha/react-hcaptcha"), {
+  ssr: false,
+  loading: () => <p role="status" className="text-xs text-muted-foreground">Đang tải hCaptcha…</p>,
+})
+
 interface CaptchaChallengeResponse {
-  mode: "svg" | "turnstile"
+  mode: "svg" | "turnstile" | "hcaptcha"
   action: string
   challengeId?: string
   imageDataUrl?: string
@@ -41,9 +48,9 @@ export function SecurityCaptcha({
   compact = false,
   className,
 }: SecurityCaptchaProps) {
-  const envTurnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ""
-  const [mode, setMode] = useState<"svg" | "turnstile">(envTurnstileSiteKey ? "turnstile" : "svg")
-  const [siteKey, setSiteKey] = useState(envTurnstileSiteKey)
+  const isMobile = useIsMobile()
+  const [mode, setMode] = useState<CaptchaChallengeResponse["mode"]>("svg")
+  const [siteKey, setSiteKey] = useState("")
   const [challengeId, setChallengeId] = useState("")
   const [imageDataUrl, setImageDataUrl] = useState("")
   const [answer, setAnswer] = useState("")
@@ -60,16 +67,6 @@ export function SecurityCaptcha({
     setAnswer("")
     onTokenChangeRef.current("")
 
-    if (envTurnstileSiteKey) {
-      setMode("turnstile")
-      setSiteKey(envTurnstileSiteKey)
-      setLoading(false)
-      if (widgetIdRef.current && window.turnstile) {
-        window.turnstile.reset(widgetIdRef.current)
-      }
-      return
-    }
-
     const res = await apiFetch<CaptchaChallengeResponse>(
       `/security/captcha?action=${encodeURIComponent(action)}&_t=${Date.now()}`,
     )
@@ -78,15 +75,22 @@ export function SecurityCaptcha({
       setLoadError(res.message || "Không tải được mã bảo mật.")
       return
     }
-    if (res.data.mode === "turnstile" && res.data.siteKey) {
-      setMode("turnstile")
+    if (res.data.mode === "hcaptcha" || res.data.mode === "turnstile") {
+      if (!res.data.siteKey) {
+        setLoadError("Chưa tải được cấu hình xác minh bảo mật.")
+        return
+      }
+      setMode(res.data.mode)
       setSiteKey(res.data.siteKey)
+      if (res.data.mode === "turnstile" && widgetIdRef.current && window.turnstile) {
+        window.turnstile.reset(widgetIdRef.current)
+      }
       return
     }
     setMode("svg")
     setChallengeId(res.data.challengeId || "")
     setImageDataUrl(res.data.imageDataUrl || "")
-  }, [action, envTurnstileSiteKey])
+  }, [action])
 
   useEffect(() => {
     void loadChallenge()
@@ -149,7 +153,43 @@ export function SecurityCaptcha({
     }
   }
 
-  if (mode === "turnstile" && siteKey) {
+  if (mode === "hcaptcha" && siteKey) {
+    const invalidateChallenge = (message: string) => {
+      onTokenChangeRef.current("")
+      setLoadError(message)
+    }
+
+    return (
+      <div className={cn("rounded-xl border border-border bg-card p-2.5", className)}>
+        {loading ? (
+          <p role="status" className="text-xs text-muted-foreground">Đang tải hCaptcha…</p>
+        ) : loadError ? (
+          <div className="space-y-1">
+            <p role="alert" className="text-sm text-destructive">{loadError}</p>
+            <button type="button" className="min-h-11 font-semibold text-primary hover:underline" disabled={disabled} onClick={() => void loadChallenge()}>
+              Tải lại xác minh
+            </button>
+          </div>
+        ) : (
+          <div className="flex justify-center" inert={disabled}>
+            <HCaptcha
+              key={`${action}:${siteKey}:${resetSignal}`}
+              sitekey={siteKey}
+              size={compact || isMobile ? "compact" : "normal"}
+              languageOverride="vi"
+              reCaptchaCompat={false}
+              sentry={false}
+              onVerify={(token) => onTokenChangeRef.current(token)}
+              onExpire={() => invalidateChallenge("Xác minh đã hết hạn. Vui lòng thử lại.")}
+              onError={() => invalidateChallenge("Không tải được hCaptcha. Vui lòng thử lại.")}
+            />
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  if (mode === "turnstile" && siteKey && !loadError) {
     return (
       <div className={cn("rounded-xl border border-zinc-200 bg-zinc-50/70 p-2.5", className)}>
         <div ref={turnstileRef} className="flex justify-center" />
